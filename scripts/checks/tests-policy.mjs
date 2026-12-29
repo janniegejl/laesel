@@ -2,7 +2,7 @@
 // At most five browser tests. The files are parsed, so quotes and line breaks make no difference.
 import ts from 'typescript'
 import { listFiles, readText, lineOf } from '../lib/files.mjs'
-import { findUses, walk } from '../lib/test-code.mjs'
+import { UNREADABLE, findUses, walk } from '../lib/test-code.mjs'
 
 const MAX_BROWSER_TESTS = 5
 const BROWSER_LIBRARY = '@playwright/test'
@@ -18,6 +18,8 @@ const CODE = /\.[cm]?[jt]sx?$/
 function complaint({ name }) {
   if (SKIPPING.includes(name)) return `"${name}" springer tests over. Ret testen, eller slet den.`
   if (REPEATING.includes(name)) return `"${name}" gentager tests, til de lykkes. Fjern det, og find årsagen til fejlen.`
+  if (name === UNREADABLE)
+    return 'Testens indstillinger kan ikke læses her, så de kan gemme på en gentagelse. Skriv dem direkte i testen.'
   if (SNAPSHOT.test(name))
     return `"${name}" sammenligner med et gemt billede eller en gemt tekst. Skriv, hvad testen forventer.`
   return undefined

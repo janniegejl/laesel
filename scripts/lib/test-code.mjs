@@ -5,6 +5,10 @@ import ts from 'typescript'
 const TEST_FUNCTIONS = ['it', 'test', 'describe', 'suite', 'bench']
 const HOOKS = ['beforeEach', 'afterEach', 'beforeAll', 'afterAll', 'aroundEach', 'aroundAll']
 const LIBRARIES = ['vitest', '@playwright/test']
+// Also names from other files that are used like a test: journey('works', () => {}) or journey.describe(...).
+const MEMBERS_OF_TESTS = ['describe', 'step', 'use', 'extend', 'each', 'for', 'concurrent', 'sequential']
+/** The name of a use whose settings stand in another file, so nobody can see them here. */
+export const UNREADABLE = 'unreadable settings'
 const SKIPPING = ['skip', 'only', 'todo', 'fixme', 'fail', 'fails']
 
 export function walk(node, visit) {
@@ -38,9 +42,34 @@ function chain(node) {
   return isWrapper ? chain(node.expression) : undefined
 }
 
+const isFunction = (node) => ts.isArrowFunction(node) || ts.isFunctionExpression(node)
+const isNamedTest = ({ arguments: given }) =>
+  given.length > 1 && ts.isStringLiteralLike(given[0]) && given.slice(1).some(isFunction)
+
+/** Names from a shared test file that this file uses as test functions. The app's own code is not one. */
+function sharedTestFunctions(source) {
+  const imported = new Set()
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !/^\.(?!.*\/src\/)/.test(statement.moduleSpecifier.text)) continue
+    const { name, namedBindings } = statement.importClause ?? {}
+    if (name) imported.add(name.text)
+    if (namedBindings && ts.isNamedImports(namedBindings)) {
+      namedBindings.elements.forEach((element) => imported.add(element.name.text))
+    }
+  }
+  const used = new Set()
+  walk(source, (node) => {
+    if (!ts.isCallExpression(node)) return
+    const [first, second] = chain(node.expression) ?? []
+    if (!imported.has(first)) return
+    if (second === undefined ? isNamedTest(node) : MEMBERS_OF_TESTS.includes(second)) used.add(first)
+  })
+  return used
+}
+
 /** The names in this file for the library's functions, and for the library as a whole. */
 function libraryNames(source) {
-  const functions = new Set([...TEST_FUNCTIONS, ...HOOKS])
+  const functions = new Set([...TEST_FUNCTIONS, ...HOOKS, ...sharedTestFunctions(source)])
   const libraries = new Set()
   const startsAtLibrary = (node) => {
     const names = chain(node)
@@ -67,18 +96,33 @@ function libraryNames(source) {
 
 /** The settings in { retry: 2 }, also when the object has a name or is spread into another. */
 function settingsIn(node, variables, depth = 0) {
-  if (depth > 5) return []
+  const unreadable = [{ node, name: UNREADABLE }]
+  if (depth > 5) return unreadable
   if (ts.isIdentifier(node)) {
     const value = variables.get(node.text)
-    return value ? settingsIn(value, variables, depth + 1) : []
+    return value ? settingsIn(value, variables, depth + 1) : unreadable
   }
   if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node))
     return settingsIn(node.expression, variables, depth + 1)
-  if (!ts.isObjectLiteralExpression(node)) return []
+  if (!ts.isObjectLiteralExpression(node)) return unreadable
   return node.properties.flatMap((property) => {
     if (ts.isSpreadAssignment(property)) return settingsIn(property.expression, variables, depth + 1)
     if (ts.isPropertyAssignment(property) && isOff(property.initializer)) return []
     return [{ node: property, name: property.name.text }]
+  })
+}
+
+/**
+ * The settings of a call to the library. An object is always read. Something else is only settings
+ * where they belong: in it('name', settings, function) and in describe.configure(settings).
+ */
+function settingsOf(call, variables) {
+  const { arguments: given } = call
+  const isConfigure = memberName(call.expression) === 'configure'
+  return given.flatMap((argument, index) => {
+    const belongs = isConfigure || (index === 1 && given.length > 2)
+    const isSettings = ts.isObjectLiteralExpression(argument) || (belongs && !isFunction(argument))
+    return isSettings ? settingsIn(argument, variables) : []
   })
 }
 
@@ -89,7 +133,7 @@ function usesOfContext(call) {
   if (names.includes('each')) return []
   const own = names.includes('for') ? 1 : 0
   return call.arguments
-    .filter((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))
+    .filter(isFunction)
     .flatMap((callback) => callback.parameters.slice(own).flatMap(({ name }) => usesOfParameter(name, callback)))
 }
 
@@ -106,11 +150,7 @@ const namesTakenOut = (pattern) =>
   pattern.elements.map((element) => ({ node: element, name: (element.propertyName ?? element.name).getText() }))
 
 /** journey.only('works', () => {}) is a test, wherever journey comes from. */
-const looksLikeTest = (call) =>
-  SKIPPING.includes(memberName(call.expression)) &&
-  call.arguments.length > 1 &&
-  ts.isStringLiteralLike(call.arguments[0]) &&
-  call.arguments.slice(1).some((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument))
+const looksLikeTest = (call) => SKIPPING.includes(memberName(call.expression)) && isNamedTest(call)
 
 /** In a config file every setting counts, wherever it stands. */
 function settingsAnywhere(source) {
@@ -139,7 +179,7 @@ export function findUses(source, { isConfig }) {
     }
     if (!ts.isCallExpression(node)) return []
     if (startsAtLibrary(node.expression)) {
-      return [...node.arguments.flatMap((argument) => settingsIn(argument, variables)), ...usesOfContext(node)]
+      return [...settingsOf(node, variables), ...usesOfContext(node)]
     }
     if (memberName(node.expression) === 'setConfig') {
       return node.arguments.flatMap((argument) => settingsIn(argument, variables))

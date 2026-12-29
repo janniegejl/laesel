@@ -65,32 +65,38 @@ const CODE_BLOCK = /(?<=<(script|style)\b[^>]*>)[\s\S]*?(?=<\/\1>)/gi
 
 /** Blank space of the same size, so everything after it keeps its line. */
 const blank = (text) => text.replace(/[^\n]/g, ' ')
-const withoutCodeComments = (code) =>
-  code.replace(TEXT_OR_COMMENT, (part) => (part.startsWith('/') ? blank(part) : part))
+// In CSS only /* */ is a comment. After // the browser still reads the rest of the line.
+const TEXT_OR_CSS_COMMENT = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\*[\s\S]*?\*\//g
+// In a mask, black and transparent say what is shown. They are never seen as colours.
+const MASK = /(?<![\w-])(?:-webkit-)?mask(?:-[\w-]+)?\s*:[^;}]*/gi
 
-/** In a mask, black and transparent say what is shown. They are never seen as colours. */
-const withoutMasks = (css) => css.replace(/(?<![\w-])(?:-webkit-)?mask(?:-[\w-]+)?\s*:[^;}]*/gi, blank)
+const blankComments = (pattern) => (code) =>
+  code.replace(pattern, (part) => (part.startsWith('/') ? blank(part) : part))
+const readableScript = blankComments(TEXT_OR_COMMENT)
+const readableStyle = (css) => blankComments(TEXT_OR_CSS_COMMENT)(css).replace(MASK, blank)
 
 /** Leaves out what cannot be a colour on the page: a number such as #123 in a comment, and masks. */
 function readable(file, text) {
-  if (STYLE_FILE.test(file)) return withoutMasks(withoutCodeComments(text))
-  if (!/\.(vue|html|svg)$/i.test(file)) return withoutCodeComments(text)
-  return text.replace(HTML_COMMENT, blank).replace(CODE_BLOCK, (code, tag) => {
-    const clean = withoutCodeComments(code)
-    return tag.toLowerCase() === 'style' ? withoutMasks(clean) : clean
-  })
+  if (STYLE_FILE.test(file)) return readableStyle(text)
+  if (!/\.(vue|html|svg)$/i.test(file)) return readableScript(text)
+  return text
+    .replace(HTML_COMMENT, blank)
+    .replace(CODE_BLOCK, (code, tag) => (tag.toLowerCase() === 'style' ? readableStyle(code) : readableScript(code)))
 }
 
 // :style="{ color: open ? 'red' : 'var(--ink)' }"
 const BOUND_STYLE = /\s(?::|v-bind:)style(?:\.\w+)*\s*=\s*(["'])([\s\S]*?)\1/gi
-const NAME_IN_TEXT = new RegExp(`(["'\`])(?:(?!\\1)[^\\n])*?${NAME}(?:(?!\\1)[^\\n])*\\1`, 'gi')
+const TEXT = /(["'`])(?:(?!\1)[\s\S])*\1/g
+const COLOR_NAME = new RegExp(NAME, 'i')
 
 function namesInBoundStyles(text) {
   return [...text.matchAll(BOUND_STYLE)].flatMap((style) =>
-    [...style[2].matchAll(NAME_IN_TEXT)].map((match) => ({
-      index: style.index + style[0].indexOf(style[2]) + match.index,
-      color: match[0],
-    })),
+    [...style[2].matchAll(TEXT)]
+      .filter(([value]) => COLOR_NAME.test(value))
+      .map((match) => ({
+        index: style.index + style[0].indexOf(style[2]) + match.index,
+        color: match[0],
+      })),
   )
 }
 

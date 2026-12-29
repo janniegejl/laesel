@@ -77,6 +77,7 @@ const EXPECTED: Record<string, string[]> = {
   'src/data/firebaseConfig.ts': ['laesel/only-web-key'],
   'src/logic/forgottenAwait.ts': ['@typescript-eslint/no-floating-promises'],
   'src/data/unsafeValue.ts': ['@typescript-eslint/no-unsafe-assignment'],
+  'src/logic/evaluates.ts': ['no-eval', 'sonarjs/code-eval'],
   'src/logic/switchedOff.ts': ['eqeqeq'],
   'src/logic/tangled.ts': ['sonarjs/no-nested-conditional'],
   'src/logic/sameBranches.ts': ['sonarjs/no-all-duplicated-branches'],

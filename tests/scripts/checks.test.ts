@@ -50,7 +50,7 @@ describeFixture('colors', colors, {
     ['InlineStyle', 'SvgFill', 'BoundStyle', 'ChosenStyle'].map((name) => atom(`${name}.vue`)),
     2,
   ),
-  ...each([atom('colorInScript.ts'), atom('styles.css')], 1),
+  ...each([atom('colorInScript.ts'), atom('styles.css'), atom('slashes.css')], 1),
   [atom('AfterStar.vue')]: [2, 8],
 })
 
@@ -81,11 +81,15 @@ describeFixture('tests-policy', testsPolicy, {
       'sharedFixture',
       'setConfig',
       'variableOptions',
+      'sharedRetry',
+      'sharedConfigure',
+      'sharedOptions',
+      'sharedSpread',
     ].map((name) => `tests/${name}.test.ts`),
     3,
   ),
   ...each(
-    ['snapshot', 'inlineSnapshot', 'errorSnapshot', 'aliasOnly', 'hookSkip', 'secondParameter'].map(
+    ['snapshot', 'inlineSnapshot', 'errorSnapshot', 'aliasOnly', 'hookSkip', 'secondParameter', 'sharedSkip'].map(
       (name) => `tests/${name}.test.ts`,
     ),
     4,

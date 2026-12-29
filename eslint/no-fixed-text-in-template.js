@@ -15,9 +15,11 @@ function looksLikeText(text) {
 /** Attributes that hold names, addresses or drawings, never text. */
 const NO_TEXT = new Set(
   `class style id key ref is to href src srcset sizes rel accept allow autocomplete d points transform viewbox
-   aria-labelledby aria-describedby aria-controls aria-owns aria-details aria-errormessage aria-flowto`.split(/\s+/),
+   aria-labelledby aria-describedby aria-controls aria-owns aria-details aria-errormessage aria-flowto include exclude`.split(
+    /\s+/,
+  ),
 )
-const holdsNoText = (name) => NO_TEXT.has(name.toLowerCase()) || name.startsWith('data-')
+const holdsNoText = (name) => NO_TEXT.has(name.toLowerCase()) || /^data-|-class$/.test(name)
 
 /** Attributes that are always read by the user, also on ordinary elements. */
 export const TEXT_ATTRIBUTES = [
@@ -51,7 +53,9 @@ function textsIn(expression) {
   }
 }
 
-const isComponent = ({ rawName }) => /[A-Z-]/.test(rawName) || rawName === 'component'
+/** Drawings have a few elements with capital letters, such as feGaussianBlur and clipPath. */
+const DRAWING = /^(fe[A-Z]|(linear|radial)Gradient$|(clip|text)Path$|foreignObject$|animate(Motion|Transform)$)/
+const isComponent = ({ rawName }) => (/[A-Z-]/.test(rawName) && !DRAWING.test(rawName)) || rawName === 'component'
 
 export default {
   meta: {

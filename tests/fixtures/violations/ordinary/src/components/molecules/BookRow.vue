@@ -7,6 +7,7 @@ import BookIcon from '../atoms/BookIcon.vue'
 const props = defineProps<{ id: string; title: string; rating?: number; compact?: boolean }>()
 defineSlots<{ add(): unknown; fade(scope: { item: string }): unknown }>()
 const { id, ...shown } = props
+const palette = { gold: 'var(--accent)' }
 </script>
 
 <template>
@@ -18,7 +19,9 @@ const { id, ...shown } = props
     <Teleport to="#add"><input type="file" accept="image/*" /></Teleport>
     <small>{{ rating ? `${rating}/5` : '–' }}</small>
     <input type="text" autocomplete="off" inputmode="numeric" pattern="[0-9]+" />
-    <Transition name="fade"><slot name="add" /></Transition>
+    <Transition name="fade" enter-active-class="fade active"><slot name="add" /></Transition>
+    <KeepAlive include="StartPage"><i :style="{ width: '1px', color: palette.gold, height: '2px' }" /></KeepAlive>
+    <svg><filter id="soft"><feGaussianBlur in="SourceAlpha" stdDeviation="2" /></filter></svg>
     <slot name="fade" :item="title" />
   </article>
 </template>
