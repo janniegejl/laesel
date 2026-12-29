@@ -36,7 +36,7 @@ Planerne bygges i rækkefølge på branchen `work/foundation`. `main` får kun �
 | App | vue 3.5.48, vue-router 5.7.7, firebase 13.5.1, zod 4.6.7, @fontsource/fraunces 6.0.2, @fontsource-variable/inter 6.0.1 |
 | Bygning | vite 8.4.6, @vitejs/plugin-vue 6.1.2, **typescript 6.0.3** (typescript-eslint støtter ikke 7 endnu), vue-tsc 3.4.5, @types/node 24.19.5 |
 | Test | vitest og @vitest/coverage-v8 5.1.2, @vue/test-utils 2.6.0, happy-dom 21.0.4, @firebase/rules-unit-testing 6.0.0, @playwright/test 1.66.1, @axe-core/playwright 4.14.1 |
-| Lint | eslint 10.17.0, typescript-eslint 8.79.0, eslint-plugin-vue 10.14.0, vue-eslint-parser 10.5.1, eslint-plugin-sonarjs 4.2.3, eslint-plugin-boundaries 7.4.5, prettier 3.10.3 |
+| Lint | eslint 10.17.0, typescript-eslint 8.79.0, eslint-plugin-vue 10.14.0, vue-eslint-parser 10.5.1, eslint-plugin-boundaries 7.4.5, prettier 3.10.3 |
 | Firebase CLI | firebase-tools 16.0.1 |
 | Hentes til `.tools/` | Temurin JRE 25.0.5.1+2, gitleaks 8.30.1, actionlint 1.7.12, zizmor 1.34.0, osv-scanner 2.8.1, rtk-oss 1.4.0 |
 
