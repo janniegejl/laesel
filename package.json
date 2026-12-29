@@ -8,6 +8,8 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
+    "dev:app": "vite",
+    "build": "vite build",
     "test": "vitest run"
   },
   "dependencies": {
