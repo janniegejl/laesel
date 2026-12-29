@@ -1,0 +1,20 @@
+# Private material and secrets never enter Git
+privat/
+.env*
+*service-account*.json
+
+# Generated
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.tools/
+.cache/
+.emulator-data/
+*-debug.log
+
+# Local tooling state
+.superpowers/
+.claude/settings.local.json
+.DS_Store
