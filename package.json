@@ -10,7 +10,8 @@
     "setup": "node scripts/setup.mjs",
     "dev:app": "vite",
     "build": "vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write ."
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",

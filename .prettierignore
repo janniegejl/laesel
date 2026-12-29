@@ -1,0 +1,11 @@
+# Files Git ignores are skipped automatically.
+
+# Text is written by hand.
+*.md
+
+# Generated
+package-lock.json
+src/design/tokens.css
+
+# Broken on purpose
+tests/fixtures/violations/

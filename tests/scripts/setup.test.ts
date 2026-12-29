@@ -32,7 +32,10 @@ function write(path: string, text: string) {
 function useTool(url: string, content = '') {
   const sha256 = createHash('sha256').update(content).digest('hex')
   const platforms = { [platform]: { url, sha256, size: 1, bin: 'gitleaks' } }
-  write(join(project, 'scripts', 'tools.json'), JSON.stringify({ gitleaks: { version: '1', source: 'test', platforms } }))
+  write(
+    join(project, 'scripts', 'tools.json'),
+    JSON.stringify({ gitleaks: { version: '1', source: 'test', platforms } }),
+  )
 }
 
 function runSetup(args: string[], { env = {}, nodeArgs = [] as string[] } = {}) {
