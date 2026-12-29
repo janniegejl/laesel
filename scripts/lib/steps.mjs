@@ -1,0 +1,57 @@
+// Every step of the check program. A step returns { findings, notes, tests } and is only green
+// when it ran to the end and found nothing. Whatever could not run is a finding.
+import { browser, build, lint, rules, tests, types } from './code-steps.mjs'
+import {
+  lockFile,
+  secretsInFiles,
+  secretsInHistory,
+  vulnerabilities,
+  workflowSecurity,
+  workflowSyntax,
+} from './safety-steps.mjs'
+import { root } from './step-tools.mjs'
+
+/** A module in scripts/checks/. It is loaded here, so an error in it only turns its own step red. */
+const module = (name) => async () => {
+  const { run } = await import(`../checks/${name}.mjs`)
+  const findings = await run({ root })
+  if (!Array.isArray(findings) || findings.some((found) => typeof found?.message !== 'string')) {
+    throw new Error(`scripts/checks/${name}.mjs svarede ikke med en liste over fund.`)
+  }
+  return { findings }
+}
+
+/**
+ * weight: roughly how many processor cores the step keeps busy.
+ * needs: steps that must be green first.
+ * folders: what the step looks at. See NOT_CREATED_YET in step-tools.mjs.
+ */
+export const STEPS = [
+  { name: 'types', label: 'Typer', quick: true, run: types },
+  {
+    name: 'tests',
+    label: 'Tests',
+    quick: true,
+    weight: 3,
+    folders: ['src/data', 'src/logic'],
+    partly: true,
+    run: tests,
+  },
+  { name: 'eslint', label: 'Regler for koden', run: lint },
+  { name: 'build', label: 'Bygning af appen', run: build },
+  { name: 'build-output', label: 'Den byggede app', needs: ['build'], run: module('build-output') },
+  { name: 'rules', label: 'Adgangsregler', weight: 2, folders: ['tests/rules'], run: rules },
+  { name: 'browser', label: 'Browsertests', weight: 2, needs: ['rules'], folders: ['tests/browser'], run: browser },
+  { name: 'colors', label: 'Farver', run: module('colors') },
+  { name: 'suppressions', label: 'Kontroller slået fra', run: module('suppressions') },
+  { name: 'tests-policy', label: 'Regler for tests', run: module('tests-policy') },
+  { name: 'public-content', label: 'Privat indhold', run: module('public-content') },
+  { name: 'licenses', label: 'Licenser', run: module('licenses') },
+  { name: 'no-ai', label: 'Ingen AI i appen', run: module('no-ai') },
+  { name: 'gitleaks-files', label: 'Nøgler i filerne', run: secretsInFiles },
+  { name: 'gitleaks-history', label: 'Nøgler i historikken', run: secretsInHistory },
+  { name: 'osv-scanner', label: 'Sikkerhedshuller', run: vulnerabilities },
+  { name: 'actionlint', label: 'Workflows', folders: ['.github/workflows'], run: workflowSyntax },
+  { name: 'zizmor', label: 'Workflows, sikkerhed', folders: ['.github/workflows'], run: workflowSecurity },
+  { name: 'npm-ci', label: 'Pakkelisten', run: lockFile },
+]

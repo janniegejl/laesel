@@ -1,0 +1,3 @@
+# Uses all of gitleaks' own rules. Without this line there would be no rules at all.
+[extend]
+useDefault = true

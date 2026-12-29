@@ -1,0 +1,48 @@
+// Nothing from development or tests may end up in the app that real users get.
+import { readdir, readFile } from 'node:fs/promises'
+import { join, relative, sep } from 'node:path'
+
+const FORBIDDEN = {
+  'demo-laesel': 'testprojektet til emulatorerne',
+  'laesel-emulator-enabled': 'forbindelsen til emulatorerne',
+  ComponentGallery: 'siden med alle komponenter',
+}
+
+const FOLDER = 'dist'
+const VERSION_FILE = `${FOLDER}/version.json`
+
+async function checkVersion(root) {
+  const fail = (message) => [{ file: VERSION_FILE, message }]
+  let version
+  try {
+    version = JSON.parse(await readFile(join(root, VERSION_FILE), 'utf8'))
+  } catch {
+    return fail('Filen mangler eller kan ikke læses. Den skal laves af vite.config.ts, når appen bygges.')
+  }
+  const missing = ['version', 'commit', 'environment'].filter(
+    (name) => typeof version?.[name] !== 'string' || !version[name],
+  )
+  if (missing.length > 0) return fail(`Feltet ${missing.join(' og ')} mangler. Ret versionFile i vite.config.ts.`)
+  if (version.environment !== 'production') {
+    return fail(`Appen er bygget til "${version.environment}" og ikke til "production". Byg den med: npm run build`)
+  }
+  return []
+}
+
+export async function run({ root }) {
+  const entries = await readdir(join(root, FOLDER), { recursive: true, withFileTypes: true }).catch(() => [])
+  const files = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
+  if (!files.includes(join(root, FOLDER, 'index.html'))) {
+    return [{ file: `${FOLDER}/index.html`, message: 'Der er ingen bygget app at kontrollere. Kør: npm run build' }]
+  }
+  const perFile = await Promise.all(
+    files.map(async (path) => {
+      const file = relative(root, path).split(sep).join('/')
+      const content = `${file}\n${await readFile(path, 'utf8')}`
+      return Object.entries(FORBIDDEN)
+        .filter(([word]) => content.includes(word))
+        .map(([word, what]) => ({ file, message: `Indeholder "${word}": ${what} må ikke komme med til brugerne.` }))
+    }),
+  )
+  return [...perFile.flat(), ...(await checkVersion(root))]
+}

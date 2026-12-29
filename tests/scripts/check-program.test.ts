@@ -1,0 +1,459 @@
+import { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { fingerprint } from '../../scripts/lib/fingerprint.mjs'
+import { runCommand } from '../../scripts/lib/run-command.mjs'
+import { schedule } from '../../scripts/lib/schedule.mjs'
+import { createCheckedProject, createProject, git, removeProjects, repo, run, runSteps, write } from './project'
+
+afterAll(removeProjects)
+
+const checkModule = (body: string) => `export async function run() { ${body} }\n`
+
+describe.concurrent('the check program', () => {
+  it('is green when the check finds nothing', async () => {
+    const { status, step } = await runSteps(createCheckedProject(), 'colors')
+    expect([status, step.status]).toEqual([0, 'grøn'])
+  })
+
+  it('is red when the check finds something, and says where', async () => {
+    const root = createCheckedProject({ 'src/components/atoms/a.css': 'i { color: #ff0000 }' })
+    const { status, stdout } = await run(root, ['scripts/check.mjs', '--only=colors'])
+    expect(status).toBe(1)
+    expect(stdout).toContain('src/components/atoms/a.css:1')
+    expect(stdout).toContain('Fast farve: #ff0000. Brug en farve fra src/design/tokens.css')
+    expect(stdout).toContain('Kontrollen er RØD. Ret: colors.')
+  })
+
+  it.each([
+    ['throws', checkModule('throw new Error("broken")'), 'broken'],
+    ['answers with nothing', checkModule(''), 'svarede ikke med en liste over fund'],
+    ['cannot be loaded', 'this is not JavaScript', 'gik i stykker'],
+    ['is missing', undefined, 'gik i stykker'],
+  ])('reports red when a check crashes: it %s', async (_, code, message) => {
+    const root = createCheckedProject()
+    if (code) write(root, 'scripts/checks/colors.mjs', code)
+    else rmSync(join(root, 'scripts', 'checks', 'colors.mjs'))
+    const { status, step, messages } = await runSteps(root, 'colors')
+    expect([status, step.status]).toEqual([1, 'rød'])
+    expect(messages).toContain(message)
+  })
+
+  it.each([
+    ['ends the program', 'process.exit(0)'],
+    ['never answers', 'await new Promise(() => {})'],
+  ])('is not green when a check %s', async (_, body) => {
+    const root = createCheckedProject()
+    write(root, 'scripts/checks/colors.mjs', checkModule(body))
+    const { status, stdout } = await run(root, ['scripts/check.mjs', '--only=colors'])
+    expect(stdout).not.toContain('GRØN')
+    expect(status).not.toBe(0)
+  })
+
+  it.each([['--only='], ['--only=nope'], ['--only=colors,nope'], ['--quick', '--only=colors'], ['--fast']])(
+    'is red for %s %s',
+    async (...args) => {
+      const { status, stderr } = await run(createCheckedProject(), ['scripts/check.mjs', ...args])
+      expect(status).toBe(1)
+      expect(stderr).toMatch(/Ukendt (kontrol|valg)/)
+    },
+  )
+
+  it('does not start a step when the one before it is red', async () => {
+    const root = createCheckedProject({ 'dist/index.html': '<html></html>' })
+    const { status, report, messages } = await runSteps(root, 'build-output')
+    expect(status).toBe(1)
+    expect(report.steps.map((step) => step.name)).toEqual(['build', 'build-output'])
+    expect(messages).toContain('fordi "build" er rød')
+  })
+})
+
+describe.concurrent('folders that a later plan creates', () => {
+  it('are not relevant yet while they are on the list and missing', async () => {
+    const { status, step } = await runSteps(createCheckedProject(), 'actionlint')
+    expect([status, step.status]).toEqual([0, 'ikke relevant endnu'])
+  })
+
+  it('are red when they exist and are still on the list', async () => {
+    const root = createCheckedProject({ '.github/workflows/checks.yml': 'on: push' })
+    const { status, messages } = await runSteps(root, 'actionlint')
+    expect(status).toBe(1)
+    expect(messages).toContain('Fjern den fra listen NOT_CREATED_YET')
+  })
+
+  it('are red when they are missing after being removed from the list', async () => {
+    const root = createCheckedProject()
+    takeOffList(root, '.github/workflows')
+    const { status, messages } = await runSteps(root, 'actionlint')
+    expect(status).toBe(1)
+    expect(messages).toContain('Mappen mangler')
+  })
+})
+
+function takeOffList(root: string, folder: string) {
+  const file = 'scripts/lib/step-tools.mjs'
+  const code = readFileSync(join(root, file), 'utf8')
+  expect(code).toContain(`'${folder}'`)
+  write(root, file, code.replace(`'${folder}'`, "'something/else'"))
+}
+
+describe.concurrent('the pinned tools', () => {
+  // Made here, so no key is ever stored in the project.
+  const fakeKey = () => {
+    const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    const random = Array.from({ length: 36 }, (_, index) => letters[(index * 23 + 7) % letters.length]).join('')
+    return `const token = '${['gh', 'p_'].join('')}${random}'\n`
+  }
+
+  it('finds a key in a file, also with a comment that asks to allow it', async () => {
+    const allow = ['gitleaks', 'allow'].join(':')
+    const root = createCheckedProject({ 'src/a b.ts': fakeKey().replace('\n', ` // ${allow}\n`) })
+    const { status, step } = await runSteps(root, 'gitleaks-files')
+    expect(status).toBe(1)
+    expect(step.findings).toMatchObject([{ file: 'src/a b.ts', line: 1 }])
+    write(root, 'src/a b.ts', "const token = 'none'\n")
+    expect((await runSteps(root, 'gitleaks-files')).status).toBe(0)
+  })
+
+  it('finds a key that was committed and deleted again', async () => {
+    const root = createCheckedProject({ 'src/a.ts': fakeKey() })
+    const commit = () => {
+      git(root, 'add', '.')
+      git(root, 'commit', '-q', '-m', 'test')
+    }
+    commit()
+    write(root, 'src/a.ts', '')
+    commit()
+    expect((await runSteps(root, 'gitleaks-files')).status).toBe(0)
+    const { status, messages } = await runSteps(root, 'gitleaks-history')
+    expect(status).toBe(1)
+    expect(messages).toMatch(/Ligner en hemmelig nøgle .* i commit/)
+  })
+
+  it('refuses a file that hides keys', async () => {
+    const root = createCheckedProject({ '.gitleaksignore': '' })
+    expect((await runSteps(root, 'gitleaks-files')).status).toBe(1)
+  })
+
+  it.each(['gitleaks-files', 'gitleaks-history', 'osv-scanner'])(
+    'is red when the tool for %s is missing',
+    async (name) => {
+      const root = createCheckedProject()
+      rmSync(join(root, '.tools'))
+      const { status, messages } = await runSteps(root, name)
+      expect(status).toBe(1)
+      expect(messages).toMatch(/Værktøjet \S+ mangler.*npm run setup/)
+    },
+  )
+
+  /** Stands in for osv-scanner and gives a fixed answer. */
+  function createWithAnswer(exitCode: number, answer: unknown) {
+    const root = createCheckedProject()
+    const { version, platforms } = (
+      JSON.parse(readFileSync(join(repo, 'scripts', 'tools.json'), 'utf8')) as Record<
+        string,
+        { version: string; platforms: Record<string, { bin: string; sha256: string }> }
+      >
+    )['osv-scanner'] ?? { version: '', platforms: {} }
+    const tool = platforms[`${process.platform}-${process.arch}`]
+    if (!version || !tool) throw new Error('osv-scanner is not in tools.json for this machine')
+    rmSync(join(root, '.tools'))
+    write(root, '.tools/osv-scanner/.sha256', tool.sha256)
+    write(root, 'answer.json', JSON.stringify(answer))
+    write(root, `.tools/osv-scanner/${tool.bin}`, `#!/bin/sh\ncat answer.json\nexit ${exitCode}\n`)
+    chmodSync(join(root, '.tools', 'osv-scanner', tool.bin), 0o755)
+    return root
+  }
+
+  const hole = (score: string, severity?: string) => ({
+    results: [
+      {
+        packages: [
+          {
+            package: { name: 'left', version: '1.0.0' },
+            groups: [{ ids: ['GHSA-1'], max_severity: score }],
+            vulnerabilities: [{ id: 'GHSA-1', database_specific: severity ? { severity } : undefined }],
+          },
+        ],
+      },
+    ],
+  })
+
+  it.each([
+    ['critical', '9.8', 'CRITICAL'],
+    ['high', '7.0', 'HIGH'],
+    ['high by its label only', '', 'HIGH'],
+    ['high by its score only', '7.0', undefined],
+    ['of unknown severity', '', undefined],
+  ])('is red for a security hole that is %s', async (_, score, severity) => {
+    const { status, messages } = await runSteps(createWithAnswer(1, hole(score, severity)), 'osv-scanner')
+    expect(status).toBe(1)
+    expect(messages).toContain('left 1.0.0: kendt sikkerhedshul GHSA-1')
+  })
+
+  it.each([
+    ['6.9', 'MODERATE'],
+    ['3.1', 'LOW'],
+    ['', 'MODERATE'],
+  ])('only mentions a hole with score "%s" and label %s', async (score, severity) => {
+    const { status, step } = await runSteps(createWithAnswer(1, hole(score, severity)), 'osv-scanner')
+    expect(status).toBe(0)
+    expect(step.notes).toHaveLength(1)
+  })
+
+  it.each([
+    ['cannot be reached', 127, {}, 'Tjek internetforbindelsen'],
+    ['found no packages', 128, {}, 'Tjek internetforbindelsen'],
+    ['reports holes without naming them', 1, { results: [] }, 'viste ingen'],
+  ])('is red when the list of security holes %s', async (_, exitCode, answer, message) => {
+    const { status, messages } = await runSteps(createWithAnswer(exitCode, answer), 'osv-scanner')
+    expect(status).toBe(1)
+    expect(messages).toContain(message)
+  })
+
+  const workflow = (step: string) =>
+    `name: test\non: push\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - ${step}\n`
+  const good = workflow('run: echo hello')
+
+  it.each([
+    ['actionlint', workflow('runs: echo hello')],
+    ['zizmor', workflow(['run: echo ', '{{ github.event.head_commit.message }}'].join('$'))],
+    ['zizmor', 'on: [push\n'],
+  ])('%s rejects a bad workflow and accepts a good one', async (name, bad) => {
+    const root = createCheckedProject({ '.github/workflows/a.yml': bad })
+    takeOffList(root, '.github/workflows')
+    expect((await runSteps(root, name)).status).toBe(1)
+    write(root, '.github/workflows/a.yml', good)
+    expect((await runSteps(root, name)).messages).toBe('')
+  })
+
+  it('npm-ci rejects a lock file that does not fit package.json', async () => {
+    const lock = { name: 'a', version: '1.0.0', lockfileVersion: 3, packages: { '': { name: 'a', version: '1.0.0' } } }
+    const manifest = { name: 'a', version: '1.0.0' }
+    const root = createCheckedProject({
+      'package.json': JSON.stringify(manifest),
+      'package-lock.json': JSON.stringify(lock),
+    })
+    rmSync(join(root, 'node_modules'))
+    expect((await runSteps(root, 'npm-ci')).messages).toBe('')
+    write(root, 'package.json', JSON.stringify({ ...manifest, dependencies: { vue: '3.5.48' } }))
+    expect((await runSteps(root, 'npm-ci')).status).toBe(1)
+  })
+})
+
+describe.concurrent('running tests', () => {
+  const config = "export default { test: { projects: [{ test: { name: 'unit' } }] } }\n"
+  const passing = "import { expect, it } from 'vitest'\nit('works', () => { expect(1).toBe(1) })\n"
+
+  function createTested(test: string) {
+    const root = createCheckedProject({ 'vitest.config.mjs': config, 'src/data/a.js': '', 'tests/a.test.js': test })
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'test')
+    return root
+  }
+
+  async function runTests(root: string) {
+    const { status, stdout } = await run(root, ['scripts/check.mjs', '--quick', '--only=tests'])
+    return { status, stdout }
+  }
+
+  it('runs everything on main and lists the slowest', async () => {
+    const { status, stdout } = await runTests(createTested(passing))
+    expect(status).toBe(0)
+    expect(stdout).toContain('fordi du står på main')
+    expect(stdout).toMatch(/Langsomste tests:\n.*works \(tests\/a\.test\.js\)/)
+  })
+
+  it('runs everything when there is no main', async () => {
+    const root = createTested(passing)
+    git(root, 'branch', '-m', 'main', 'work/other')
+    expect((await runTests(root)).stdout).toContain('fordi branchen main ikke findes her')
+  })
+
+  it('runs only what a change can affect on a branch, also before it is committed', async () => {
+    const root = createTested(passing)
+    git(root, 'checkout', '-q', '-b', 'work/other')
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'test')
+    const untouched = await runTests(root)
+    expect(untouched.status).toBe(0)
+    expect(untouched.stdout).not.toContain('Langsomste tests')
+    write(root, 'tests/b.test.js', passing.replace('toBe(1)', 'toBe(2)'))
+    const changed = await runTests(root)
+    expect(changed.status).toBe(1)
+    expect(changed.stdout).toContain('Testen "works" fejler.')
+  })
+
+  it.each([
+    ['fails', passing.replace('toBe(1)', 'toBe(2)'), 'Testen "works" fejler.'],
+    [
+      'is skipped while running',
+      "import { it } from 'vitest'\nit('works', (context) => { context.skip() })\n",
+      'blev ikke kørt',
+    ],
+    ['cannot be loaded', "import './nowhere'\n", 'Testfilen kunne ikke køre'],
+    ['holds no tests', '', 'Testfilen kunne ikke køre'],
+  ])('is red when a test file %s', async (_, test, message) => {
+    const { status, stdout } = await runTests(createTested(test))
+    expect(status).toBe(1)
+    expect(stdout).toContain(message)
+  })
+})
+
+describe('runCommand', () => {
+  interface Result {
+    ok: boolean
+    code: number | null
+    problem?: string
+    stdout: string
+  }
+  const node = (code: string, options = {}): Promise<Result> => runCommand(process.execPath, ['-e', code], options)
+
+  it('is only ok for exit code 0', async () => {
+    expect(await node('')).toMatchObject({ ok: true, code: 0 })
+    expect(await node('process.exit(3)')).toMatchObject({ ok: false, code: 3 })
+  })
+
+  it('is not ok when the program is killed', async () => {
+    expect(await node('process.kill(process.pid, "SIGTERM")')).toMatchObject({ ok: false, code: null })
+  })
+
+  it('is not ok when the program does not exist', async () => {
+    const result = await runCommand('/no/such/program', [])
+    expect(result).toMatchObject({ ok: false, problem: 'Programmet findes ikke: /no/such/program' })
+  })
+
+  it('stops a program that takes too long, and what it has started', async () => {
+    const code = `const child = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'])
+      console.log(child.pid); setInterval(() => {}, 1000)`
+    const result = await node(code, { timeout: 500 })
+    expect(result).toMatchObject({ ok: false, code: null })
+    expect(result.problem).toContain('uden at blive færdig')
+    const started = Number(result.stdout)
+    expect(started).toBeGreaterThan(0)
+    await expect.poll(() => isRunning(started)).toBe(false)
+  })
+
+  it('does not read arguments as commands', async () => {
+    const result: Result = await runCommand(process.execPath, ['-p', 'process.argv[1]', '$(echo no); echo no'])
+    expect(result.stdout).toBe('$(echo no); echo no\n')
+  })
+})
+
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+describe('schedule', () => {
+  it('keeps within the limit and waits for what a step needs', async () => {
+    let used = 0
+    let most = 0
+    const order: string[] = []
+    const steps = [
+      { name: 'last', needs: ['heavy'] },
+      { name: 'heavy', weight: 9 },
+      { name: 'a', weight: 2 },
+      { name: 'b', weight: 1 },
+      { name: 'c', weight: 1 },
+    ]
+    await schedule(steps, 3, async ({ name, weight = 1 }: { name: string; weight?: number }) => {
+      used += Math.min(weight, 3)
+      most = Math.max(most, used)
+      await new Promise((done) => {
+        setTimeout(done, 5)
+      })
+      used -= Math.min(weight, 3)
+      order.push(name)
+    })
+    expect(most).toBe(3)
+    expect(order).toHaveLength(5)
+    expect(order.indexOf('last')).toBeGreaterThan(order.indexOf('heavy'))
+  })
+
+  it('refuses a step that needs something unknown', async () => {
+    await expect(schedule([{ name: 'a', needs: ['b'] }], 1, () => undefined)).rejects.toThrow('aldrig kommer')
+  })
+})
+
+describe.concurrent('fingerprint', () => {
+  it('changes with everything that can change the result', async () => {
+    const root = createProject({ '.gitignore': '.env*\nignored/\nnode_modules/\n.tools/\n', 'a.txt': 'a' })
+    const seen = [await fingerprint(root)]
+    const step = async (change: () => void) => {
+      change()
+      const next = await fingerprint(root)
+      expect(seen).not.toContain(next)
+      expect(await fingerprint(root)).toBe(next)
+      seen.push(next)
+    }
+    await step(() => {
+      write(root, 'a.txt', 'b')
+    })
+    await step(() => {
+      write(root, 'ny bøger.txt', '')
+    })
+    await step(() => {
+      git(root, 'mv', '-k', 'a.txt', 'b.txt')
+      write(root, 'b.txt', 'b')
+      rmSync(join(root, 'a.txt'))
+    })
+    await step(() => {
+      write(root, 'tests/fixtures/violations/x.txt', '')
+    })
+    await step(() => {
+      write(root, '.env.local', 'VITE_A=1')
+    })
+    await step(() => {
+      write(root, 'node_modules/.package-lock.json', '{}')
+    })
+    await step(() => {
+      write(root, '.tools/gitleaks/.sha256', 'abc')
+    })
+    await step(() => {
+      git(root, 'add', 'b.txt')
+      git(root, 'commit', '-q', '-m', 'test')
+    })
+  })
+
+  it('stays the same for ignored files', async () => {
+    const root = createProject({ '.gitignore': 'ignored/\n' })
+    const before = await fingerprint(root)
+    write(root, 'ignored/a.txt', 'a')
+    expect(await fingerprint(root)).toBe(before)
+  })
+
+  it('is written after a green run of all steps, and removed by a red one', async () => {
+    const root = createCheckedProject({ 'a.txt': 'a' })
+    // Only quick steps that answer at once. The real ones are tried above.
+    const steps = (findings: string) =>
+      `export const STEPS = [{ name: 'a', label: 'A', quick: true, run: () => ({ findings: ${findings} }) }]\n`
+    const proof = join(root, '.cache', 'check-quick.json')
+    write(root, 'scripts/lib/steps.mjs', steps('[]'))
+    expect((await run(root, ['scripts/check.mjs', '--quick', '--only=a'])).status).toBe(0)
+    expect(existsSync(proof)).toBe(false)
+    expect((await run(root, ['scripts/check.mjs', '--quick'])).status).toBe(0)
+    const { fingerprint: written } = JSON.parse(readFileSync(proof, 'utf8')) as { fingerprint: string }
+    expect(written).toMatch(/^[0-9a-f]{64}$/)
+
+    write(root, 'scripts/lib/steps.mjs', steps("[{ message: 'no' }]"))
+    expect((await run(root, ['scripts/check.mjs', '--quick'])).status).toBe(1)
+    expect(existsSync(proof)).toBe(false)
+  })
+
+  it('is not written when the code changed along the way', async () => {
+    const root = createCheckedProject()
+    const change = "import { writeFileSync } from 'node:fs'\n"
+    const body = "run: () => { writeFileSync('new.txt', ''); return { findings: [] } }"
+    write(
+      root,
+      'scripts/lib/steps.mjs',
+      `${change}export const STEPS = [{ name: 'a', label: 'A', quick: true, ${body} }]\n`,
+    )
+    expect((await run(root, ['scripts/check.mjs', '--quick'])).status).toBe(0)
+    expect(existsSync(join(root, '.cache', 'check-quick.json'))).toBe(false)
+  })
+})

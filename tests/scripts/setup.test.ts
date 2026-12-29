@@ -51,9 +51,15 @@ function runSetup(args: string[], { env = {}, nodeArgs = [] as string[] } = {}) 
 
 async function serveStatus(status: number) {
   const server = createServer((_, response) => response.writeHead(status).end())
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  await new Promise<void>((done) => {
+    server.listen(0, '127.0.0.1', done)
+  })
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/tool`
-  return { url, close: () => new Promise((done) => server.close(done)) }
+  const close = () =>
+    new Promise((done) => {
+      server.close(done)
+    })
+  return { url, close }
 }
 
 describe('setup when getting a tool fails', () => {
@@ -124,10 +130,8 @@ exit 1
     write(join(project, 'scripts', 'tools.json'), '{}')
     const browser = join(root, 'browser')
     write(join(browser, 'INSTALLATION_COMPLETE'), '')
-    write(
-      join(project, 'node_modules', '@playwright', 'test', 'cli.js'),
-      `console.log(${JSON.stringify(`  Install location:    ${browser}`)})`,
-    )
+    const location = JSON.stringify(`  Install location:    ${browser}`)
+    write(join(project, 'node_modules', '@playwright', 'test', 'cli.js'), `console.log(${location})`)
     chmodSync(write(join(root, 'bin', 'gh'), fakeGh), 0o755)
     execFileSync('git', ['init', '-q', project])
   })

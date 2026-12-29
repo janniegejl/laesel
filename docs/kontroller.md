@@ -10,6 +10,7 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 - **Kommando:** `eslint src/<fil>`
 - **Resultat:** `sonarjs/no-all-duplicated-branches` meldes i begge (exit 1). Med forskellige grene: ingen fejl (exit 0).
 - **Afgør:** sonarjs-reglerne bruges på både `.ts` og `.vue`.
+- **Licens:** licensfilen i `eslint-plugin-sonarjs` 4.2.3 (Sonar Source-Available License v1.0) er en anden end den, `package.json` oplyser (LGPL-3.0-only). Lars godkendte brugen 2026-12-29. En ny version gør kontrollen rød, så licensen bliver læst igen.
 
 ### 2. Hvor lang tid tager `eslint` på én fil
 
@@ -27,7 +28,8 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 - Opstarten fylder mest. Sonarjs koster ca. 0,15 s, og ifølge `TIMING=8` er selve reglerne kun få hundrededele af et sekund.
 - **Kontrol:** et glemt `await` meldes kun med typer (`no-floating-promises`), så typeoplysningerne var slået til. Med `void` foran: ingen fejl.
 - **Afgør:** hookens konfiguration (`eslint.fast.config.js`) beholder sonarjs og kører uden typeoplysninger.
-- **Ikke bekræftet:** tiden i det færdige projekt med flere regler og plugins. Regler, der kræver typer, må forventes ikke at virke i hookens konfiguration; de skal fanges af `check:quick` eller `check`.
+- **Målt igen 2026-12-29 med projektets egne regler** på `src/components/pages/StartPage.vue`, fem kørsler: 0,52 0,61 0,52 0,47 0,48 s, median 0,52 s (`node node_modules/eslint/bin/eslint.js -c eslint.fast.config.js <fil>`).
+- **Ikke bekræftet:** tiden, når appen er vokset. Regler, der kræver typer, må forventes ikke at virke i hookens konfiguration; de skal fanges af `check:quick` eller `check`.
 
 ### 3. `vue-tsc` med TypeScript 6.0.3
 
@@ -36,7 +38,7 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 - **Resultat:** en stavefejl i en template meldes (TS2551), og en forkert type til en underkomponent meldes (TS2322). Uden fejl: exit 0. Tre kørsler: 0,60 0,56 0,54 s.
 - **`skipLibCheck`:** målingerne er med `true`. Med `false` fejler Firebases typer (`Cannot find namespace 'Temporal'`), medmindre `esnext.temporal` står i `lib`; så tager det ca. 1,8 s.
 - **Inkrementel** (`--incremental --tsBuildInfoFile`): virker. Filen skrives, fejl meldes også ved næste kørsel uden ændringer, forsvinder når de rettes, og en ændret prop-type i en underkomponent giver fejl i den uændrede forælder. Gevinsten var lille: 0,48 mod 0,55 s.
-- **Afgør:** `vue-tsc` kører i `check:quick` (budget 10 s), uden inkrementel tilstand. `tsconfig.json` sætter `skipLibCheck: true`.
+- **Afgør:** `vue-tsc` kører i `check:quick` (budget 10 s), uden inkrementel tilstand. `tsconfig.base.json` sætter `skipLibCheck: true`. Typerne kontrolleres i to halvdele: `tsconfig.app.json` til browseren, uden Nodes typer, og `tsconfig.node.json` til tests, scripts og opsætning.
 - **Ikke bekræftet:** tiden, når appen er vokset.
 
 ### 4. Emulatorer med JRE fra `.tools/`

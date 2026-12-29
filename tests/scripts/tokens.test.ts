@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { BOOK_PALETTE } from '../../src/design/bookColors'
 
 const css = readFileSync(fileURLToPath(new URL('../../src/design/tokens.css', import.meta.url)), 'utf8')
-const names = [...css.matchAll(/^\s*--([\w-]+):/gm)].map((match) => match[1] ?? '')
+const names = [...css.matchAll(/^[ \t]*--([\w-]+):/gm)].map((match) => match[1] ?? '')
 
 const DANISH_PARTS = [
   'mute',

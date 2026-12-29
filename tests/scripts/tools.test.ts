@@ -91,7 +91,7 @@ describe('verifyChecksum', () => {
 
 describe('installTool', () => {
   it('leaves no tool behind when the checksum is wrong', async () => {
-    vi.stubGlobal('fetch', async () => new Response('tampered'))
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('tampered')))
     await expect(installTool('gitleaks', { target })).rejects.toThrow(/checksum/)
     expect(existsSync(join(target, 'gitleaks'))).toBe(false)
     expect(readdirSync(target)).toEqual([])
@@ -133,9 +133,8 @@ describe('installTool', () => {
   it.each(['../../escaped', 'absolute'])('writes nothing outside the staging folder for entry %s', async (entry) => {
     const outside = entry === 'absolute' ? join(root, 'escaped') : join(target, 'escaped')
     const manifest = manifestFor(archiveWithEntry(entry === 'absolute' ? outside : entry), 'gitleaks')
-    const failure = await installTool('gitleaks', { target, manifest }).catch((error: Error) => error.message)
+    await expect(installTool('gitleaks', { target, manifest })).rejects.toThrow(/unsafe/)
     expect(existsSync(outside)).toBe(false)
-    expect(failure).toMatch(/unsafe/)
     expect(readdirSync(target)).toEqual([])
   })
 
@@ -148,13 +147,18 @@ describe('installTool', () => {
 })
 
 describe('tools.json', () => {
-  const manifest = JSON.parse(readFileSync(join(repo, 'scripts', 'tools.json'), 'utf8'))
+  interface Manifest {
+    [tool: string]: { platforms: Record<string, { url: string; sha256: string }> }
+  }
+  const manifest = JSON.parse(readFileSync(join(repo, 'scripts', 'tools.json'), 'utf8')) as Manifest
 
   it('pins every tool for every platform', () => {
-    expect(Object.keys(manifest).sort()).toEqual(['actionlint', 'gitleaks', 'java', 'osv-scanner', 'rtk', 'zizmor'])
-    for (const tool of Object.values<any>(manifest)) {
-      expect(Object.keys(tool.platforms).sort()).toEqual(['darwin-arm64', 'darwin-x64', 'linux-x64'])
-      for (const entry of Object.values<any>(tool.platforms)) {
+    expect(new Set(Object.keys(manifest))).toEqual(
+      new Set(['actionlint', 'gitleaks', 'java', 'osv-scanner', 'rtk', 'zizmor']),
+    )
+    for (const tool of Object.values(manifest)) {
+      expect(new Set(Object.keys(tool.platforms))).toEqual(new Set(['darwin-arm64', 'darwin-x64', 'linux-x64']))
+      for (const entry of Object.values(tool.platforms)) {
         expect(entry.url).toMatch(/^https:\/\/github\.com\//)
         expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/)
       }

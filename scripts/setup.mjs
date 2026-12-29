@@ -1,6 +1,6 @@
 // Gets everything a fresh checkout needs. Safe to run again. Messages are in Danish.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { installTool, isInstalled, projectRoot, toolInfo, toolNames } from './lib/tools.mjs'

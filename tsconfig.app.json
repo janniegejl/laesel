@@ -1,0 +1,6 @@
+{
+  // Code that runs in the browser. No Node types, so process and Buffer are errors here.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "types": ["vite/client"] },
+  "include": ["src/**/*"]
+}

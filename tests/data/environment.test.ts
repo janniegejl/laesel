@@ -34,6 +34,11 @@ describe('environment', () => {
     expect(isOn(UNFINISHED, 'qa')).toBe(true)
     expect(isOn(UNFINISHED, 'production')).toBe(false)
   })
+
+  it('stops on a feature name that has no switch, instead of guessing', async () => {
+    const { isFeatureOn } = await load()
+    expect(() => isFeatureOn('notThere' as never)).toThrow(TypeError)
+  })
 })
 
 describe('toEnvironment, which the build uses to check its mode', () => {

@@ -10,8 +10,12 @@
     "setup": "node scripts/setup.mjs",
     "dev:app": "vite",
     "build": "vite build",
-    "test": "vitest run",
-    "format": "prettier --write ."
+    "test": "vitest run --project=unit",
+    "format": "prettier --write .",
+    "check": "node scripts/check.mjs",
+    "check:quick": "node scripts/check.mjs --quick",
+    "lint": "eslint . --no-inline-config --max-warnings=0",
+    "typecheck": "node scripts/check.mjs --only=types"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
