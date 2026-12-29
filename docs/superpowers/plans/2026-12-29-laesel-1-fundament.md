@@ -87,7 +87,7 @@ it('works in a folder named "Læsel projekt"', async () => { expect(await verify
 | suppressions | `NOSONAR`, `@ts-ignore`, `@ts-nocheck`, `eslint-disable`, `v8 ignore` |
 | tests-policy | `it.skip`, `test.only`, `toMatchSnapshot`, `retries: 1`, seks browsertests |
 | public-content | `privat/x`, `id="eeyorear"` uden for `tests/fixtures/copy/`, `claude.ai/artifact`, mailadresse uden for `example.com` og noreply, servicekonto-JSON, fil over 500 KB, billede uden for `public/` og `docs/guide/billeder/` |
-| licenses | pakke med `GPL-3.0`. Tilladt: MIT, ISC, Apache-2.0, BSD-2/3, 0BSD, BlueOak-1.0.0, CC0-1.0, CC-BY-4.0, Python-2.0, MPL-2.0, OFL-1.1. Pakkens egen licensfil kontrolleres også, fordi `package.json` kan tage fejl. `eslint-plugin-sonarjs` må ikke bruges: licensen udelukker, at en AI fortolker fundene |
+| licenses | pakke med `GPL-3.0`. Tilladt: MIT, ISC, Apache-2.0, BSD-2/3, 0BSD, BlueOak-1.0.0, CC0-1.0, CC-BY-4.0, Python-2.0, MPL-2.0, OFL-1.1. Pakkens egen licensfil kontrolleres også. Undtagelser, låst til præcis version: `eslint-plugin-sonarjs` (godkendt af Lars), `@sonarsource/analyzer-commons-configurations` og `deep-freeze` |
 | no-ai | en afhængighed som `openai`, `@anthropic-ai/sdk`, `@google/genai`, `@ai-sdk/openai`, `ai` eller `langchain`; import af `firebase/ai`; adresser som `api.openai.com`, `api.anthropic.com` og `generativelanguage.googleapis.com` i `src/`, `index.html` eller `firebase.json`. Filer til Claude selv (`.claude/`, `CLAUDE.md`, `docs/`) er ikke omfattet |
 | build-output | `demo-laesel`, `laesel-emulator-enabled` eller `ComponentGallery` i `dist/` til produktion |
 

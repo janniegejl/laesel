@@ -348,7 +348,7 @@ En fejl skal fanges dér, hvor den er billigst at rette. GitHub er sikkerhedsnet
 | Hvornår | Hvad | Tidsbudget |
 |---|---|---|
 | Jannie ser en ændring | Siden opdaterer sig selv i browseren. Ingen kontrol står i vejen | Under 1 sekund |
-| Efter hver rettelse | Format og lint på den ene fil med reglerne fra ESLint, TypeScript og Vue. En hook giver fejlene til Claude | Under 2 sekunder |
+| Efter hver rettelse | Format og lint på den ene fil, også SonarQubes regler (`eslint-plugin-sonarjs`). En hook giver fejlene til Claude | Under 2 sekunder |
 | Når Claude er færdig med et trin | `npm run check:quick`: typer og kun de tests, ændringen berører | Under 10 sekunder |
 | Før pull request | `npm run check`: alle tests, adgangsregler, browsertest, nøgler, pakker (`osv-scanner`), workflows (`actionlint` og `zizmor`) og bygning | Under 90 sekunder |
 | På pull requesten | Det samme plus SonarQube Cloud og CodeQL, kørt samtidig | Under 5 minutter |
@@ -377,7 +377,7 @@ En fejl skal fanges dér, hvor den er billigst at rette. GitHub er sikkerhedsnet
 
 **Praktisk**
 - Alle lokale værktøjer er gratis og kræver ingen konto. `npm run setup` kontrollerer, hvad der mangler på Mac'en, og installerer det efter et ja.
-- **SonarQubes regler kører ikke lokalt.** Regelpakken `eslint-plugin-sonarjs` virkede i forsøget, men dens licensfil tillader ikke, at en AI uden for pakken fortolker det, den finder. Det er netop, hvad en hook til Claude gør. SonarQube på GitHub er ikke berørt af den beslutning, men vilkårene kontrolleres for det samme, før Claude får adgang til fundene.
+- `eslint-plugin-sonarjs` har ikke alle SonarQubes regler, men dem, den har, virker også i Vue-filer (se `docs/kontroller.md`). `package.json` siger LGPL-3.0, mens pakkens licensfil er Sonar Source-Available License v1.0, som har en begrænsning om brug af AI. Lars har den 29. december 2026 besluttet, at projektet bruger pakken. En ny version gør licenskontrollen rød, så et menneske ser på den igen.
 - CodeQL køres kun på GitHub. Licensen tillader ikke lokal brug på et repo uden åben licens.
 - Finder GitHub noget, der kunne være fanget lokalt, tilføjer Claude den lokale kontrol i samme ændring.
 
@@ -534,7 +534,7 @@ En MCP-server giver Claude adgang til et ekstra værktøj. Filen ligger i repoet
 |---|---|---|
 | **Context7** | Ja | Opdateret dokumentation for Vue, Vite, Firebase, Vitest og de andre pakker. Støtter "antag aldrig, verificér altid" |
 | **Firebase** | Ja, begrænset | Søgning i Googles dokumentation og kontrol af adgangsregler. Ikke udgivelse eller adgang til data |
-| **SonarQube** | Ja, når kontoen findes, og hvis vilkårene tillader, at Claude læser fundene | Claude kan slå fund, krav og testdækning op uden at forlade samtalen. Kører med `SONARQUBE_READ_ONLY=true` |
+| **SonarQube** | Ja, når kontoen findes | Claude kan slå fund, krav og testdækning op uden at forlade samtalen. Kører med `SONARQUBE_READ_ONLY=true` |
 | **GitHub** | Nej, `gh` i stedet | `gh` er et fast værktøj: Claude opretter pull requests, følger kontroller og læser præcis den log, der fejlede. MCP-serveren gør det samme og kræver endnu en nøgle |
 | **Playwright** | Nej | Claude-appen har en browser, og de faste browsertests kører uden MCP |
 

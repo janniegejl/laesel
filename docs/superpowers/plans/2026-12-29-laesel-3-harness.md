@@ -50,7 +50,7 @@ Se [fælles rammer](2026-12-29-laesel-0-faelles.md#global-constraints). De gæld
 | `session-start` | Viser branch, ugemte filer og antal ændringer, der venter på produktion; virker uden net |
 
 - [ ] **Step 2:** Implementér. `settings.json` afviser også kendte skriveværktøjer fra Firebase og læsning af nøglefiler. En hook, der selv går ned, skriver en besked og blokerer ikke, undtagen `guard`, som afviser.
-- [ ] **Step 3:** `.mcp.json`: Context7 (`https://mcp.context7.com/mcp`) og Firebase (`node_modules/.bin/firebase mcp`). Prøv begge uden login. Virker Firebases søgning og regelkontrol ikke uden login, fjernes serveren, og det skrives i `docs/kontroller.md`. SonarQube tilføjes i Task 6, men først når vilkårene for SonarQube Cloud, scanneren og MCP-serveren er læst for forbud mod, at en AI fortolker fundene. Resultatet skrives i `docs/kontroller.md`. Er det forbudt eller uklart, læser mennesker fundene på SonarQubes side, og Claude får dem ikke.
+- [ ] **Step 3:** `.mcp.json`: Context7 (`https://mcp.context7.com/mcp`) og Firebase (`node_modules/.bin/firebase mcp`). Prøv begge uden login. Virker Firebases søgning og regelkontrol ikke uden login, fjernes serveren, og det skrives i `docs/kontroller.md`. SonarQube tilføjes i Task 6.
 - [ ] **Step 4:** Prøv RTK i en rigtig samtale: `git status` forkortes, og en forbudt kommando afvises stadig. Bekræft, hvilken kommando afvisningsregler i `settings.json` sammenlignes med, og skriv det i `docs/kontroller.md`. Lars har allerede RTK globalt; prøv både med og uden hans egne indstillinger.
 - [ ] **Step 5:** Mål `after-edit`: under 2 s. Kør: PASS. Commit `feat: add Claude hooks and MCP servers`.
 
