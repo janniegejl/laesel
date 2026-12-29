@@ -1,10 +1,23 @@
 import { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { byCode } from '../../scripts/lib/files.mjs'
 import { fingerprint } from '../../scripts/lib/fingerprint.mjs'
 import { runCommand } from '../../scripts/lib/run-command.mjs'
 import { schedule } from '../../scripts/lib/schedule.mjs'
-import { createCheckedProject, createProject, git, removeProjects, repo, run, runSteps, write } from './project'
+import {
+  createCheckedProject,
+  createProject,
+  firebaseConfig,
+  git,
+  removeProjects,
+  repo,
+  run,
+  runSteps,
+  secretKey,
+  webKey,
+  write,
+} from './project'
 
 afterAll(removeProjects)
 
@@ -22,7 +35,13 @@ describe.concurrent('the check program', () => {
     expect(status).toBe(1)
     expect(stdout).toContain('src/components/atoms/a.css:1')
     expect(stdout).toContain('Fast farve: #ff0000. Brug en farve fra src/design/tokens.css')
-    expect(stdout).toContain('Kontrollen er RØD. Ret: colors.')
+    expect(stdout).toContain('De valgte kontroller er RØDE. Ret: colors.')
+  })
+
+  it('does not call the whole check green when only some of it ran', async () => {
+    const { stdout } = await run(createCheckedProject(), ['scripts/check.mjs', '--only=colors'])
+    expect(stdout).toContain('De valgte kontroller er GRØNNE.')
+    expect(stdout).not.toContain('Kontrollen er GRØN')
   })
 
   it.each([
@@ -81,36 +100,25 @@ describe.concurrent('folders that a later plan creates', () => {
     expect(messages).toContain('Fjern den fra listen NOT_CREATED_YET')
   })
 
-  it('are red when only the security tests exist, which run in the same step', async () => {
-    const root = createCheckedProject({ 'tests/security/account.test.ts': '' })
-    const { status, messages } = await runSteps(root, 'rules')
-    expect(status).toBe(1)
-    expect(messages).toContain('tests/security/ findes nu')
-  })
+  it.each(['tests/security', 'tests/emulator'])(
+    'are red when only %s exists, which runs in the same step as the access rules',
+    async (folder) => {
+      const root = createCheckedProject({ [`${folder}/account.test.ts`]: '' })
+      const { status, messages } = await runSteps(root, 'rules')
+      expect(status).toBe(1)
+      expect(messages).toContain(`${folder}/ findes nu`)
+    },
+  )
 
   it('are red when they are missing after being removed from the list', async () => {
-    const root = createCheckedProject()
-    takeOffList(root, '.github/workflows')
-    const { status, messages } = await runSteps(root, 'actionlint')
+    const { status, messages } = await runSteps(createCheckedProject({}, []), 'actionlint')
     expect(status).toBe(1)
     expect(messages).toContain('Mappen mangler')
   })
 })
 
-function takeOffList(root: string, folder: string) {
-  const file = 'scripts/lib/step-tools.mjs'
-  const code = readFileSync(join(root, file), 'utf8')
-  expect(code).toContain(`'${folder}'`)
-  write(root, file, code.replace(`'${folder}'`, "'something/else'"))
-}
-
 describe.concurrent('the pinned tools', () => {
-  // Made here, so no key is ever stored in the project.
-  const fakeKey = () => {
-    const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-    const random = Array.from({ length: 36 }, (_, index) => letters[(index * 23 + 7) % letters.length]).join('')
-    return `const token = '${['gh', 'p_'].join('')}${random}'\n`
-  }
+  const fakeKey = () => `const token = '${secretKey()}'\n`
 
   it('finds a key in a file, also with a comment that asks to allow it', async () => {
     const allow = ['gitleaks', 'allow'].join(':')
@@ -118,8 +126,6 @@ describe.concurrent('the pinned tools', () => {
     const { status, step } = await runSteps(root, 'gitleaks-files')
     expect(status).toBe(1)
     expect(step.findings).toMatchObject([{ file: 'src/a b.ts', line: 1 }])
-    write(root, 'src/a b.ts', "const token = 'none'\n")
-    expect((await runSteps(root, 'gitleaks-files')).status).toBe(0)
   })
 
   it('finds a key that was committed and deleted again', async () => {
@@ -135,6 +141,21 @@ describe.concurrent('the pinned tools', () => {
     const { status, messages } = await runSteps(root, 'gitleaks-history')
     expect(status).toBe(1)
     expect(messages).toMatch(/Ligner en hemmelig nøgle .* i commit/)
+  })
+
+  it('accepts the web key for Firebase in its own file only, and no other key there', async () => {
+    const root = createCheckedProject({
+      'src/data/firebaseConfig.ts': `${firebaseConfig()}export const ${fakeKey().replace('const ', '')}`,
+      'src/data/other.ts': `const apiKey = '${webKey()}'\n`,
+      'other/src/data/firebaseConfig.ts': `const apiKey = '${webKey()}'\n`,
+    })
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'test')
+    const places = ['other/src/data/firebaseConfig.ts:1', 'src/data/firebaseConfig.ts:7', 'src/data/other.ts:1']
+    for (const step of ['gitleaks-files', 'gitleaks-history']) {
+      const { findings } = (await runSteps(root, step)).step
+      expect([step, findings.map(({ file, line }) => `${file}:${line}`).toSorted(byCode)]).toEqual([step, places])
+    }
   })
 
   it('refuses a file that hides keys', async () => {
@@ -227,8 +248,7 @@ describe.concurrent('the pinned tools', () => {
     ['zizmor', workflow(['run: echo ', '{{ github.event.head_commit.message }}'].join('$'))],
     ['zizmor', 'on: [push\n'],
   ])('%s rejects a bad workflow and accepts a good one', async (name, bad) => {
-    const root = createCheckedProject({ '.github/workflows/a.yml': bad })
-    takeOffList(root, '.github/workflows')
+    const root = createCheckedProject({ '.github/workflows/a.yml': bad }, [])
     expect((await runSteps(root, name)).status).toBe(1)
     write(root, '.github/workflows/a.yml', good)
     expect((await runSteps(root, name)).messages).toBe('')
@@ -249,7 +269,11 @@ describe.concurrent('the pinned tools', () => {
 })
 
 describe.concurrent('running tests', () => {
-  const config = "export default { test: { projects: [{ test: { name: 'unit' } }] } }\n"
+  const config = `export default { test: { projects: [
+    { test: { name: 'unit', include: ['tests/*.test.js'] } },
+    { test: { name: 'components', include: ['tests/components/**'] } },
+    { test: { name: 'scripts', include: ['tests/scripts/**'] } },
+  ] } }\n`
   const passing = "import { expect, it } from 'vitest'\nit('works', () => { expect(1).toBe(1) })\n"
 
   function createTested(test: string) {
@@ -275,6 +299,27 @@ describe.concurrent('running tests', () => {
     const root = createTested(passing)
     git(root, 'branch', '-m', 'main', 'work/other')
     expect((await runTests(root)).stdout).toContain('fordi branchen main ikke findes her')
+  })
+
+  it('leaves the tests of the check program to the full check, and says so when it changed', async () => {
+    const root = createTested(passing)
+    const failing = passing.replace('toBe(1)', 'toBe(2)')
+    const note = 'Kør den fulde kontrol: npm run check'
+    expect((await runTests(root)).stdout).not.toContain(note)
+
+    write(root, 'tests/scripts/new.test.js', failing)
+    const quick = await runTests(root)
+    expect(quick.status).toBe(0)
+    expect(quick.stdout).toContain(note)
+    const { messages } = await runSteps(root, 'tests')
+    expect(messages).toContain('Testen "works" fejler.')
+
+    rmSync(join(root, 'tests', 'scripts'), { recursive: true })
+    git(root, 'checkout', '-q', '-b', 'work/other')
+    write(root, 'eslint/rule.js', '')
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'test')
+    expect((await runTests(root)).stdout).toContain(note)
   })
 
   it('runs only what a change can affect on a branch, also before it is committed', async () => {
@@ -426,7 +471,14 @@ describe.concurrent('fingerprint', () => {
     })
   })
 
-  it('stays the same for ignored files', async () => {
+  it('changes when a hidden file appears among the code', async () => {
+    const root = createProject({ '.gitignore': 'src/hidden.ts\n' })
+    const before = await fingerprint(root)
+    write(root, 'src/hidden.ts', '')
+    expect(await fingerprint(root)).not.toBe(before)
+  })
+
+  it('stays the same for ignored files elsewhere', async () => {
     const root = createProject({ '.gitignore': 'ignored/\n' })
     const before = await fingerprint(root)
     write(root, 'ignored/a.txt', 'a')

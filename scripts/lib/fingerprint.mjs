@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { byCode, git, listAllFiles, readContent } from './files.mjs'
+import { byCode, git, listAllFiles, listIgnoredFiles, readContent } from './files.mjs'
 import { projectRoot, toolNames } from './tools.mjs'
 
 const orMissing = (promise) => promise.catch(() => 'missing')
@@ -34,7 +34,8 @@ export async function fingerprint(root = projectRoot) {
   add('commit', await orMissing(git(root, 'rev-parse', '--verify', '--quiet', 'HEAD')))
   add('main', await orMissing(git(root, 'rev-parse', '--verify', '--quiet', 'refs/heads/main')))
 
-  const files = await listAllFiles(root)
+  // A hidden file is an error in itself, so it has to count as well.
+  const files = [...(await listAllFiles(root)), ...(await listIgnoredFiles(root))]
   const contents = await Promise.all(files.map((file) => readContent(root, file)))
   files.forEach((file, index) => add(`file ${file}`, contents[index]))
 

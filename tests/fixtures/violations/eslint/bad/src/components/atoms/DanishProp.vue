@@ -1,3 +1,7 @@
+<script setup lang="ts">
+const icon = 'i'
+</script>
+
 <template>
-  <book-icon text="Gem bog" />
+  <component :is="icon" text="Din bog" />
 </template>

@@ -1,6 +1,6 @@
 // Throwaway projects for testing the checks. Nothing in the real project is touched.
 import { execFile, execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -39,10 +39,34 @@ export function createProject(files: Record<string, string | Buffer> = {}) {
   return root
 }
 
-/** The files from tests/fixtures/violations/<name>, either with the violations or corrected. */
-export function createFromFixture(name: string, kind: 'bad' | 'good') {
+/** The files with violations from tests/fixtures/violations/<name>/bad. */
+export function createFromFixture(name: string) {
   const root = createProject()
-  cpSync(join(violations, name, kind), root, { recursive: true })
+  cpSync(join(violations, name, 'bad'), root, { recursive: true })
+  return root
+}
+
+const LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+const randomText = (length: number) =>
+  Array.from({ length }, (_, index) => LETTERS[(index * 23 + 7) % LETTERS.length]).join('')
+
+// Keys that look real. They are made here, so none is ever stored in the project.
+export const webKey = () => `${['AI', 'za'].join('')}${randomText(35)}`
+export const secretKey = () => `${['gh', 'p_'].join('')}${randomText(36)}`
+
+export const firebaseConfig = () => `export const firebaseConfig = {
+  apiKey: '${webKey()}',
+  authDomain: 'demo-laesel.firebaseapp.com',
+  projectId: 'demo-laesel',
+  appId: '1:123456789012:web:0a1b2c3d4e5f6a7b8c9d0e',
+}
+`
+
+/** A small app as it is usually written. No check may complain about any of it. */
+export function createOrdinary() {
+  const root = createProject()
+  cpSync(join(violations, 'ordinary'), root, { recursive: true })
+  write(root, 'src/data/firebaseConfig.ts', firebaseConfig())
   return root
 }
 
@@ -50,10 +74,27 @@ export function link(root: string, name: string) {
   symlinkSync(join(repo, name), join(root, name))
 }
 
-/** A project with the real check program in it. Add what the chosen steps look at. */
-export function createCheckedProject(files: Record<string, string | Buffer> = {}) {
+const NOT_CREATED = [
+  '.github/workflows',
+  'src/logic',
+  'tests/browser',
+  'tests/emulator',
+  'tests/rules',
+  'tests/security',
+]
+
+/**
+ * A project with the real check program in it. Add what the chosen steps look at.
+ * It has its own list of folders that are not created yet, since the real list gets shorter over time.
+ */
+export function createCheckedProject(files: Record<string, string | Buffer> = {}, notCreated = NOT_CREATED) {
   const root = createProject({ '.gitignore': 'node_modules\n.tools\n.cache/\ndist/\n', ...files })
   cpSync(join(repo, 'scripts'), join(root, 'scripts'), { recursive: true })
+  const listFile = join(root, 'scripts', 'lib', 'step-tools.mjs')
+  const code = readFileSync(listFile, 'utf8')
+  const list = /(?<=export const NOT_CREATED_YET = )\[[^\]]*\]/
+  if (!list.test(code)) throw new Error('step-tools.mjs has no list NOT_CREATED_YET')
+  writeFileSync(listFile, code.replace(list, JSON.stringify(notCreated)))
   for (const file of ['.gitleaks.toml', 'osv-scanner.toml']) cpSync(join(repo, file), join(root, file))
   link(root, 'node_modules')
   link(root, '.tools')

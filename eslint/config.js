@@ -4,11 +4,32 @@ import { fileURLToPath } from 'node:url'
 import boundaries from 'eslint-plugin-boundaries'
 import sonarjs from 'eslint-plugin-sonarjs'
 import vue from 'eslint-plugin-vue'
-import { includeIgnoreFile } from 'eslint/config'
 import tseslint from 'typescript-eslint'
+import filePlace from './file-place.js'
 import noDanishOutsideTexts from './no-danish-outside-texts.js'
+import noFirebaseReexport from './no-firebase-reexport.js'
+import noFixedTextInTemplate, { TEXT_ATTRIBUTES } from './no-fixed-text-in-template.js'
+import onlyWebKey from './only-web-key.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+
+/**
+ * Written here and not read from .gitignore. Otherwise one more line there would quietly take a
+ * file away from the rules. In two parts, as code may not name the private folder.
+ */
+const NOT_OURS = [
+  'dist',
+  'coverage',
+  'test-results',
+  'playwright-report',
+  '.tools',
+  '.cache',
+  '.emulator-data',
+  '.superpowers',
+  ['pri', 'vat'].join(''),
+  // Broken on purpose.
+  'tests/fixtures/violations',
+].map((folder) => `${folder}/`)
 
 const allCode = ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,vue}']
 const app = ['src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,vue}']
@@ -87,12 +108,30 @@ const firebaseSyntax = [
   { selector: `TSImportType Literal[value=${firebasePath}]`, message: FIREBASE },
 ]
 
+const GLOBAL_COMPONENT =
+  'En komponent, der er fælles for hele appen, kan bruges uden import, og så ses det ikke, hvis et lag bruger et højere. Importér den der, hvor den bruges.'
+
+const HTML_WRITERS = `/^(${[
+  'innerHTML',
+  'outerHTML',
+  'insertAdjacentHTML',
+  'setHTMLUnsafe',
+  'parseHTMLUnsafe',
+  'createContextualFragment',
+  'DOMParser',
+  'srcdoc',
+].join('|')})$/`
+
 const appSyntax = [
   { selector: 'ImportExpression[source.type!="Literal"]', message: DYNAMIC_IMPORT },
   { selector: 'MemberExpression[object.type="MetaProperty"][property.name=/^glob/]', message: DYNAMIC_IMPORT },
   { selector: 'MemberExpression[object.type="MetaProperty"][computed=true]', message: DYNAMIC_IMPORT },
-  { selector: 'Identifier[name=/^(innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|srcdoc)$/]', message: RAW_HTML },
-  { selector: 'Literal[value=/^(innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|srcdoc)$/]', message: RAW_HTML },
+  { selector: `Identifier[name=${HTML_WRITERS}]`, message: RAW_HTML },
+  { selector: `Literal[value=${HTML_WRITERS}]`, message: RAW_HTML },
+  { selector: 'MemberExpression[object.name="document"][property.name=/^write(ln)?$/]', message: RAW_HTML },
+  { selector: 'MemberExpression[object.property.name="document"][property.name=/^write(ln)?$/]', message: RAW_HTML },
+  { selector: 'CallExpression[callee.property.name="component"]', message: GLOBAL_COMPONENT },
+  { selector: 'CallExpression[callee.property.value="component"]', message: GLOBAL_COMPONENT },
 ]
 
 const templateSyntax = [
@@ -108,19 +147,19 @@ const vueRules = {
   files: ['**/*.vue'],
   rules: {
     'vue/no-v-html': 'error',
+    // Without lang="ts" nothing in the file has its types checked.
+    'vue/block-lang': [
+      'error',
+      { script: { lang: 'ts' }, template: { allowNoLang: true }, style: { allowNoLang: true } },
+    ],
+    'vue/no-undef-components': 'error',
     'vue/no-bare-strings-in-template': [
       'error',
       {
-        attributes: {
-          '/.+/': [
-            'title',
-            'alt',
-            'placeholder',
-            'label',
-            '/^aria-(label|description|placeholder|roledescription|valuetext)$/',
-          ],
-        },
+        attributes: { '/.+/': TEXT_ATTRIBUTES },
         directives: ['v-text'],
+        // Digits and symbols, such as (3/5) or ★, are the same in every language.
+        allowlist: ['/\\P{L}+/u'],
       },
     ],
     // Prettier decides the layout.
@@ -172,6 +211,7 @@ const likelyMistakes = {
     'no-duplicate-case': 'error',
     'no-empty': 'error',
     'no-empty-pattern': 'error',
+    'no-eval': 'error',
     'no-ex-assign': 'error',
     'no-extra-boolean-cast': 'error',
     'no-func-assign': 'error',
@@ -204,6 +244,54 @@ const likelyMistakes = {
     'use-isnan': 'error',
     'valid-typeof': 'error',
   },
+}
+
+const NO_JAVASCRIPT = 'JavaScript får ikke kontrolleret sine typer. Skriv filen som .ts.'
+const VUE_PLACE = 'Komponenter ligger i src/components/, så reglerne for lagene gælder. Flyt filen dertil.'
+
+const ownRules = [
+  {
+    files: allCode,
+    plugins: {
+      laesel: {
+        rules: {
+          'file-place': filePlace,
+          'no-danish-outside-texts': noDanishOutsideTexts,
+          'no-firebase-reexport': noFirebaseReexport,
+          'no-fixed-text-in-template': noFixedTextInTemplate,
+          'only-web-key': onlyWebKey,
+        },
+      },
+    },
+    rules: { 'laesel/no-danish-outside-texts': ['error', { strings: false }] },
+  },
+  {
+    files: app,
+    // The old copy format has Danish values. They are data, and only this file may hold them.
+    ignores: ['src/texts/**', 'src/data/copyFormatValues.ts'],
+    rules: { 'laesel/no-danish-outside-texts': ['error', { strings: true }] },
+  },
+  { files: ['src/**/*.vue'], rules: { 'laesel/no-fixed-text-in-template': 'error' } },
+  {
+    files: ['src/**/*.{js,mjs,cjs,jsx}'],
+    rules: { 'laesel/file-place': ['error', { message: NO_JAVASCRIPT }] },
+  },
+  {
+    files: ['src/**/*.vue'],
+    ignores: ['src/components/**', 'src/App.vue'],
+    rules: { 'laesel/file-place': ['error', { message: VUE_PLACE }] },
+  },
+  { files: ['src/data/**'], rules: { 'laesel/no-firebase-reexport': 'error' } },
+  {
+    files: ['src/data/firebaseConfig.ts'],
+    rules: { 'sonarjs/no-hardcoded-secrets': 'off', 'laesel/only-web-key': 'error' },
+  },
+]
+
+/** const { id, ...rest } = book is how a value is left out. */
+const unusedVariables = {
+  files: allCode,
+  rules: { '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }] },
 }
 
 const typescriptChoices = {
@@ -267,28 +355,19 @@ function language(typed) {
 export function createConfig({ typed }) {
   const typescriptRules = typed ? tseslint.configs.strictTypeChecked : tseslint.configs.strict
   return [
-    includeIgnoreFile(fileURLToPath(new URL('../.gitignore', import.meta.url))),
-    { ignores: ['tests/fixtures/violations/'] },
+    { ignores: NOT_OURS },
     ...typescriptRules.map((config) => ({ ...config, files: config.files ?? allCode })),
     { files: allCode, plugins: { sonarjs }, rules: sonarjs.configs.recommended.rules },
     ...vue.configs['flat/recommended'],
     language(typed),
     { files: allCode, rules: typed ? typescriptChoices : {} },
+    unusedVariables,
     likelyMistakes,
     readableCode,
     vueRules,
     architecture,
     onlyInData,
-    {
-      files: allCode,
-      plugins: { laesel: { rules: { 'no-danish-outside-texts': noDanishOutsideTexts } } },
-      rules: { 'laesel/no-danish-outside-texts': ['error', { strings: false }] },
-    },
-    {
-      files: app,
-      ignores: ['src/texts/**'],
-      rules: { 'laesel/no-danish-outside-texts': ['error', { strings: true }] },
-    },
+    ...ownRules,
     { files: app, rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...firebaseSyntax] } },
     { files: ['src/data/**'], rules: { 'no-restricted-syntax': ['error', ...appSyntax] } },
     { files: ['src/**/*.vue'], rules: { 'vue/no-restricted-syntax': ['error', ...templateSyntax] } },

@@ -2,15 +2,16 @@
 //
 // This is a heuristic. It catches every æ, ø and å, plus a short list of common Danish
 // words. Danish text without any of them, such as "Bestil nu", is not noticed in a string.
-// (Plain text in a template is always caught, by vue/no-bare-strings-in-template.)
+// (Text in a template is always caught, by vue/no-bare-strings-in-template and no-fixed-text-in-template.)
 import { basename } from 'node:path'
 
 const DANISH_LETTERS = /[æøå]/i
 
+// Words that are also English, such as "dig", "gem", "bog" and "dine", are left out.
 const DANISH_WORDS = new Set(
-  `adgangskode af annuller blev bog bogen bogreol dig din dine dit du ejer eller er fejl findes forfatter
-   fortryd fra gem har hjem hvad hvem hvis hvor ikke jeg kodeord kunne luk mangler med mig navn og opret
-   rediger skal slet som til tilbage titel vil videre`.split(/\s+/),
+  `adgangskode af annuller blev bogen bogreol din dit du ejer eller er fejl findes forfatter fortryd fra
+   gemmer gemt har hjem hvad hvem hvis hvor ikke jeg kodeord kunne luk mangler med mig navn og opret
+   rediger skal slet som tilbage titel vil videre`.split(/\s+/),
 )
 
 // A letter such as å can also be written as two characters, which normalize() joins.

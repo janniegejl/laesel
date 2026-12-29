@@ -15,7 +15,7 @@ const IMAGE_START = /^(\x89PNG|\xff\xd8\xff|GIF8|RIFF[\s\S]{4}WEBP)/
 
 const inAllFiles = [
   {
-    pattern: /claude\.ai\/(?:public\/|code\/)?artifacts?\/[a-z\d][\w-]*/gi,
+    pattern: /claude\.(?:ai\/(?:public\/|code\/)?artifacts?|site\/artifacts)\/[a-z\d][\w-]*/gi,
     message: 'Link til et rigtigt artifact. Fjern det: siden kan indeholde private bøger.',
   },
   {
@@ -24,7 +24,8 @@ const inAllFiles = [
   },
 ]
 
-// npm copies messages from the authors of packages into the lock file, addresses included.
+// npm copies messages from the authors of packages into the lock file, addresses included, and it
+// grows with every package.
 const LOCK_FILE = 'package-lock.json'
 const addresses = [
   {
@@ -43,13 +44,10 @@ const outsideCopies = [
   },
 ]
 
-const inCode = [
-  {
-    // A path into the folder, or its name as a text of its own as in join(root, '...').
-    pattern: new RegExp(`(?<![\\p{L}\\d_-])${PRIVATE}[/\\\\]|(["'\`])${PRIVATE}\\1`, 'giu'),
-    message: `Koden må ikke læse fra ${PRIVATE}/. Mappen findes kun på én computer.`,
-  },
-]
+const READS_PRIVATE = `Koden må ikke læse fra ${PRIVATE}/. Mappen findes kun på én computer.`
+const pathToPrivate = [{ pattern: new RegExp(`(?<![\\p{L}\\d_-])${PRIVATE}[/\\\\]`, 'giu'), message: READS_PRIVATE }]
+// Its name as a text of its own, as in join(root, '...'). In src/texts/ it is a word for the user.
+const nameOfPrivate = [{ pattern: new RegExp(`(["'\`])${PRIVATE}\\1`, 'giu'), message: READS_PRIVATE }]
 
 function isAllowedAddress(address, domain) {
   const name = address.split(/@|%40/i)[0].toLowerCase()
@@ -69,7 +67,7 @@ async function checkFile(root, file) {
   if (file.normalize('NFC').toLowerCase().split('/').slice(0, -1).includes(PRIVATE)) {
     add(`Filer i ${PRIVATE}/ må aldrig komme i Git. Fjern filen med: git rm --cached`)
   }
-  if (size > MAX_BYTES) {
+  if (size > MAX_BYTES && file !== LOCK_FILE) {
     add(
       `Filen fylder ${Math.round(size / 1000)} KB, og grænsen er ${MAX_BYTES / 1000} KB. Gør den mindre, eller lad være med at gemme den i Git.`,
     )
@@ -100,7 +98,12 @@ export async function run({ root }) {
     searchFiles(
       root,
       files.filter((file) => !mayNamePrivate(file)),
-      inCode,
+      pathToPrivate,
+    ),
+    searchFiles(
+      root,
+      files.filter((file) => !mayNamePrivate(file) && !file.startsWith('src/texts/')),
+      nameOfPrivate,
     ),
   ])
   return findings.flat()

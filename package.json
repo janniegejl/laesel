@@ -10,7 +10,7 @@
     "setup": "node scripts/setup.mjs",
     "dev:app": "vite",
     "build": "vite build",
-    "test": "vitest run --project=unit",
+    "test": "vitest run --project=unit --project=components",
     "format": "prettier --write .",
     "check": "node scripts/check.mjs",
     "check:quick": "node scripts/check.mjs --quick",

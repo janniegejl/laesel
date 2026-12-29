@@ -1,6 +1,7 @@
-// The files the checks look at: everything Git tracks or would add. Never ignored files.
+// The files the checks look at: everything Git tracks or would add. An ignored file among the code
+// is not looked at, but reported by scripts/checks/ignored-files.mjs.
 import { lstat, readFile, readlink } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { basename, extname, join } from 'node:path'
 import { runCommand } from './run-command.mjs'
 
 // Broken on purpose, and used by tests/scripts/checks.test.ts.
@@ -30,6 +31,17 @@ export async function listAllFiles(root) {
   const files = names.filter((_, index) => present[index])
   if (files.length === 0) throw new Error('Git fandt ingen filer at kontrollere.')
   return files
+}
+
+const CODE_FOLDERS = ['src', 'tests', 'scripts', 'eslint', 'public', '.github']
+
+/** Files among the code that Git ignores. The Mac's own .DS_Store files mean nothing. */
+export async function listIgnoredFiles(root) {
+  const output = await git(root, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', ...CODE_FOLDERS)
+  return output
+    .split('\0')
+    .filter((file) => file && basename(file) !== '.DS_Store')
+    .toSorted(byCode)
 }
 
 export async function listFiles(root) {

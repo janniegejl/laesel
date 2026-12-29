@@ -15,6 +15,8 @@ const words = [
   ['v8 ', 'ignore'],
   ['c8 ', 'ignore'],
   ['istanbul ', 'ignore'],
+  // Also its "disable", which Node itself understands.
+  ['node:', 'coverage'],
   ['gitleaks:', 'allow'],
   ['zizmor:', ' ignore'],
 ].map((parts) => parts.join('').replace(' ', '\\s+'))

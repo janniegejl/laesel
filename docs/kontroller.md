@@ -1,5 +1,14 @@
 # Kontroller
 
+## Den hurtige og den fulde kontrol
+
+- **`npm run check:quick`** ser på typerne, leder efter skjulte filer og kører appens egne tests. Den tager 1-2 sekunder.
+- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 15 sekunder. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
+- **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
+- **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`.
+- **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
+- **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
+
 ## Forsøg
 
 Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node var v26.8.1, ikke projektets 24.24.0. Forsøgsfilerne lå uden for repoet og er slettet.

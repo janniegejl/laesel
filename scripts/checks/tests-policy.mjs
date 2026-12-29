@@ -2,6 +2,7 @@
 // At most five browser tests. The files are parsed, so quotes and line breaks make no difference.
 import ts from 'typescript'
 import { listFiles, readText, lineOf } from '../lib/files.mjs'
+import { findUses, walk } from '../lib/test-code.mjs'
 
 const MAX_BROWSER_TESTS = 5
 const BROWSER_LIBRARY = '@playwright/test'
@@ -14,7 +15,7 @@ const TEST_FILE = /(^tests\/|\.(test|spec)\.)/
 const CONFIG_FILE = /^(vitest|vite|playwright)\.[\w.-]*$/
 const CODE = /\.[cm]?[jt]sx?$/
 
-function complaint(name) {
+function complaint({ name }) {
   if (SKIPPING.includes(name)) return `"${name}" springer tests over. Ret testen, eller slet den.`
   if (REPEATING.includes(name)) return `"${name}" gentager tests, til de lykkes. Fjern det, og find årsagen til fejlen.`
   if (SNAPSHOT.test(name))
@@ -22,37 +23,8 @@ function complaint(name) {
   return undefined
 }
 
-const isOff = (node) =>
-  node?.kind === ts.SyntaxKind.FalseKeyword || (node && ts.isNumericLiteral(node) && node.text === '0')
-
-/** The name a piece of code uses to reach a function or set an option, if it does either. */
-function usedName(node) {
-  if (ts.isPropertyAccessExpression(node)) return node.name.text
-  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
-    return node.argumentExpression.text
-  }
-  if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) return (node.propertyName ?? node.name).text
-  if (ts.isShorthandPropertyAssignment(node)) return node.name.text
-  if (ts.isPropertyAssignment(node) && !isOff(node.initializer)) return node.name.text
-  return undefined
-}
-
-function walk(node, visit) {
-  visit(node)
-  ts.forEachChild(node, (child) => walk(child, visit))
-}
-
 function parse(file, text) {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
-}
-
-function findForbidden(source) {
-  const found = []
-  walk(source, (node) => {
-    const message = complaint(usedName(node))
-    if (message) found.push({ node, message })
-  })
-  return found
 }
 
 /** The names the file uses for Playwright's test function, which may be renamed or extended. */
@@ -134,7 +106,11 @@ export async function run({ root }) {
   const files = await listFiles(root)
   const wanted = files.filter((file) => CODE.test(file) && (TEST_FILE.test(file) || CONFIG_FILE.test(file)))
   const sources = await Promise.all(wanted.map(async (file) => parse(file, await readText(root, file))))
-  const forbidden = sources.flatMap((source) => findForbidden(source).map((found) => ({ source, ...found })))
+  const forbidden = sources.flatMap((source) =>
+    findUses(source, { isConfig: CONFIG_FILE.test(source.fileName) })
+      .map((use) => ({ source, node: use.node, message: complaint(use) }))
+      .filter(({ message }) => message),
+  )
   const browser = sources.filter(
     (source) =>
       source.fileName.startsWith('tests/browser/') ||

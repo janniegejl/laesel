@@ -3,12 +3,13 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { run as buildOutput } from '../../scripts/checks/build-output.mjs'
 import { run as colors } from '../../scripts/checks/colors.mjs'
+import { run as ignoredFiles } from '../../scripts/checks/ignored-files.mjs'
 import { run as licenses } from '../../scripts/checks/licenses.mjs'
 import { run as noAi } from '../../scripts/checks/no-ai.mjs'
 import { run as publicContent } from '../../scripts/checks/public-content.mjs'
 import { run as suppressions } from '../../scripts/checks/suppressions.mjs'
 import { run as testsPolicy } from '../../scripts/checks/tests-policy.mjs'
-import { createFromFixture, createProject, git, removeProjects, write } from './project'
+import { createFromFixture, createOrdinary, createProject, git, removeProjects, write } from './project'
 
 interface Finding {
   file: string
@@ -24,14 +25,14 @@ function describeFixture(name: string, check: Check, expected: Record<string, nu
   describe(name, () => {
     it('rejects each violation', async () => {
       const found: Record<string, number[]> = {}
-      for (const { file, line = 0 } of await check({ root: createFromFixture(name, 'bad') })) {
+      for (const { file, line = 0 } of await check({ root: createFromFixture(name) })) {
         found[file] = [...(found[file] ?? []), line].sort((a, b) => a - b)
       }
       expect(found).toEqual(expected)
     })
 
-    it('accepts the corrected files', async () => {
-      expect(await check({ root: createFromFixture(name, 'good') })).toEqual([])
+    it('accepts ordinary code', async () => {
+      expect(await check({ root: createOrdinary() })).toEqual([])
     })
   })
 }
@@ -39,26 +40,18 @@ function describeFixture(name: string, check: Check, expected: Record<string, nu
 const each = (files: string[], line: number) => Object.fromEntries(files.map((file) => [file, [line]]))
 
 const atom = (name: string) => `src/components/atoms/${name}`
-const STYLED = [
-  'LongHex',
-  'ShortHex',
-  'AlphaHex',
-  'Rgb',
-  'Rgba',
-  'Hsl',
-  'Oklch',
-  'ColorFunction',
-  'NamedColor',
-  'MixedColor',
-]
 
 describeFixture('colors', colors, {
   ...each(
-    STYLED.map((name) => atom(`${name}.vue`)),
+    ['AlphaHex', 'Rgba', 'ColorFunction', 'NamedColor'].map((name) => atom(`${name}.vue`)),
     7,
   ),
-  ...each([atom('InlineStyle.vue'), atom('SvgFill.vue')], 2),
+  ...each(
+    ['InlineStyle', 'SvgFill', 'BoundStyle', 'ChosenStyle'].map((name) => atom(`${name}.vue`)),
+    2,
+  ),
   ...each([atom('colorInScript.ts'), atom('styles.css')], 1),
+  [atom('AfterStar.vue')]: [2, 8],
 })
 
 describeFixture('suppressions', suppressions, {
@@ -67,7 +60,7 @@ describeFixture('suppressions', suppressions, {
     1,
   ),
   ...each(
-    ['eslintDisable', 'eslintInline', 'v8Ignore', 'c8Ignore'].map((name) => `src/${name}.ts`),
+    ['eslintDisable', 'eslintInline', 'v8Ignore', 'c8Ignore', 'nodeCoverage'].map((name) => `src/${name}.ts`),
     1,
   ),
   ...each(['src/istanbulIgnore.ts', 'src/gitleaksAllow.ts', '.github/workflows/zizmor.yml'], 1),
@@ -78,11 +71,23 @@ const ON_LINE_3 = ['skip', 'only', 'describeSkip', 'quotedSkip', 'chained', 'ski
 
 describeFixture('tests-policy', testsPolicy, {
   ...each(
-    [...ON_LINE_3, 'optionSkip', 'optionRetry', 'contextSkip', 'renamed'].map((name) => `tests/${name}.test.ts`),
+    [
+      ...ON_LINE_3,
+      'optionSkip',
+      'optionRetry',
+      'contextSkip',
+      'renamed',
+      'namespace',
+      'sharedFixture',
+      'setConfig',
+      'variableOptions',
+    ].map((name) => `tests/${name}.test.ts`),
     3,
   ),
   ...each(
-    ['snapshot', 'inlineSnapshot', 'errorSnapshot'].map((name) => `tests/${name}.test.ts`),
+    ['snapshot', 'inlineSnapshot', 'errorSnapshot', 'aliasOnly', 'hookSkip', 'secondParameter'].map(
+      (name) => `tests/${name}.test.ts`,
+    ),
     4,
   ),
   'playwright.config.ts': [3],
@@ -102,6 +107,7 @@ describeFixture('public-content', publicContent, {
   'src/copy.json': [1],
   'docs/link.md': [1],
   'docs/publicLink.md': [1],
+  'docs/siteLink.md': [1],
   'docs/mail.md': [1],
 })
 
@@ -111,6 +117,8 @@ describeFixture('no-ai', noAi, {
   'src/data/dynamicAi.ts': [1],
   'src/data/reexportAi.ts': [1],
   'src/data/openai.ts': [1],
+  'src/data/gateway.ts': [1],
+  'src/data/router.ts': [1],
   'src/data/builtIn.ts': [1],
   'index.html': [1],
   'firebase.json': [1],
@@ -147,6 +155,12 @@ describe('public-content, with files made here so they are never stored', () => 
     expect(filesIn(await publicContent({ root }))).toEqual(['src/large.txt'])
   })
 
+  it('accepts a large package-lock.json, but only in the root', async () => {
+    const lock = 'x'.repeat(600_000)
+    const root = createProject({ 'package-lock.json': lock, 'src/package-lock.json': lock })
+    expect(filesIn(await publicContent({ root }))).toEqual(['src/package-lock.json'])
+  })
+
   it('rejects an image outside the two folders for images', async () => {
     const root = createProject({
       'src/book.png': png,
@@ -163,6 +177,27 @@ describe('public-content, with files made here so they are never stored', () => 
   it('looks in files with æ, ø and å in the name', async () => {
     const root = createProject({ 'docs/bøger.md': ['nogen', 'firma.dk'].join('@') })
     expect(await publicContent({ root })).toMatchObject([{ line: 1 }])
+  })
+})
+
+describe('ignored-files', () => {
+  it('rejects a file that .gitignore hides from the other checks', async () => {
+    const root = createProject({
+      '.gitignore': 'src/hidden.ts\nsecret-*\n.DS_Store\ndist/\n',
+      'src/hidden.ts': '',
+      'src/seen.ts': '',
+      'tests/secret-æ.test.ts': '',
+      'eslint/secret-rule.js': '',
+      'scripts/secret-check.mjs': '',
+      'src/.DS_Store': '',
+      'dist/index.html': '',
+    })
+    const hidden = ['eslint/secret-rule.js', 'scripts/secret-check.mjs', 'src/hidden.ts', 'tests/secret-æ.test.ts']
+    expect(filesIn(await ignoredFiles({ root }))).toEqual(hidden)
+  })
+
+  it('accepts ordinary code', async () => {
+    expect(await ignoredFiles({ root: createOrdinary() })).toEqual([])
   })
 })
 

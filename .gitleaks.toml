@@ -1,3 +1,14 @@
 # Uses all of gitleaks' own rules. Without this line there would be no rules at all.
 [extend]
 useDefault = true
+
+# Firebase's web key is public by design: every visitor's browser receives it, and the access rules
+# protect the data. Both must fit: this one file, and exactly this kind of key.
+# targetRules is needed. Without it gitleaks skips the whole file, with every other key in it.
+[[allowlists]]
+description = "Firebase web key"
+targetRules = ["gcp-api-key", "generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+paths = ['''(^|/files/)src/data/firebaseConfig\.ts$''']
+regexes = ['''^AIza[\w-]{35}$''']

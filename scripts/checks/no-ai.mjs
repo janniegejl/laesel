@@ -53,6 +53,11 @@ const services = {
       '[\\w-]+\\.openai\\.azure\\.com',
       'bedrock-runtime\\.[\\w-]+\\.amazonaws\\.com',
       'openrouter\\.ai',
+      // Gateways that pass a question on to a model.
+      'gateway\\.ai\\.cloudflare\\.com',
+      'ai-gateway\\.vercel\\.sh',
+      'api\\.portkey\\.ai',
+      '[\\w-]+\\.helicone\\.ai',
       '(?:api-inference|router)\\.huggingface\\.co',
     ].join('|'),
     'gi',

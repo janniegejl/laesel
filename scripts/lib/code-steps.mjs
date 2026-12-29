@@ -53,12 +53,39 @@ async function changedSinceMain() {
   return { args: ['--changed', 'main'], note: 'Kun tests, som ændringerne siden main kan påvirke, er kørt.' }
 }
 
+const CHECK_PROGRAM =
+  /^(scripts|eslint|tests\/scripts|tests\/fixtures)\/|^[^/]*\.(json|toml|ts|js)$|^\.(git|prettier)\w*$/
+
+/** The quick check leaves the tests of the check program out, so it must say when they matter. */
+async function checkProgramNote() {
+  const hasMain = await git(root, 'rev-parse', '--verify', '--quiet', 'refs/heads/main').catch(() => undefined)
+  const changed = hasMain
+    ? await Promise.all([
+        git(root, 'diff', '--name-only', '--no-renames', '-z', 'main'),
+        git(root, 'ls-files', '--others', '--exclude-standard', '-z'),
+      ])
+    : undefined
+  // Without main nobody can tell what has changed, so then it is always said.
+  if (
+    changed &&
+    !changed
+      .join('')
+      .split('\0')
+      .some((file) => CHECK_PROGRAM.test(file))
+  )
+    return []
+  return [
+    'Kontrolprogrammet eller dets indstillinger er ændret og er ikke afprøvet her. Kør den fulde kontrol: npm run check',
+  ]
+}
+
 export async function tests({ quick, workers }) {
   const { args, note } = quick ? await changedSinceMain() : { args: ['--coverage'] }
-  const notes = note ? [note] : []
+  const notes = note ? [note, ...(await checkProgramNote())] : []
   if (!quick)
     notes.push(...['src/logic', 'src/data'].filter(isNotCreatedYet).map((folder) => `${folder}/: ikke relevant endnu.`))
-  const command = [VITEST, 'run', '--project=unit', `--maxWorkers=${workers}`, ...args]
+  const projects = ['unit', 'components', ...(quick ? [] : ['scripts'])].map((name) => `--project=${name}`)
+  const command = [VITEST, 'run', ...projects, `--maxWorkers=${workers}`, ...args]
   const report = await runVitest((output) => node([...command, ...output], { timeout: FIVE_MINUTES }), {
     mayBeEmpty: args.includes('--changed'),
   })

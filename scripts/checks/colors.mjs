@@ -20,7 +20,14 @@ const NAMED = `aliceblue antiquewhite aqua aquamarine azure beige bisque black b
 
 const HEX = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/gi
 // The same characters can be a link to a place on the page or a character code such as &#160;
-const BEFORE_OTHER_USE = /(?:href=["']|url\(["']?|[\w&])$/i
+const BEFORE_OTHER_USE = [
+  /[\w&]$/,
+  /(?:href|to)=["']$/i,
+  /hash:\s*["']$/,
+  /url\(["']?$/i,
+  // querySelector<HTMLElement>('main #add')
+  /(?:querySelector(?:All)?|closest|matches)\s*(?:<[^()]*>)?\(\s*["'`][^"'`]*$/,
+]
 // or the slot <template #add>, or #add="...", or the selector #add {
 const AFTER_OTHER_USE = /^(?:=|\s*\/?>|\s*\{)/
 
@@ -32,15 +39,64 @@ const DECLARATION = new RegExp(`(?<![\\w-])[\\w-]+\\s*:[^;{}]*?${NAME}`, 'gi')
 const SVG_ATTRIBUTE = new RegExp(`\\s(?:fill|stroke|stop-color|flood-color|lighting-color)=["']${NAME}["']`, 'gi')
 
 const COLOR_PROPERTY =
-  /^(?:--|(?:background|border|mask|outline|fill|stroke|filter|column-rule|text-decoration)\b|[\w-]*(?:color|shadow)\s*:)/i
+  /^(?:--|(?:background|border|outline|fill|stroke|filter|column-rule|text-decoration)\b|[\w-]*(?:color|shadow)\s*:)/i
 
 const isHexColor = (text, { 0: code, index }) =>
-  !BEFORE_OTHER_USE.test(text.slice(Math.max(0, index - 10), index)) &&
+  !BEFORE_OTHER_USE.some((pattern) => pattern.test(text.slice(Math.max(0, index - 120), index))) &&
   !AFTER_OTHER_USE.test(text.slice(index + code.length, index + code.length + 20))
+
+// A text may contain /* or //, as in accept="image/*", so whole texts are stepped over.
+const TEXT_OR_COMMENT = new RegExp(
+  [
+    /"(?:\\.|[^"\\\n])*"/,
+    /'(?:\\.|[^'\\\n])*'/,
+    /`(?:\\.|[^`\\])*`/,
+    /\/\*[\s\S]*?\*\//,
+    // Not the // in https:// or url(//...)
+    /(?<![:\w(])\/\/[^\n]*/,
+  ]
+    .map(({ source }) => source)
+    .join('|'),
+  'g',
+)
+const STYLE_FILE = /\.(css|scss|less)$/i
+const HTML_COMMENT = /<!--[\s\S]*?-->/g
+const CODE_BLOCK = /(?<=<(script|style)\b[^>]*>)[\s\S]*?(?=<\/\1>)/gi
+
+/** Blank space of the same size, so everything after it keeps its line. */
+const blank = (text) => text.replace(/[^\n]/g, ' ')
+const withoutCodeComments = (code) =>
+  code.replace(TEXT_OR_COMMENT, (part) => (part.startsWith('/') ? blank(part) : part))
+
+/** In a mask, black and transparent say what is shown. They are never seen as colours. */
+const withoutMasks = (css) => css.replace(/(?<![\w-])(?:-webkit-)?mask(?:-[\w-]+)?\s*:[^;}]*/gi, blank)
+
+/** Leaves out what cannot be a colour on the page: a number such as #123 in a comment, and masks. */
+function readable(file, text) {
+  if (STYLE_FILE.test(file)) return withoutMasks(withoutCodeComments(text))
+  if (!/\.(vue|html|svg)$/i.test(file)) return withoutCodeComments(text)
+  return text.replace(HTML_COMMENT, blank).replace(CODE_BLOCK, (code, tag) => {
+    const clean = withoutCodeComments(code)
+    return tag.toLowerCase() === 'style' ? withoutMasks(clean) : clean
+  })
+}
+
+// :style="{ color: open ? 'red' : 'var(--ink)' }"
+const BOUND_STYLE = /\s(?::|v-bind:)style(?:\.\w+)*\s*=\s*(["'])([\s\S]*?)\1/gi
+const NAME_IN_TEXT = new RegExp(`(["'\`])(?:(?!\\1)[^\\n])*?${NAME}(?:(?!\\1)[^\\n])*\\1`, 'gi')
+
+function namesInBoundStyles(text) {
+  return [...text.matchAll(BOUND_STYLE)].flatMap((style) =>
+    [...style[2].matchAll(NAME_IN_TEXT)].map((match) => ({
+      index: style.index + style[0].indexOf(style[2]) + match.index,
+      color: match[0],
+    })),
+  )
+}
 
 /** The parts of a file where CSS is written, with the place each part starts. */
 function cssParts(file, text) {
-  if (/\.(css|scss|less)$/i.test(file)) return [{ css: text, start: 0 }]
+  if (STYLE_FILE.test(file)) return [{ css: text, start: 0 }]
   const blocks = [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi), ...text.matchAll(/\sstyle="([^"]*)"/gi)]
   return blocks.map((match) => ({ css: match[1], start: match.index + match[0].indexOf(match[1]) }))
 }
@@ -54,7 +110,7 @@ function findColors(file, text) {
       .filter((match) => COLOR_PROPERTY.test(match[0]))
       .map((match) => ({ index: start + match.index, color: match[0].trim() })),
   )
-  return [...everywhere, ...names]
+  return [...everywhere, ...names, ...namesInBoundStyles(text)]
 }
 
 export async function run({ root }) {
@@ -62,7 +118,7 @@ export async function run({ root }) {
   const perFile = await Promise.all(
     files.map(async (file) => {
       const text = await readText(root, file)
-      return findColors(file, text).map(({ index, color }) => ({
+      return findColors(file, readable(file, text)).map(({ index, color }) => ({
         file,
         line: lineOf(text, index),
         message: `Fast farve: ${color}. Brug en farve fra src/design/tokens.css, for eksempel var(--accent).`,

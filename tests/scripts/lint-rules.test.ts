@@ -1,12 +1,28 @@
 import { cpSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createFromFixture, createProject, link, removeProjects, repo, run, write } from './project'
+import { byCode } from '../../scripts/lib/files.mjs'
+import {
+  createFromFixture,
+  createOrdinary,
+  createProject,
+  firebaseConfig,
+  link,
+  removeProjects,
+  repo,
+  run,
+  secretKey,
+  webKey,
+  write,
+} from './project'
 
 const layers = 'boundaries/dependencies'
 const danish = 'laesel/no-danish-outside-texts'
 const syntax = 'no-restricted-syntax'
 const templateSyntax = 'vue/no-restricted-syntax'
+const place = 'laesel/file-place'
+const reexport = 'laesel/no-firebase-reexport'
+const fixedText = 'laesel/no-fixed-text-in-template'
 
 // One file for each violation, and the rules that must reject it.
 const EXPECTED: Record<string, string[]> = {
@@ -37,8 +53,28 @@ const EXPECTED: Record<string, string[]> = {
   'src/logic/danishTemplateLiteral.ts': [danish],
   'scripts/danishName.mjs': [danish],
   'src/components/atoms/DanishTemplate.vue': ['vue/no-bare-strings-in-template'],
-  'src/components/atoms/DanishProp.vue': [danish],
-  'src/components/atoms/DanishExpression.vue': [danish],
+  'src/components/atoms/DanishProp.vue': [danish, fixedText],
+  'src/components/atoms/DanishExpression.vue': [danish, fixedText],
+  'src/components/atoms/MustacheText.vue': [fixedText],
+  'src/components/atoms/MustacheTemplateText.vue': [fixedText],
+  'src/components/molecules/PropText.vue': [fixedText],
+  'src/components/molecules/BoundPropText.vue': [fixedText],
+  'src/components/atoms/AriaText.vue': ['vue/no-bare-strings-in-template'],
+  'src/components/atoms/NoLang.vue': ['vue/block-lang'],
+  'src/design/wrong.js': [place],
+  'src/data/BookPanel.vue': [place],
+  'src/components/atoms/UsesGlobal.vue': ['vue/no-undef-components'],
+  'src/logic/registersComponent.ts': [syntax],
+  'src/data/firebase.ts': [reexport],
+  'src/data/reexportsAll.ts': [reexport],
+  'src/data/passesOnImport.ts': [reexport],
+  'src/data/passesOnValue.ts': [reexport],
+  'src/components/atoms/fragmentHtml.ts': [syntax],
+  'src/components/atoms/parserHtml.ts': [syntax],
+  'src/components/atoms/writeHtml.ts': ['@typescript-eslint/no-deprecated', syntax, 'sonarjs/deprecation'],
+  // Written below, so the key is never stored.
+  'src/data/otherConfig.ts': ['sonarjs/no-hardcoded-secrets'],
+  'src/data/firebaseConfig.ts': ['laesel/only-web-key'],
   'src/logic/forgottenAwait.ts': ['@typescript-eslint/no-floating-promises'],
   'src/data/unsafeValue.ts': ['@typescript-eslint/no-unsafe-assignment'],
   'src/logic/switchedOff.ts': ['eqeqeq'],
@@ -47,7 +83,12 @@ const EXPECTED: Record<string, string[]> = {
   'src/components/atoms/SameBranches.vue': ['sonarjs/no-all-duplicated-branches'],
 }
 
-const NEEDS_TYPES = ['src/logic/forgottenAwait.ts', 'src/data/unsafeValue.ts']
+const NEEDS_TYPES = [
+  '@typescript-eslint/no-floating-promises',
+  '@typescript-eslint/no-unsafe-assignment',
+  '@typescript-eslint/no-deprecated',
+  'sonarjs/deprecation',
+]
 
 type Results = Map<string, string[]>
 
@@ -61,15 +102,14 @@ async function lint(root: string, config: string): Promise<Results> {
       relative(root, filePath),
       // Without a rule it is either a file that cannot be read, which must not pass for a rule that
       // works, or the remark that comments cannot switch rules off.
-      [...new Set(messages.map(({ ruleId, message }) => ruleId ?? message))].filter(
-        (rule) => !rule.includes("'noInlineConfig'"),
-      ),
+      [...new Set(messages.map(({ ruleId, message }) => ruleId ?? message))]
+        .filter((rule) => !rule.includes("'noInlineConfig'"))
+        .toSorted(byCode),
     ]),
   )
 }
 
-function createLintProject(kind: 'bad' | 'good') {
-  const root = createFromFixture('eslint', kind)
+function createLintProject(root: string) {
   const settings = ['eslint', 'eslint.config.js', 'eslint.fast.config.js', '.gitignore', 'package.json']
   const types = ['tsconfig.json', 'tsconfig.base.json', 'tsconfig.app.json', 'tsconfig.node.json']
   for (const name of [...settings, ...types]) cpSync(join(repo, name), join(root, name), { recursive: true })
@@ -79,16 +119,17 @@ function createLintProject(kind: 'bad' | 'good') {
 
 describe('ESLint', () => {
   let bad: Results
-  let good: Results
+  let ordinary: Results
   let fast: Results
 
   beforeAll(async () => {
-    const violations = createLintProject('bad')
-    const corrected = createLintProject('good')
-    ;[bad, fast, good] = await Promise.all([
+    const violations = createLintProject(createFromFixture('eslint'))
+    write(violations, 'src/data/otherConfig.ts', `export const apiKey = '${webKey()}'\n`)
+    write(violations, 'src/data/firebaseConfig.ts', `${firebaseConfig()}export const token = '${secretKey()}'\n`)
+    ;[bad, fast, ordinary] = await Promise.all([
       lint(violations, 'eslint.config.js'),
       lint(violations, 'eslint.fast.config.js'),
-      lint(corrected, 'eslint.config.js'),
+      lint(createLintProject(createOrdinary()), 'eslint.config.js'),
     ])
   }, 60_000)
 
@@ -98,12 +139,10 @@ describe('ESLint', () => {
     expect(bad.get(file)).toEqual(rules)
   })
 
-  it.each(Object.keys(EXPECTED).filter((file) => file !== 'src/components/NoLayer.vue'))(
-    'accepts the corrected %s',
-    (file) => {
-      expect(good.get(file)).toEqual([])
-    },
-  )
+  it('accepts ordinary code', () => {
+    expect(ordinary.size).toBeGreaterThan(15)
+    expect([...ordinary].filter(([, rules]) => rules.length > 0)).toEqual([])
+  })
 
   it('finds nothing in the files that the violations use', () => {
     const others = [...bad].filter(([file]) => !(file in EXPECTED))
@@ -113,7 +152,7 @@ describe('ESLint', () => {
 
   it('finds the same without type information, except what needs types', () => {
     for (const [file, rules] of Object.entries(EXPECTED)) {
-      expect([file, fast.get(file)]).toEqual([file, NEEDS_TYPES.includes(file) ? [] : rules])
+      expect([file, fast.get(file)]).toEqual([file, rules.filter((rule) => !NEEDS_TYPES.includes(rule))])
     }
   })
 })

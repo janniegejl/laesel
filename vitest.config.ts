@@ -2,7 +2,11 @@ import vue from '@vitejs/plugin-vue'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 // These need the emulators, so they only run through scripts/with-emulators.mjs.
-const withEmulators = ['tests/rules/**', 'tests/security/**']
+const withEmulators = ['tests/rules/**', 'tests/security/**', 'tests/emulator/**']
+// These try the check program itself, so only the full check runs them.
+const checkProgram = 'tests/scripts/**'
+// These show components, which needs an imitation of a browser.
+const components = 'tests/components/**'
 const allTests = '**/*.{test,spec}.?(c|m)[jt]s?(x)'
 
 export default defineConfig({
@@ -15,17 +19,12 @@ export default defineConfig({
     testTimeout: 30_000,
     // Together with the two workers from scripts/check.mjs this leaves half of the machine free.
     maxConcurrency: 2,
-    // Tests that start other programs or read files are not found by following imports.
+    // Tests that read files are not found by following imports.
     forceRerunTriggers: [
       ...configDefaults.forceRerunTriggers,
-      '**/scripts/**',
-      '**/eslint/**',
-      '**/eslint*.config.js',
-      '**/tests/fixtures/**',
       '**/src/design/**',
       '**/tsconfig*.json',
       '**/package-lock.json',
-      '**/.git{ignore,leaks.toml}',
     ],
     coverage: {
       provider: 'v8',
@@ -39,8 +38,23 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: [allTests],
-          exclude: [...configDefaults.exclude, 'tests/fixtures/**', 'tests/browser/**', ...withEmulators],
+          exclude: [
+            ...configDefaults.exclude,
+            'tests/fixtures/**',
+            'tests/browser/**',
+            components,
+            checkProgram,
+            ...withEmulators,
+          ],
         },
+      },
+      {
+        extends: true,
+        test: { name: 'components', environment: 'happy-dom', include: [`${components}/${allTests}`] },
+      },
+      {
+        extends: true,
+        test: { name: 'scripts', include: [`${checkProgram}/${allTests}`] },
       },
       {
         extends: true,

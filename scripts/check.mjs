@@ -109,7 +109,12 @@ function printStep({ name, label, status, seconds, findings, notes }) {
   notes.forEach((note) => console.log(`    Bemærk: ${note}`))
 }
 
-function printReport({ ok, mode, seconds, budget, steps, slowestTests }) {
+const nameOf = ({ only, mode }) => {
+  if (only) return ['De valgte kontroller', 'GRØNNE', 'RØDE']
+  return [mode === 'quick' ? 'Den hurtige kontrol' : 'Kontrollen', 'GRØN', 'RØD']
+}
+
+function printReport({ ok, mode, only, seconds, budget, steps, slowestTests }) {
   steps.forEach(printStep)
   if (slowestTests.length > 0) {
     console.log('\nLangsomste tests:')
@@ -120,8 +125,8 @@ function printReport({ ok, mode, seconds, budget, steps, slowestTests }) {
     console.log('ADVARSEL: Kontrollen er langsommere end budgettet. Se de langsomste trin og tests ovenfor.')
   }
   const red = steps.filter((step) => step.status === RED).map((step) => step.name)
-  const name = mode === 'quick' ? 'Den hurtige kontrol' : 'Kontrollen'
-  console.log(ok ? `${name} er GRØN.` : `${name} er RØD. Ret: ${red.join(', ')}.`)
+  const [name, green, notGreen] = nameOf({ only, mode })
+  console.log(ok ? `${name} er ${green}.` : `${name} er ${notGreen}. Ret: ${red.join(', ')}.`)
 }
 
 /** Leaves out the full list of tests, which is long and rarely needed. */
@@ -153,7 +158,7 @@ async function runChecks({ quick, only }) {
     .sort((a, b) => b.ms - a.ms)
     .slice(0, 5)
   const seconds = (performance.now() - started) / 1000
-  return { ok, mode, seconds, budget: BUDGET_SECONDS[mode], steps: finished, slowestTests }
+  return { ok, mode, only, seconds, budget: BUDGET_SECONDS[mode], steps: finished, slowestTests }
 }
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
