@@ -119,11 +119,14 @@ describe('installTool', () => {
     expect(readFileSync(join(target, 'gitleaks', 'gitleaks'), 'utf8')).toBe('new')
   })
 
-  it('rejects an archive entry that points outside the tool folder', async () => {
-    const manifest = manifestFor(archiveWithEntry('../escaped'), 'gitleaks')
-    await expect(installTool('gitleaks', { target, manifest })).rejects.toThrow(/unsafe/)
+  // Two levels up from the staging folder is the tools folder, which cleanup does not remove.
+  it.each(['../../escaped', 'absolute'])('writes nothing outside the staging folder for entry %s', async (entry) => {
+    const outside = entry === 'absolute' ? join(root, 'escaped') : join(target, 'escaped')
+    const manifest = manifestFor(archiveWithEntry(entry === 'absolute' ? outside : entry), 'gitleaks')
+    const failure = await installTool('gitleaks', { target, manifest }).catch((error: Error) => error.message)
+    expect(existsSync(outside)).toBe(false)
+    expect(failure).toMatch(/unsafe/)
     expect(readdirSync(target)).toEqual([])
-    expect(existsSync(join(target, 'escaped'))).toBe(false)
   })
 
   it('rejects a symlink that leaves the tool folder', async () => {

@@ -8,6 +8,12 @@ import { installTool, isInstalled, projectRoot, toolInfo, toolNames } from './li
 const playwright = join(projectRoot, 'node_modules', '@playwright', 'test', 'cli.js')
 const chromiumSize = 'ca. 315 MB'
 
+const failures = {
+  checksum: 'Filen er ikke den forventede (forkert kontrolsum), så den er slettet. Kør npm run setup igen.',
+  download: 'Kunne ikke hente filen. Tjek internetforbindelsen, og kør npm run setup igen.',
+  unpack: 'Kunne ikke pakke filen ud. Kør npm run setup igen.',
+}
+
 class Stop extends Error {}
 
 function readArguments(args) {
@@ -66,10 +72,8 @@ async function install(name) {
   try {
     await installTool(name)
   } catch (error) {
-    const reason = error.message.includes('checksum')
-      ? 'Filen er ikke den forventede (forkert kontrolsum), så den er slettet.'
-      : `Teknisk fejl: ${error.message}`
-    throw new Stop(`Kunne ikke installere ${name}. ${reason}\nKør npm run setup igen.`)
+    const reason = failures[error.code] ?? 'Der opstod en uventet fejl. Kør npm run setup igen.'
+    throw new Stop(`Kunne ikke installere ${name}. ${reason}\nTeknisk detalje: ${error.message}`)
   }
 }
 
@@ -87,35 +91,61 @@ function git(...args) {
   return execFileSync('git', args, { cwd: projectRoot, encoding: 'utf8' }).trim()
 }
 
+// The two functions below return false when something is left for the user to look at.
 function setHooks() {
   if (!existsSync(join(projectRoot, '.git'))) {
     console.log('Bemærk: Mappen er ikke et Git-projekt, så Git-kontrollerne er ikke slået til.')
-    return
+    return false
   }
   git('config', '--local', 'core.hooksPath', '.githooks')
+  return true
 }
 
-// Only reads. Listing deploy keys needs administrator rights, which Claude must not have.
-function checkGitHub() {
-  if (spawnSync('gh', ['--version']).error) {
-    console.log('Bemærk: GitHubs værktøj "gh" mangler. Uden det kan Claude ikke oprette pull requests.')
-    return
-  }
-  if (!existsSync(join(projectRoot, '.git')) || git('remote') === '') {
-    console.log('Bemærk: Projektet er ikke koblet til GitHub endnu, så rettighederne i "gh" er ikke kontrolleret.')
-    return
-  }
-  const keys = spawnSync('gh', ['api', 'repos/{owner}/{repo}/keys', '--silent'], {
+function ask(path) {
+  return spawnSync('gh', ['api', path, '--silent'], {
     cwd: projectRoot,
+    encoding: 'utf8',
     env: { ...process.env, GH_PROMPT_DISABLED: '1' },
     timeout: 10_000,
   })
-  if (keys.status === 0) {
+}
+
+// Listing deploy keys needs administrator rights. Only answers that prove the login
+// lacks them count as "no"; being offline or logged out proves nothing.
+function administratorRights() {
+  const keys = ask('repos/{owner}/{repo}/keys')
+  if (keys.status === 0) return 'yes'
+  const answer = keys.stderr ?? ''
+  if (/(Resource not accessible by|Must have admin rights).*\(HTTP 403\)/.test(answer)) return 'no'
+  // GitHub also says 404 about a repository the login cannot see at all.
+  if (answer.includes('(HTTP 404)') && ask('repos/{owner}/{repo}').status === 0) return 'no'
+  return 'unknown'
+}
+
+// Only reads. Claude must not have administrator rights.
+function checkGitHub() {
+  if (spawnSync('gh', ['--version']).error) {
+    console.log('Bemærk: GitHubs værktøj "gh" mangler. Uden det kan Claude ikke oprette pull requests.')
+    return false
+  }
+  if (!existsSync(join(projectRoot, '.git')) || git('remote') === '') {
+    console.log('Bemærk: Rettighederne i "gh" kontrolleres, når projektet ligger på GitHub.')
+    return false
+  }
+  const rights = administratorRights()
+  if (rights === 'yes') {
     console.log(
       'ADVARSEL: "gh" er logget ind med administratorrettigheder til projektet.\n' +
         'Claude bør kun have en begrænset nøgle. Se guiden om GitHub-adgang, før Claude arbejder videre.',
     )
   }
+  if (rights === 'unknown') {
+    console.log(
+      'Bemærk: Rettighederne i "gh" kunne ikke kontrolleres. Tjek internetforbindelsen og login til GitHub,\n' +
+        'og kør npm run setup igen.',
+    )
+  }
+  return rights === 'no'
 }
 
 async function main() {
@@ -133,16 +163,25 @@ async function main() {
     if (chromium) installChromium()
   }
 
+  let allInPlace = true
   if (!only) {
-    setHooks()
-    checkGitHub()
+    const hooks = setHooks()
+    allInPlace = checkGitHub() && hooks
   }
-  console.log('Alt er på plads.')
+  console.log(allInPlace ? 'Alt er på plads.' : 'Opsætningen er færdig. Læs bemærkningen ovenfor.')
+}
+
+function explanation(error) {
+  if (error instanceof Stop) return error.message
+  if (error.code === 'platform') {
+    return `Denne computer (${process.platform}-${process.arch}) understøttes ikke. Projektet virker på Mac og på Linux (x64).`
+  }
+  return `Opsætningen stoppede med en teknisk fejl. Kør npm run setup igen.\nTeknisk detalje: ${error.stack}`
 }
 
 try {
   await main()
 } catch (error) {
-  console.error(error instanceof Stop ? error.message : `Opsætningen stoppede med en teknisk fejl: ${error.stack}`)
+  console.error(explanation(error))
   process.exitCode = 1
 }

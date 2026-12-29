@@ -21,11 +21,19 @@ const marker = '.sha256'
 
 export const toolNames = Object.keys(defaultManifest)
 
+/** A failure that setup.mjs can explain to the user. The code says which kind. */
+export class ToolError extends Error {
+  constructor(code, message, options) {
+    super(message, options)
+    this.code = code
+  }
+}
+
 export function toolInfo(name, manifest = defaultManifest) {
   const tool = manifest[name]
   if (!tool) throw new Error(`unknown tool: ${name}`)
   const entry = tool.platforms[platform]
-  if (!entry) throw new Error(`no ${name} build for ${platform}`)
+  if (!entry) throw new ToolError('platform', `no ${name} build for ${platform}`)
   return { version: tool.version, source: tool.source, ...entry }
 }
 
@@ -55,16 +63,18 @@ export async function installTool(name, { target = defaultTarget, manifest = def
   try {
     const file = join(work, 'download')
     await download(url, file)
-    if (!(await verifyChecksum(file, sha256))) throw new Error(`checksum mismatch for ${name}`)
+    if (!(await verifyChecksum(file, sha256))) throw new ToolError('checksum', `checksum mismatch for ${name}`)
 
     const staging = join(work, 'content')
     await mkdir(staging)
-    if (url.endsWith('.tar.gz')) {
-      await unpack(file, staging)
-    } else {
-      await rename(file, join(staging, bin))
-    }
-    await chmod(join(staging, bin), 0o755)
+    await explain('unpack', async () => {
+      if (url.endsWith('.tar.gz')) {
+        await unpack(file, staging)
+      } else {
+        await rename(file, join(staging, bin))
+      }
+      await chmod(join(staging, bin), 0o755)
+    })
     await writeFile(join(staging, marker), sha256)
 
     const destination = join(target, name)
@@ -80,8 +90,18 @@ async function removeLeftovers(name, target) {
   await Promise.all(leftovers.map((entry) => rm(join(target, entry), { recursive: true, force: true })))
 }
 
+async function explain(code, step) {
+  try {
+    await step()
+  } catch (error) {
+    // fetch hides the actual reason, such as a refused connection, in the cause.
+    const reason = error.cause?.message ? `${error.message}: ${error.cause.message}` : error.message
+    throw new ToolError(code, reason, { cause: error })
+  }
+}
+
 async function download(url, file) {
-  await pipeline(await open(url), createWriteStream(file))
+  await explain('download', async () => pipeline(await open(url), createWriteStream(file)))
 }
 
 async function open(url) {
