@@ -24,7 +24,7 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 | Med sonarjs, med typer | 0,90 0,87 0,90 0,90 0,92 | 0,90 |
 
 - Til sammenligning (median): `eslint --version` 0,07 s, kun indlæsning af sonarjs-pakken 0,27 s.
-- Opstarten fylder mest. Sonarjs koster ca. 0,15 s, og ifølge `TIMING=1` er selve reglerne kun få hundrededele af et sekund.
+- Opstarten fylder mest. Sonarjs koster ca. 0,15 s, og ifølge `TIMING=8` er selve reglerne kun få hundrededele af et sekund.
 - **Kontrol:** et glemt `await` meldes kun med typer (`no-floating-promises`), så typeoplysningerne var slået til. Med `void` foran: ingen fejl.
 - **Afgør:** hookens konfiguration (`eslint.fast.config.js`) beholder sonarjs og kører uden typeoplysninger.
 - **Ikke bekræftet:** tiden i det færdige projekt med flere regler og plugins. Regler, der kræver typer, må forventes ikke at virke i hookens konfiguration; de skal fanges af `check:quick` eller `check`.
