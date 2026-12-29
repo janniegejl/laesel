@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -109,6 +109,51 @@ describe('setup when getting a tool fails', () => {
   })
 })
 
+const emulatorSize = 4
+
+/** Stands in for the browser and for firebase-tools, which here "downloads" the emulator in no time. */
+function useStandIns(emulator: string, download = 'data') {
+  write(join(project, 'scripts', 'tools.json'), '{}')
+  const browser = join(root, 'browser')
+  write(join(browser, 'INSTALLATION_COMPLETE'), '')
+  const location = JSON.stringify(`  Install location:    ${browser}`)
+  write(join(project, 'node_modules', '@playwright', 'test', 'cli.js'), `console.log(${location})`)
+
+  const firebase = join(project, 'node_modules', 'firebase-tools', 'lib')
+  const details = { downloadPathRelativeToCacheDir: 'emulator.jar', expectedSize: emulatorSize }
+  write(join(firebase, 'emulator', 'downloadableEmulatorInfo.json'), JSON.stringify({ firestore: details }))
+  write(
+    join(firebase, 'bin', 'firebase.js'),
+    `if (process.argv[2] !== 'setup:emulators:firestore') process.exit(1)
+    require('fs').writeFileSync(require('path').join(process.env.FIREBASE_EMULATORS_PATH, 'emulator.jar'), '${download}')`,
+  )
+  return write(join(project, '.tools', 'firebase-emulators', 'emulator.jar'), emulator)
+}
+
+describe('setup of the database emulator', () => {
+  it('says what it gets and how large it is, and gets the version of firebase-tools', async () => {
+    const file = useStandIns('')
+    const { status, stdout } = await runSetup(['--yes'])
+    expect(status).toBe(0)
+    expect(stdout).toContain('- Firestore-emulator til øvedatabasen, ca. 133 MB, fra Google')
+    expect(readFileSync(file, 'utf8')).toBe('data')
+  })
+
+  it('gets it again when an interrupted download left half a file, but not when it is whole', async () => {
+    const file = useStandIns('da')
+    expect((await runSetup(['--yes'])).stdout).toContain('Henter Firestore-emulatoren')
+    expect(readFileSync(file, 'utf8')).toBe('data')
+    expect((await runSetup(['--yes'])).stdout).not.toContain('Henter')
+  })
+
+  it('is not finished when the file is not the expected one', async () => {
+    useStandIns('', 'x')
+    const { status, stderr } = await runSetup(['--yes'])
+    expect(status).toBe(1)
+    expect(stderr).toContain('Kunne ikke hente Firestore-emulatoren')
+  })
+})
+
 describe('setup checking the GitHub rights', () => {
   const unchecked = 'Rettighederne i "gh" kunne ikke kontrolleres'
   const warning = 'ADVARSEL: "gh" er logget ind med administratorrettigheder'
@@ -127,11 +172,7 @@ exit 1
 `
 
   beforeEach(() => {
-    write(join(project, 'scripts', 'tools.json'), '{}')
-    const browser = join(root, 'browser')
-    write(join(browser, 'INSTALLATION_COMPLETE'), '')
-    const location = JSON.stringify(`  Install location:    ${browser}`)
-    write(join(project, 'node_modules', '@playwright', 'test', 'cli.js'), `console.log(${location})`)
+    useStandIns('data')
     chmodSync(write(join(root, 'bin', 'gh'), fakeGh), 0o755)
     execFileSync('git', ['init', '-q', project])
   })

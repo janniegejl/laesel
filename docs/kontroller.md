@@ -3,11 +3,32 @@
 ## Den hurtige og den fulde kontrol
 
 - **`npm run check:quick`** ser på typerne, leder efter skjulte filer og kører appens egne tests. Den tager 1-2 sekunder.
-- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 15 sekunder. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
+- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 25 sekunder. De fleste går med at starte og stoppe emulatorerne. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
 - **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
-- **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`.
+- **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
 - **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
+
+## Appen på Mac'en med øvelogin og øvedatabase
+
+- **Start:** `npm run dev`. Appen åbner på http://localhost:5173. Øveloginet er Anna (anna@example.com); adgangskoden står i `scripts/seed.mjs` og virker kun her.
+- **Stop:** Ctrl+C, eller stop forhåndsvisningen i Claude. Testdata gemmes i `.emulator-data/current`, og kopien før ligger i `.emulator-data/previous`. En ny kopi tages først i brug, når den er hel.
+- **Startes den to gange,** gemmer og stopper den første, og den nye tager over.
+- **Brat stop:** Lukkes kun `npm run dev` brat, gemmes testdata alligevel. Går Mac'en brat ud, eller stoppes alle programmerne på én gang, går det tabt, der er lavet siden sidste stop. Næste start rydder selv op.
+- **Port optaget:** Er det et andet program, står dets navn og nummer i beskeden. Det bliver aldrig stoppet af `npm run dev`.
+- **Fejl:** Se `.cache/emulators/dev/emulators.log`.
+- **Kontrollerne** har deres egne emulatorer på andre porte og rører ikke øvedatabasen: `node scripts/with-emulators.mjs --only=auth,firestore -- <kommando>`.
+
+Prøvet 2026-12-30 på Mac'en fra forsøgene nedenfor:
+
+| Prøve | Resultat |
+|---|---|
+| Fra `npm run dev` til klar | 2,3-2,6 s |
+| Stop med SIGTERM, til alt er væk | 0,6 s |
+| Dokument oprettet, `with-emulators` kørt samtidig, stop og start igen | Dokumentet findes |
+| `npm` og `dev.mjs` stoppet brat, start igen | Klar efter 2,5 s, dokumentet findes |
+| Også `keeper.mjs` stoppet brat, start igen | Starter uden oprydning, det nyeste er tabt |
+| Fra gemt `.vue`-fil til opdateret side i Chromium, fem gange | 189-195 ms |
 
 ## Forsøg
 
@@ -25,6 +46,7 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 
 - **Prøvet:** en `.vue`-fil på 124 linjer, fem kørsler efter hinanden med vue- og TypeScript-reglerne.
 - **Kommando:** `node node_modules/eslint/bin/eslint.js src/ShelfList.vue`
+- **Skift af opsætning:** forsøgets `eslint.config.js` læste miljøvariablen `MODE`. Den stod til `base`, `sonar` og `typed` i tabellens tre rækker. Alt andet var ens.
 - **Resultat** (sekunder, Macen var samtidig belastet af andet arbejde):
 
 | Opsætning | Fem målinger | Median |
@@ -36,7 +58,7 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 - Til sammenligning (median): `eslint --version` 0,07 s, kun indlæsning af sonarjs-pakken 0,27 s.
 - Opstarten fylder mest. Sonarjs koster ca. 0,15 s, og ifølge `TIMING=8` er selve reglerne kun få hundrededele af et sekund.
 - **Kontrol:** et glemt `await` meldes kun med typer (`no-floating-promises`), så typeoplysningerne var slået til. Med `void` foran: ingen fejl.
-- **Afgør:** hookens konfiguration (`eslint.fast.config.js`) beholder sonarjs og kører uden typeoplysninger.
+- **Afgør:** hookens konfiguration (`eslint.fast.config.js`) beholder sonarjs og kører uden typeoplysninger. 0,51 s ligger under hookens grænse på 2 s.
 - **Målt igen 2026-12-29 med projektets egne regler** på `src/components/pages/StartPage.vue`, fem kørsler: 0,52 0,61 0,52 0,47 0,48 s, median 0,52 s (`node node_modules/eslint/bin/eslint.js -c eslint.fast.config.js <fil>`).
 - **Ikke bekræftet:** tiden, når appen er vokset. Regler, der kræver typer, må forventes ikke at virke i hookens konfiguration; de skal fanges af `check:quick` eller `check`.
 
@@ -46,7 +68,7 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 - **Kommando:** `vue-tsc --noEmit -p tsconfig.json`
 - **Resultat:** en stavefejl i en template meldes (TS2551), og en forkert type til en underkomponent meldes (TS2322). Uden fejl: exit 0. Tre kørsler: 0,60 0,56 0,54 s.
 - **`skipLibCheck`:** målingerne er med `true`. Med `false` fejler Firebases typer (`Cannot find namespace 'Temporal'`), medmindre `esnext.temporal` står i `lib`; så tager det ca. 1,8 s.
-- **Inkrementel** (`--incremental --tsBuildInfoFile`): virker. Filen skrives, fejl meldes også ved næste kørsel uden ændringer, forsvinder når de rettes, og en ændret prop-type i en underkomponent giver fejl i den uændrede forælder. Gevinsten var lille: 0,48 mod 0,55 s.
+- **Inkrementel** (`--incremental --tsBuildInfoFile`): virker. Filen skrives, fejl meldes også ved næste kørsel uden ændringer, forsvinder når de rettes, og en ændret prop-type i en underkomponent giver fejl i den uændrede forælder. Gevinsten var lille: 0,48 og 0,49 s mod 0,60, 0,56 og 0,54 s uden (median 0,56 s).
 - **Afgør:** `vue-tsc` kører i `check:quick` (budget 10 s), uden inkrementel tilstand. `tsconfig.base.json` sætter `skipLibCheck: true`. Typerne kontrolleres i to halvdele: `tsconfig.app.json` til browseren, uden Nodes typer, og `tsconfig.node.json` til tests, scripts og opsætning.
 - **Ikke bekræftet:** tiden, når appen er vokset.
 
@@ -57,4 +79,5 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 - **Resultat:** oprettelse af en testbruger virker, Firestore kan skrive og læse, og en anonym læsning afvises (403). Java-processen kom fra `.tools/`. Start, prøve og stop tog 3 s, når emulatoren var hentet.
 - **Kontrol:** uden JRE'en fra `.tools/` stopper kommandoen med `Unable to locate a Java Runtime`.
 - **Afgør:** JRE er nok; `tools.json` ændres ikke.
-- **Placering:** Firestore-emulatoren (133 MB) hentes som standard til `~/.cache/firebase/emulators`. Med `FIREBASE_EMULATORS_PATH` lagt i `.tools/firebase-emulators` bliver den i projektmappen. Scripts, der starter emulatorer, skal sætte den.
+- **Placering:** Firestore-emulatoren (133 MB) hentes som standard til `~/.cache/firebase/emulators`. Når `FIREBASE_EMULATORS_PATH` peger på `.tools/firebase-emulators`, ligger den i projektmappen i stedet. `scripts/lib/emulators.mjs` sætter variablen.
+- **Ekstra port:** Firestore åbner også en websocket-port, som standard 9150. Den er 9160 i `firebase.json` og 9260 i `firebase.test.json`, så de to sæt emulatorer kan køre samtidig.

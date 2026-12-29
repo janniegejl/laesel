@@ -1,12 +1,14 @@
 // Gets everything a fresh checkout needs. Safe to run again. Messages are in Danish.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
+import { firebaseCommand, isEmulatorInstalled } from './lib/emulators.mjs'
 import { installTool, isInstalled, projectRoot, toolInfo, toolNames } from './lib/tools.mjs'
 
 const playwright = join(projectRoot, 'node_modules', '@playwright', 'test', 'cli.js')
 const chromiumSize = 'ca. 315 MB'
+const emulatorSize = 'ca. 133 MB'
 
 const failures = {
   checksum: 'Filen er ikke den forventede (forkert kontrolsum), så den er slettet. Kør npm run setup igen.',
@@ -46,13 +48,16 @@ function isChromiumInstalled() {
 
 const megabytes = (bytes) => `${(bytes / 1_000_000).toLocaleString('da-DK', { maximumFractionDigits: 1 })} MB`
 
-function showDownloads(tools, chromium) {
+function showDownloads({ tools, chromium, emulator }) {
   console.log('Følgende skal hentes:\n')
   for (const name of tools) {
     const { version, size, source, url } = toolInfo(name)
     console.log(`- ${name} ${version}, ${megabytes(size)}, fra ${source}\n  ${url}`)
   }
   if (chromium) console.log(`- Chromium til browsertests, ${chromiumSize}, fra Playwright (cdn.playwright.dev)`)
+  if (emulator) {
+    console.log(`- Firestore-emulator til øvedatabasen, ${emulatorSize}, fra Google (storage.googleapis.com)`)
+  }
   console.log('')
 }
 
@@ -85,6 +90,19 @@ function installChromium() {
     env: { ...process.env, PLAYWRIGHT_SKIP_BROWSER_GC: '1' },
   })
   if (run.status !== 0) throw new Stop('Kunne ikke hente Chromium. Kør npm run setup igen.')
+}
+
+// firebase-tools downloads the version it needs itself and checks that the file is the right one.
+function installEmulator() {
+  console.log('Henter Firestore-emulatoren ...')
+  const folder = join(projectRoot, '.cache', 'emulators', 'setup')
+  mkdirSync(join(folder, 'tmp'), { recursive: true })
+  const { args, env } = firebaseCommand(['setup:emulators:firestore'], folder)
+  spawnSync(process.execPath, args, { cwd: folder, env, stdio: 'inherit' })
+  rmSync(folder, { recursive: true, force: true })
+  if (!isEmulatorInstalled()) {
+    throw new Stop('Kunne ikke hente Firestore-emulatoren. Tjek internetforbindelsen, og kør npm run setup igen.')
+  }
 }
 
 function git(...args) {
@@ -156,11 +174,14 @@ async function main() {
   // --only is for getting single tools, for example on GitHub, so the rest is skipped.
   const chromium = !only && !isChromiumInstalled()
 
-  if (tools.length > 0 || chromium) {
-    showDownloads(tools, chromium)
+  const emulator = !only && !isEmulatorInstalled()
+
+  if (tools.length > 0 || chromium || emulator) {
+    showDownloads({ tools, chromium, emulator })
     if (!yes) await confirm()
     for (const name of tools) await install(name)
     if (chromium) installChromium()
+    if (emulator) installEmulator()
   }
 
   let allInPlace = true

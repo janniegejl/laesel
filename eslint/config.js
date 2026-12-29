@@ -286,6 +286,8 @@ const ownRules = [
     files: ['src/data/firebaseConfig.ts'],
     rules: { 'sonarjs/no-hardcoded-secrets': 'off', 'laesel/only-web-key': 'error' },
   },
+  // The practice login only exists in the local emulator.
+  { files: ['scripts/seed.mjs'], rules: { 'sonarjs/no-hardcoded-passwords': 'off' } },
 ]
 
 /** const { id, ...rest } = book is how a value is left out. */

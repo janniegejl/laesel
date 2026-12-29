@@ -8,7 +8,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "dev:app": "vite",
+    "dev": "node scripts/dev.mjs",
     "build": "vite build",
     "test": "vitest run --project=unit --project=components",
     "format": "prettier --write .",
