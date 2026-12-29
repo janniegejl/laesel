@@ -13,6 +13,13 @@ Lars træffer teknologivalg. Jannie bestemmer, hvad appen skal kunne, og hvordan
 
 **Teknik og proces må ikke bremse den kreative.** Når Jannie skaber, er der ingen porte: Hun ser ændringen med det samme, kan prøve vildt og kan altid komme tilbage. Kontrollerne ligger mellem hendes branch og den fælles app, og det er Claude, ikke Jannie, der får dem grønne. En ny regel, tjeneste eller godkendelse tages kun med, hvis den fanger noget, de andre ikke fanger.
 
+### Appen bruger ikke AI
+
+Claude bygger appen, men **appen selv må ikke bruge AI eller en sprogmodel**. Alle funktioner bygges med almindelig kode. AI i appen er en selvstændig beslutning for fremtiden, fordi den koster penge pr. brug og sender brugernes data til endnu en leverandør. Lars og Jannie tager den sammen.
+
+- Kan et ønske kun løses med AI, siger Claude det, foreslår en løsning uden og skriver idéen i `docs/flytteplan.md` under "Kræver en beslutning". Den bygges ikke.
+- En kontrol afviser AI-pakker, Firebases AI-del og adresser til AI-tjenester i appens kode.
+
 ### Mål
 
 - Jannie kan gå fra idé til udgivet ændring uden Lars.
@@ -26,6 +33,7 @@ Lars træffer teknologivalg. Jannie bestemmer, hvad appen skal kunne, og hvordan
 - Alle sider ud over Min bogreol. De får en flytteplan.
 - Offentlig lancering. Afsnit 10 viser, hvad der skal være på plads først.
 - Deling mellem brugere, fælles bogklub, betaling og mobilapps.
+- AI-funktioner i appen.
 
 ### Det må ikke ske
 
@@ -389,6 +397,7 @@ En fejl skal fanges dér, hvor den er billigst at rette. GitHub er sikkerhedsnet
 | Test i en rigtig browser | At login eller Min bogreol ikke virker, og alvorlige tilgængelighedsfejl |
 | Nøglescanning | Hemmeligheder i koden og i historikken |
 | Pakketjek | Nye pakker med alvorlige sikkerhedshuller eller uønsket licens, og pakker, der ikke matcher låsefilen |
+| Ingen AI i appen | Pakker, importer og adresser til AI-tjenester |
 | Offentligt indhold | Kopier, personlige data og ikke-godkendte medier |
 | Bygning og eftersyn af resultatet | At emulator, testdata eller komponentsiden kommer med i produktion |
 | Tjek efter udgivelse | At QA eller produktion viser en anden version end den, der blev udgivet, eller ikke svarer |
@@ -445,7 +454,7 @@ Jannie skal ikke kende opbygningen. Hun skriver almindeligt dansk, og Claude væ
 | `.claude/agents/` | Undersøgelse og kontrol i baggrunden | Når Claude uddelegerer |
 | Hooks og `settings.json` | Det, der ikke må glemmes på Mac'en | Automatisk |
 
-**`CLAUDE.md`** indeholder: sikkerhed og "antag aldrig, verificér altid", dansk samtale og engelsk kode, princippet om ikke at bremse den kreative, branchreglerne i kort form, hvad der kræver et ja, hvornår der uddelegeres, og hvor resten står.
+**`CLAUDE.md`** indeholder: sikkerhed og "antag aldrig, verificér altid", dansk samtale og engelsk kode, princippet om ikke at bremse den kreative, branchreglerne i kort form, at appen ikke må bruge AI, hvad der kræver et ja, hvornår der uddelegeres, og hvor resten står.
 
 **Regler**
 

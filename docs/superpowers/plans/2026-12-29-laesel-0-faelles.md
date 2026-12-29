@@ -21,6 +21,7 @@ Planerne bygges i rækkefølge på branchen `work/foundation`. `main` får kun �
 - Højst fem browsertests. Ingen snapshot-tests, `skip`, `only` eller automatiske gentagelser. Dækning på 80 % kræves kun i `src/logic/` og `src/data/`.
 - Tidsbudgetter: hook 2 s, `check:quick` 10 s, `check` 90 s, GitHub 5 min. Overskridelse giver en advarsel, aldrig en rød kontrol.
 - Commits bruger GitHubs noreply-adresse, sat lokalt i repoet. Rigtige bøger, artifact-links og `privat/` kommer aldrig i Git.
+- Appen må ikke bruge AI eller en sprogmodel. Funktioner bygges med almindelig kode. AI i appen er en senere beslutning med en løbende udgift.
 - Præcise versioner overalt. GitHub Actions låses med commit-SHA.
 
 ## Kilder på denne Mac
