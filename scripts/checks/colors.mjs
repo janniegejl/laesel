@@ -22,7 +22,9 @@ const HEX = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/gi
 // The same characters can be a link to a place on the page or a character code such as &#160;
 const BEFORE_OTHER_USE = [
   /[\w&]$/,
-  /(?:href|to)=["']$/i,
+  /href=["']$/i,
+  // Only on these two is "to" a place. On our own components it can be a colour.
+  /<(?:Teleport|RouterLink|router-link)\s(?:[^<>"']|"[^"]*"|'[^']*')*\bto=["']$/i,
   /hash:\s*["']$/,
   /url\(["']?$/i,
   // querySelector<HTMLElement>('main #add')
@@ -42,7 +44,7 @@ const COLOR_PROPERTY =
   /^(?:--|(?:background|border|outline|fill|stroke|filter|column-rule|text-decoration)\b|[\w-]*(?:color|shadow)\s*:)/i
 
 const isHexColor = (text, { 0: code, index }) =>
-  !BEFORE_OTHER_USE.some((pattern) => pattern.test(text.slice(Math.max(0, index - 120), index))) &&
+  !BEFORE_OTHER_USE.some((pattern) => pattern.test(text.slice(Math.max(0, index - 400), index))) &&
   !AFTER_OTHER_USE.test(text.slice(index + code.length, index + code.length + 20))
 
 // A text may contain /* or //, as in accept="image/*", so whole texts are stepped over.
@@ -68,7 +70,8 @@ const blank = (text) => text.replace(/[^\n]/g, ' ')
 // In CSS only /* */ is a comment. After // the browser still reads the rest of the line.
 const TEXT_OR_CSS_COMMENT = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\*[\s\S]*?\*\//g
 // In a mask, black and transparent say what is shown. They are never seen as colours.
-const MASK = /(?<![\w-])(?:-webkit-)?mask(?:-[\w-]+)?\s*:[^;}]*/gi
+// The selector .mask:hover { is not a mask.
+const MASK = /(?<![\w.#-])(?:-webkit-)?mask(?:-[\w-]+)?\s*:[^;{}]*/gi
 
 const blankComments = (pattern) => (code) =>
   code.replace(pattern, (part) => (part.startsWith('/') ? blank(part) : part))

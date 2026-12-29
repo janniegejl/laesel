@@ -4,13 +4,15 @@ const FIREBASE = /(^|node_modules\/)@?firebase(\/|$)/i
 
 const isFirebase = (source) => typeof source?.value === 'string' && FIREBASE.test(source.value)
 
-/** Steps out of what only wraps a value: firestore.deleteDoc, { deleteDoc }, [deleteDoc], deleteDoc as X. */
+const WRAPPERS = ['ObjectExpression', 'ArrayExpression', 'SpreadElement', 'TSAsExpression', 'TSSatisfiesExpression']
+
+/** Steps out of what only wraps a value: firestore.deleteDoc, { deleteDoc }, { ...firestore }, [deleteDoc], deleteDoc as X. */
 function outermost(node) {
   const { parent } = node
   const wraps =
     (parent.type === 'MemberExpression' && parent.object === node) ||
     (parent.type === 'Property' && parent.value === node) ||
-    ['ObjectExpression', 'ArrayExpression', 'TSAsExpression', 'TSSatisfiesExpression'].includes(parent.type)
+    WRAPPERS.includes(parent.type)
   return wraps ? outermost(parent) : node
 }
 

@@ -112,15 +112,30 @@ function settingsIn(node, variables, depth = 0) {
   })
 }
 
+/** 10_000, 10 * 1000, or a name for one of them. */
+function isNumber(node, variables, depth = 0) {
+  if (depth > 5) return false
+  if (ts.isIdentifier(node)) {
+    const value = variables.get(node.text)
+    return value !== undefined && isNumber(value, variables, depth + 1)
+  }
+  if (ts.isBinaryExpression(node)) return [node.left, node.right].every((side) => isNumber(side, variables, depth + 1))
+  return ts.isNumericLiteral(node)
+}
+
 /**
  * The settings of a call to the library. An object is always read. Something else is only settings
  * where they belong: in it('name', settings, function) and in describe.configure(settings).
+ * In it('name', function, 10_000) the second is the test itself.
  */
 function settingsOf(call, variables) {
   const { arguments: given } = call
   const isConfigure = memberName(call.expression) === 'configure'
+  const hasSettings = given.length > 2 && !isNumber(given.at(-1), variables)
   return given.flatMap((argument, index) => {
-    const belongs = isConfigure || (index === 1 && given.length > 2)
+    // it(...values) can hold settings that cannot be seen here.
+    if (ts.isSpreadElement(argument)) return [{ node: argument, name: UNREADABLE }]
+    const belongs = isConfigure || (index === 1 && hasSettings)
     const isSettings = ts.isObjectLiteralExpression(argument) || (belongs && !isFunction(argument))
     return isSettings ? settingsIn(argument, variables) : []
   })

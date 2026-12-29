@@ -69,6 +69,7 @@ const EXPECTED: Record<string, string[]> = {
   'src/data/reexportsAll.ts': [reexport],
   'src/data/passesOnImport.ts': [reexport],
   'src/data/passesOnValue.ts': [reexport],
+  'src/data/passesOnSpread.ts': [reexport],
   'src/components/atoms/fragmentHtml.ts': [syntax],
   'src/components/atoms/parserHtml.ts': [syntax],
   'src/components/atoms/writeHtml.ts': ['@typescript-eslint/no-deprecated', syntax, 'sonarjs/deprecation'],

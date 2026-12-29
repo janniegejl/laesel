@@ -16,6 +16,7 @@ const palette = { gold: 'var(--accent)' }
     <RouterLink to="/book/12#add" aria-describedby="help Text" :title="shelf.pages(12)">{{ shown.title }}</RouterLink>
     <AppButton kind="quiet" :label="shelf.retry"><template #icon>+</template></AppButton>
     <span v-if="rating">{{ '★'.repeat(rating) }} {{ rating }}/5 · 100 %</span>
+    <RouterLink v-if="id > ''" class="add" to="#add">{{ shelf.heading }}</RouterLink>
     <Teleport to="#add"><input type="file" accept="image/*" /></Teleport>
     <small>{{ rating ? `${rating}/5` : '–' }}</small>
     <input type="text" autocomplete="off" inputmode="numeric" pattern="[0-9]+" />

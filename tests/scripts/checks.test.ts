@@ -52,6 +52,8 @@ describeFixture('colors', colors, {
   ),
   ...each([atom('colorInScript.ts'), atom('styles.css'), atom('slashes.css')], 1),
   [atom('AfterStar.vue')]: [2, 8],
+  [atom('AfterMask.vue')]: [5],
+  [atom('GradientEnd.vue')]: [2],
 })
 
 describeFixture('suppressions', suppressions, {
@@ -85,6 +87,7 @@ describeFixture('tests-policy', testsPolicy, {
       'sharedConfigure',
       'sharedOptions',
       'sharedSpread',
+      'spreadArguments',
     ].map((name) => `tests/${name}.test.ts`),
     3,
   ),
