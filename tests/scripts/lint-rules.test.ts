@@ -40,13 +40,14 @@ const EXPECTED: Record<string, string[]> = {
   'src/components/atoms/DanishProp.vue': [danish],
   'src/components/atoms/DanishExpression.vue': [danish],
   'src/logic/forgottenAwait.ts': ['@typescript-eslint/no-floating-promises'],
+  'src/data/unsafeValue.ts': ['@typescript-eslint/no-unsafe-assignment'],
   'src/logic/switchedOff.ts': ['eqeqeq'],
   'src/logic/tangled.ts': ['sonarjs/no-nested-conditional'],
   'src/logic/sameBranches.ts': ['sonarjs/no-all-duplicated-branches'],
   'src/components/atoms/SameBranches.vue': ['sonarjs/no-all-duplicated-branches'],
 }
 
-const NEEDS_TYPES = ['src/logic/forgottenAwait.ts']
+const NEEDS_TYPES = ['src/logic/forgottenAwait.ts', 'src/data/unsafeValue.ts']
 
 type Results = Map<string, string[]>
 

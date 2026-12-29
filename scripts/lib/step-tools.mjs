@@ -13,7 +13,7 @@ export const root = projectRoot
  * The plan that creates a folder removes it here. From then on a missing folder is an error,
  * so the tests in it cannot disappear unnoticed.
  */
-export const NOT_CREATED_YET = ['.github/workflows', 'src/logic', 'tests/browser', 'tests/rules']
+export const NOT_CREATED_YET = ['.github/workflows', 'src/logic', 'tests/browser', 'tests/rules', 'tests/security']
 
 export const isNotCreatedYet = (folder) => NOT_CREATED_YET.includes(folder) && !existsSync(join(root, folder))
 

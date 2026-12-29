@@ -81,6 +81,13 @@ describe.concurrent('folders that a later plan creates', () => {
     expect(messages).toContain('Fjern den fra listen NOT_CREATED_YET')
   })
 
+  it('are red when only the security tests exist, which run in the same step', async () => {
+    const root = createCheckedProject({ 'tests/security/account.test.ts': '' })
+    const { status, messages } = await runSteps(root, 'rules')
+    expect(status).toBe(1)
+    expect(messages).toContain('tests/security/ findes nu')
+  })
+
   it('are red when they are missing after being removed from the list', async () => {
     const root = createCheckedProject()
     takeOffList(root, '.github/workflows')

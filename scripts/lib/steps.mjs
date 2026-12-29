@@ -40,7 +40,7 @@ export const STEPS = [
   { name: 'eslint', label: 'Regler for koden', run: lint },
   { name: 'build', label: 'Bygning af appen', run: build },
   { name: 'build-output', label: 'Den byggede app', needs: ['build'], run: module('build-output') },
-  { name: 'rules', label: 'Adgangsregler', weight: 2, folders: ['tests/rules'], run: rules },
+  { name: 'rules', label: 'Adgangsregler', weight: 2, folders: ['tests/rules', 'tests/security'], run: rules },
   { name: 'browser', label: 'Browsertests', weight: 2, needs: ['rules'], folders: ['tests/browser'], run: browser },
   { name: 'colors', label: 'Farver', run: module('colors') },
   { name: 'suppressions', label: 'Kontroller slået fra', run: module('suppressions') },

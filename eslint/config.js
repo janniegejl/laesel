@@ -209,10 +209,6 @@ const likelyMistakes = {
 const typescriptChoices = {
   '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
   '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
-  // Only vue-tsc understands what a .vue file exports. Here it counts as unknown, and so do Vite's
-  // variables, so ordinary imports would be reported. Using such a value is still checked.
-  '@typescript-eslint/no-unsafe-assignment': 'off',
-  '@typescript-eslint/no-unsafe-argument': 'off',
 }
 
 /** These only object to the list of feature switches being empty. Remove this with the first switch. */
@@ -227,12 +223,24 @@ const noFeatureSwitchesYet = {
 
 const switchOff = (names) => Object.fromEntries(names.map((name) => [`@typescript-eslint/${name}`, 'off']))
 
+/** Only vue-tsc understands what a .vue file exports. Here it counts as unknown. */
+const importsVueFiles = {
+  files: ['**/*.vue', 'src/main.ts', 'src/router.ts', 'tests/**'],
+  rules: switchOff(['no-unsafe-argument', 'no-unsafe-assignment']),
+}
+
 const withoutUnknownValues = switchOff(['no-unsafe-call', 'no-unsafe-member-access', 'no-unsafe-return'])
 
 /** Plain JavaScript has no declared types, so rules that ask for them have nothing to go by. */
 const plainJavaScript = {
   ...withoutUnknownValues,
-  ...switchOff(['no-unnecessary-condition', 'restrict-plus-operands', 'restrict-template-expressions']),
+  ...switchOff([
+    'no-unsafe-argument',
+    'no-unsafe-assignment',
+    'no-unnecessary-condition',
+    'restrict-plus-operands',
+    'restrict-template-expressions',
+  ]),
 }
 
 const nodeGlobals = Object.fromEntries(
@@ -287,6 +295,7 @@ export function createConfig({ typed }) {
     { files: ['**/*.{js,mjs,cjs,jsx}'], rules: plainJavaScript },
     // defineProps and the like are explained by vue-tsc only, so every component would be reported.
     { files: ['**/*.vue'], rules: withoutUnknownValues },
+    importsVueFiles,
     noFeatureSwitchesYet,
     // git, gh and npm are installed differently on each machine, so they are found through PATH.
     { files: ['scripts/**', 'tests/**'], rules: { 'sonarjs/no-os-command-from-path': 'off' } },

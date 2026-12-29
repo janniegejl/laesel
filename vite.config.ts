@@ -10,8 +10,8 @@ function versionFile(): Plugin {
     apply: 'build',
     configResolved({ env, mode }) {
       content = JSON.stringify({
-        version: env.VITE_APP_VERSION || 'dev',
-        commit: env.VITE_COMMIT || 'unknown',
+        version: (env.VITE_APP_VERSION as string | undefined) || 'dev',
+        commit: (env.VITE_COMMIT as string | undefined) || 'unknown',
         // Throws on an unknown mode, so the build fails here and not when the app starts.
         environment: toEnvironment(mode),
       })

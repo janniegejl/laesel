@@ -5,7 +5,7 @@ export type { Environment }
 
 export const environment: Environment = toEnvironment(import.meta.env.MODE)
 
-export const appVersion: string = import.meta.env.VITE_APP_VERSION || 'dev'
+export const appVersion = (import.meta.env.VITE_APP_VERSION as string | undefined) || 'dev'
 
 /** The switch for a feature that is being built: visible everywhere except to real users. */
 export const UNFINISHED: readonly Environment[] = ['development', 'e2e', 'qa']

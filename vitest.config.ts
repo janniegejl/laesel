@@ -11,6 +11,8 @@ export default defineConfig({
   mode: 'development',
   test: {
     allowOnly: false,
+    // Many tests start other programs, which takes longer on a busy or small machine.
+    testTimeout: 30_000,
     // Together with the two workers from scripts/check.mjs this leaves half of the machine free.
     maxConcurrency: 2,
     // Tests that start other programs or read files are not found by following imports.
