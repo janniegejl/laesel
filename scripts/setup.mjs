@@ -55,7 +55,8 @@ async function confirm() {
     throw new Stop('Der er ingen terminal at spørge i. Kør: npm run setup -- --yes')
   }
   const prompt = createInterface({ input: process.stdin, output: process.stdout })
-  const answer = await prompt.question('Vil du hente det nu? (ja/nej) ')
+  // Ctrl+C and Ctrl+D abort the question, which counts as no.
+  const answer = await prompt.question('Vil du hente det nu? (ja/nej) ').catch(() => '')
   prompt.close()
   if (!['j', 'ja'].includes(answer.trim().toLowerCase())) throw new Stop('Intet er hentet.')
 }
