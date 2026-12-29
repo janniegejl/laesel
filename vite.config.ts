@@ -1,5 +1,6 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, type Plugin } from 'vite'
+import { toEnvironment } from './src/data/environmentNames'
 
 /** Writes dist/version.json, so a deploy can be checked against the commit it was built from. */
 function versionFile(): Plugin {
@@ -11,7 +12,8 @@ function versionFile(): Plugin {
       content = JSON.stringify({
         version: env.VITE_APP_VERSION || 'dev',
         commit: env.VITE_COMMIT || 'unknown',
-        environment: mode,
+        // Throws on an unknown mode, so the build fails here and not when the app starts.
+        environment: toEnvironment(mode),
       })
     },
     generateBundle() {

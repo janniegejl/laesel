@@ -32,6 +32,22 @@ describe('tokens.css', () => {
   })
 })
 
+describe('type styles with a phone size', () => {
+  it.each([
+    ['app-title', 'clamp(32px, 5vw, 48px)/1.05', 'title'],
+    ['page-title', 'clamp(28px, 4vw, 38px)/1.05', 'title'],
+    ['section-title', 'clamp(26px, 3.4vw, 34px)/1.05', 'title'],
+    ['quote-large', 'clamp(21px, 3vw, 27px)/1.32', 'title'],
+    ['number-large', 'clamp(34px, 5vw, 48px)/1', 'title'],
+  ])('scales %s between the phone and desktop size', (name, size, family) => {
+    expect(css).toContain(`--text-${name}: 600 ${size} var(--font-${family});`)
+  })
+
+  it('uses no media queries', () => {
+    expect(css).not.toContain('@media')
+  })
+})
+
 describe('BOOK_PALETTE', () => {
   it('has the nine book colours in a fixed order', () => {
     expect(BOOK_PALETTE.map((color) => color.name)).toEqual([

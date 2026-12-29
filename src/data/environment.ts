@@ -1,13 +1,7 @@
 // Which copy of the app is running, its version, and which features are switched on.
-const ENVIRONMENTS = ['development', 'e2e', 'qa', 'production'] as const
+import { toEnvironment, type Environment } from './environmentNames'
 
-export type Environment = (typeof ENVIRONMENTS)[number]
-
-function toEnvironment(mode: string): Environment {
-  const found = ENVIRONMENTS.find((name) => name === mode)
-  if (!found) throw new Error(`Unknown Vite mode "${mode}". Use one of: ${ENVIRONMENTS.join(', ')}.`)
-  return found
-}
+export type { Environment }
 
 export const environment: Environment = toEnvironment(import.meta.env.MODE)
 

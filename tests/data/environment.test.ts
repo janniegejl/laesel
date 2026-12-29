@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { toEnvironment } from '../../src/data/environmentNames'
 
 async function load(mode = 'development') {
   vi.stubEnv('MODE', mode)
@@ -32,5 +33,17 @@ describe('environment', () => {
     expect(isOn(UNFINISHED, 'e2e')).toBe(true)
     expect(isOn(UNFINISHED, 'qa')).toBe(true)
     expect(isOn(UNFINISHED, 'production')).toBe(false)
+  })
+})
+
+describe('toEnvironment, which the build uses to check its mode', () => {
+  it.each(['development', 'e2e', 'qa', 'production'])('accepts %s', (mode) => {
+    expect(toEnvironment(mode)).toBe(mode)
+  })
+
+  it('names the wrong mode and the allowed ones', () => {
+    expect(() => toEnvironment('prod')).toThrow(
+      'Unknown Vite mode "prod". Use one of: development, e2e, qa, production.',
+    )
   })
 })

@@ -102,14 +102,14 @@
   --font-text: Inter, system-ui, sans-serif;
 
   /* Type styles, used as: font: var(--text-body); */
-  --text-app-title: 600 48px/1.05 var(--font-title);
-  --text-page-title: 600 38px/1.05 var(--font-title);
-  --text-section-title: 600 34px/1.05 var(--font-title);
+  --text-app-title: 600 clamp(32px, 5vw, 48px)/1.05 var(--font-title);
+  --text-page-title: 600 clamp(28px, 4vw, 38px)/1.05 var(--font-title);
+  --text-section-title: 600 clamp(26px, 3.4vw, 34px)/1.05 var(--font-title);
   --text-dialog-title: 600 28px/1.05 var(--font-title);
   --text-panel-title: 600 24px/1.05 var(--font-title);
-  --text-quote-large: 600 27px/1.32 var(--font-title);
+  --text-quote-large: 600 clamp(21px, 3vw, 27px)/1.32 var(--font-title);
   --text-quote: 600 19px/1.35 var(--font-title);
-  --text-number-large: 600 48px/1 var(--font-title);
+  --text-number-large: 600 clamp(34px, 5vw, 48px)/1 var(--font-title);
   --text-spine: 600 14px/1.2 var(--font-title);
   --text-body: 400 16px/1.55 var(--font-text);
   --text-reading: 400 17px/1.6 var(--font-text);
