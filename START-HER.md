@@ -59,7 +59,7 @@ Du må gerne blive ved med at tegne i almindelige artifacts. Træk filen eller e
 
 ## Det skal du aldrig tænke på
 
-- Kode, Git, branches og kommandoer. Det er Claudes arbejde.
+- Kode, Git, branches, kommandoer og terminalen. Det er Claudes arbejde, og du bliver i Claude-appen.
 - Om du kommer til at ødelægge noget. Det, du laver på din Mac, rører ikke andre. Der skal et ja fra dig til, før det kommer videre, og et tryk mere, før rigtige brugere får det.
 - At skrive rigtigt. Halve sætninger, stavefejl og billeder er fint.
 
