@@ -118,7 +118,7 @@ Resten er valgt fra:
 | Hele pakken som plugin | Den kommer med over 15 færdigheder på én gang, også til AI i appen, mobilapps og udgivelse fra Mac'en. Det strider mod vores regler, og hver beskrivelse fylder i alle samtaler |
 | MCP-serveren | **Ønsket taget i brug af Jannie (30. december 2026), afventer Lars.** Den er sat op med kun `firestore` og `auth`, og værktøjer, der ændrer noget, er afvist. Den kræver login til Firebase på Mac'en, og det er ikke gjort |
 | `firestore-rules-creation` og agenten `firestore-rules-author` | De kræver mange hjælpefunktioner, og vores regler er tæt på grænsen på 1.000 udtryk. `.claude/rules/data.md` og testene i `tests/rules/` dækker det samme |
-| Færdighederne til Firestore, login og hosting | De begynder med at logge ind, oprette en database og udgive. Vores er sat op, og eksemplerne findes i dokumentationen |
+| Færdighederne til Firestore, login og hosting | **Taget med efter Jannies ønske (30. december 2026), afventer Lars.** Kun forklaringerne til web. Kommandoerne til opsætning og udgivelse er taget ud, for vagten forbyder dem |
 
 Ændres, hvis Google gør det muligt at vælge enkelte dele af pakken, eller serveren kan bruges uden login.
 
