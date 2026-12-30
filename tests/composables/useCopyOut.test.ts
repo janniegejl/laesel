@@ -51,6 +51,13 @@ it('says how much of it does not show in Læsel', async () => {
   expect(outcome.value).toEqual({ message: copy.sent('x'), details: copy.unreadable(2), isError: false })
 })
 
+it('says that a book she has just deleted is in it', async () => {
+  data.exportCopy.mockResolvedValue({ filename: 'x', html: '', unreadable: 2, waitingToBeDeleted: 1 })
+  const { save, outcome } = start()
+  await save()
+  expect(outcome.value?.details).toBe(`${copy.unreadable(2)} ${copy.waitingToBeDeleted(1)}`)
+})
+
 it('gives no file and remembers nothing when it fails', async () => {
   data.exportCopy.mockRejectedValue(new TooMuchUnreadableError(3))
   const { save, outcome, savedOn } = start()

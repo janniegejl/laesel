@@ -40,11 +40,16 @@ export function useCopyOut(given: {
     isSaving.value = true
     outcome.value = null
     try {
-      const { filename, html, unreadable } = await exportCopy()
+      const { filename, html, unreadable, waitingToBeDeleted } = await exportCopy()
       given.download(filename, html)
       savedOn.value = given.today()
       store(key, savedOn.value)
-      const details = unreadable > 0 ? copy.unreadable(unreadable) : ''
+      const details = [
+        unreadable > 0 && copy.unreadable(unreadable),
+        waitingToBeDeleted > 0 && copy.waitingToBeDeleted(waitingToBeDeleted),
+      ]
+        .filter(Boolean)
+        .join(' ')
       outcome.value = { message: copy.sent(filename), details, isError: false }
     } catch (error) {
       const details = error instanceof TooMuchUnreadableError ? copy.tooMuchUnreadable(error.count) : ''

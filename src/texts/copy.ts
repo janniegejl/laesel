@@ -142,6 +142,11 @@ export const copy = {
     count === 1
       ? 'Én ting kan ikke vises i Læsel. Den er med i filen, men du kan ikke se den, når du åbner den.'
       : `${number(count)} ting kan ikke vises i Læsel. De er med i filen, men du kan ikke se dem, når du åbner den.`,
+  /** She has deleted them, but can still take it back, so nothing is left out of the only copy. */
+  waitingToBeDeleted: (count: number) =>
+    count === 1
+      ? 'Kopien har også den bog med, som du lige har slettet.'
+      : `Kopien har også de ${number(count)} bøger med, som du lige har slettet.`,
   /** With errors['too-much-unreadable']. */
   tooMuchUnreadable: (count: number) =>
     count === 1 ? 'Det drejer sig om én ting.' : `Det drejer sig om ${number(count)} ting.`,
