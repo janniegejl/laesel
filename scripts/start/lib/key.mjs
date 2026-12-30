@@ -30,6 +30,8 @@ const FORBIDDEN = {
   'variabler (Variables)': ['GET', 'actions/variables'],
   'udgivelser (Deployments)': ['POST', 'deployments'],
   'miljøerne (Environments)': ['GET', 'environments/production/variables'],
+  // The branch to run on is missing, so nothing is started.
+  'at starte kørsler (Actions: write)': ['POST', 'actions/workflows/qa.yml/dispatches'],
 }
 const NEEDED = {
   'filer (Contents)': ['POST', 'git/refs'],
@@ -101,8 +103,8 @@ export async function giveClaudeKey({ github, terminal, saveKey: save = saveKey,
   if (!KEY.test(key)) throw new Stop('Det ligner ikke en nøgle af den rigtige slags. Den begynder med github_pat_.')
   const expires = await test(key, github.repository)
   // GitHub gives no harmless way to try these.
-  say('Låse, hemmeligheder, variabler, miljøer og udgivelser er prøvet: dem kan nøglen ikke nå.')
-  say('Se selv på siden med nøglen: kun repoet laesel, Actions er Read-only, og Workflows står der ikke.')
+  say('Låse, hemmeligheder, variabler, miljøer, udgivelser og start af kørsler er prøvet: det kan nøglen ikke.')
+  say('Se selv på siden med nøglen: kun repoet laesel er valgt, og Workflows står der ikke.')
   if (!(await terminal.confirm('Passer det?'))) throw new Stop('Slet nøglen på GitHub, og kør linjen igen.')
   save(key)
   say('Nøglen er gemt.')

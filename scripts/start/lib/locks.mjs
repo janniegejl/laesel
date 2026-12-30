@@ -226,6 +226,7 @@ export const noWayRoundProduction = {
 /** An empty list may also mean that GitHub is not through the history yet, so a person looks as well. */
 export const noSecretsFound = {
   title: 'GitHub har ikke fundet nøgler i historikken',
+  isUnseen: true,
   async isDone({ github, confirmed }) {
     const found = await github.api('GET', 'secret-scanning/alerts?state=open')
     return confirmed.has('secrets') && Array.isArray(found) && found.length === 0

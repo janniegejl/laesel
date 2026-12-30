@@ -741,12 +741,16 @@ describe('Claude’s key', () => {
     for (const [, { method, body }] of fetch.mock.calls) expect(body).toBe(method === 'POST' ? '{}' : undefined)
   })
 
-  it.each(['keys', 'actions/secrets', 'actions/variables', 'deployments', 'environments/production/variables'])(
-    'is refused if it reaches %s',
-    async (path) => {
-      await expect(tryWith(fakeFetch([...WRITES, path]))).rejects.toThrow('må ikke')
-    },
-  )
+  it.each([
+    'keys',
+    'actions/secrets',
+    'actions/variables',
+    'deployments',
+    'actions/workflows/qa.yml/dispatches',
+    'environments/production/variables',
+  ])('is refused if it reaches %s', async (path) => {
+    await expect(tryWith(fakeFetch([...WRITES, path]))).rejects.toThrow('må ikke')
+  })
 
   it.each(WRITES)('is refused if it cannot write %s', async (path) => {
     await expect(tryWith(fakeFetch(WRITES.filter((one) => one !== path)))).rejects.toThrow('kan ikke skrive')

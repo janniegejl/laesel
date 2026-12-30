@@ -24,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/<ejer>/laesel/main/scripts/start/se
 ```
 
 - **På Jannies Mac** henter scriptet Git, Node og `gh`, hvis de mangler, laver miljøerne og låsene, kobler SonarQube på, lægger variablerne i miljøerne og gør mappen `~/laesel` klar.
-- **Jannies fulde login lånes kun.** Det ligger i en midlertidig mappe, hvor Claude ikke bruger det, og lukkes, før Claude får sin egen lille nøgle. Scriptet spørger GitHub, om det virkelig er lukket. Nøglen prøves, før den gemmes: Den må ikke kunne nå låse, hemmeligheder, variabler, miljøer eller udgivelser. Actions, Workflows og valget af repo kan ikke prøves uden at ændre noget, så dem ser I efter på siden.
+- **Jannies fulde login lånes kun.** Det ligger i en midlertidig mappe, hvor Claude ikke bruger det, og lukkes, før Claude får sin egen lille nøgle. Scriptet spørger GitHub, om det virkelig er lukket. Nøglen prøves, før den gemmes: Den må ikke kunne nå låse, hemmeligheder, variabler, miljøer eller udgivelser og ikke starte kørsler. Workflows og valget af repo kan ikke prøves uden at ændre noget, så dem ser I efter på siden.
 - **Det gør I selv:** Jannies konto med totrinslogin, ja til flytningen i mailen, hakket ved **Allow administrators to bypass**, trin 1-4 hos SonarQube og nøglen til Claude, hvor siden på GitHub er udfyldt på forhånd.
 - **En ny nøgle efter 90 dage:** samme linje med ` --key` til sidst.
 - **Ikke bekræftet:** Scriptet er aldrig kørt på rigtige konti. Tag [forsøgene](#8-forsøg) bagefter, for de beviser, at låsene virker. Kan scriptet ikke komme videre, står hvert trin nedenfor.

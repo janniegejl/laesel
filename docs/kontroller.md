@@ -148,6 +148,7 @@ Prøvet 2026-12-30 på Mac'en i en klon af projektet, én fejl ad gangen. Intet 
 | Claude kører `firebase deploy`, pusher til `main`, bruger `--no-verify` eller `gh pr merge` i en anden form end den, vi bruger | `guard.mjs` |
 | Claude udgiver gennem Firebases egen MCP-server | Serveren er ikke sat op i projektet, og `.claude/settings.json` forbyder dens værktøjer til login, udgivelse og ændring af data. Læst, ikke prøvet |
 | Claude starter et af opsætningens scripts i `scripts/start/` | `guard.mjs`, og scriptet stopper selv uden et menneske ved terminalen |
+| Claude gør repoet offentligt, flytter det eller sletter det med `gh api` eller `curl` | `guard.mjs` |
 | Claude laver en release med `gh release create` | Appen spørger først. `/udgiv` bruger `gh release edit`, som er tilladt, og produktion venter stadig på Jannies knap |
 
 ## Prøver, der mangler

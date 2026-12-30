@@ -16,7 +16,7 @@ Tiderne er anslået.
 | 6. [Før andre lukkes ind](#6-før-andre-lukkes-ind) | Begge | Når det bliver aktuelt |
 | 7. [Login med Apple](#7-login-med-apple). **På pause** | Ejeren af medlemskabet hos Apple, Lars hos Firebase | Først, når der er en app i App Store |
 
-**Et script tager det meste.** Lars kører denne linje i Terminal i projektets mappe, når den første pull request ligger på `main`:
+**Et script tager det meste.** Lars kører denne linje i Terminal i projektets mappe, når scriptet selv ligger på `main`, hans egen kopi er opdateret med `git switch main && git pull`, og ingen pull request er åben:
 
 ```bash
 node scripts/start/setup-lars.mjs
