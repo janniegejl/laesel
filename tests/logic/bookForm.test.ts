@@ -81,7 +81,7 @@ describe('after any three choices of status, year and dates', () => {
     expect(saved).toBeGreaterThan(3000)
   })
 
-  it('a change on another device survives, or gives way to what the form shows, but is never mixed', () => {
+  it('a change on another device survives in every part she has not touched, and gives way in the others', () => {
     const wrong = firstWrong((book, sequence) =>
       meanwhile.every((news) => {
         const stored = { ...book, ...news }
@@ -89,11 +89,21 @@ describe('after any three choices of status, year and dates', () => {
         if (Object.keys(findProblems(draft, today)).length > 0) return true
         const result = { ...stored, ...changesToSave(draft, stored) }
         if (result.author !== stored.author) return false
-        if (same(shown(draft.values), readingOf(book))) return same(readingOf(result), readingOf(stored))
+        const { status, started, finished } = draft.values
+        // Whatever she did to the dates of a wish, she cannot see them.
+        if (status === 'want') return same(readingOf(result), book.status === 'want' ? readingOf(stored) : { status })
+        const expected = { ...toFormValues(stored) }
         // Today was only the form's own guess, so a date from the other device is better.
-        const seen = { ...draft.values }
-        for (const field of draft.filledIn) if (news[field] && news[field] !== book[field]) seen[field] = news[field]
-        return same(readingOf(result), shown(seen))
+        const isGuess = (field: 'started' | 'finished') =>
+          draft.filledIn.includes(field) && news[field] && news[field] !== book[field]
+        const isStartHers = started !== (book.started ?? '')
+        const isFinishHers = finished !== (book.finished ?? '')
+        if (isStartHers && !isGuess('started')) expected.started = started
+        if (isFinishHers && !isGuess('finished')) expected.finished = finished
+        // A date of hers must not be hidden by a wish.
+        const isHidden = stored.status === 'want' && (isStartHers || isFinishHers)
+        if (status !== book.status || isHidden) expected.status = status
+        return same(readingOf(result), shown(expected))
       }),
     )
     expect(wrong).toBeUndefined()
@@ -156,6 +166,11 @@ describe('the draft', () => {
     // The date is cleared, and that is her own choice.
     const cleared = write('finished', '')(write('finished', '2025-05-05')(date))
     expect(switchYear(cleared).values.finished).toBe('')
+  })
+
+  it('needs a year when she has said that she knows it, also where there was no date', () => {
+    const draft = switchYear(newDraft(reading, today))
+    expect(findProblems(draft, today)).toEqual({ finished: { kind: 'invalid-year' } })
   })
 
   it('takes the start of a new book out with the date, and brings it back with it', () => {

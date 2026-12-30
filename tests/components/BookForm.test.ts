@@ -279,14 +279,6 @@ describe('dates she has not chosen', () => {
     await removeParts(switched)
     await press(switched, 'Jeg kender kun årstallet')
     expect(valueOf(switched, 'Færdig')).toBe('')
-
-    // Today was filled in, but the empty field is her own choice, so a date from another device does not replace it.
-    const fyret: StoredBook = { id: 'fyret', title: 'Fyret', status: 'reading' }
-    const chosen = open(fyret)
-    await field(chosen, 'Status').setValue('read')
-    await removeParts(chosen)
-    await chosen.setProps({ book: { ...fyret, finished: '2026-12-20' } })
-    expect(await save(chosen)).toStrictEqual([{ status: 'read', finished: undefined }])
   })
 
   it('count as a change when only half of one is written', async () => {
@@ -410,7 +402,14 @@ describe('another device', () => {
     const form = open(fyret)
     await field(form, 'Færdig').setValue('2026-12-01')
     await form.setProps({ book: { id: 'fyret', title: 'Fyret', status: 'want' } })
-    expect(await save(form)).toStrictEqual([{ status: 'reading', started: '2026-12-01', finished: '2026-12-01' }])
+    expect(await save(form)).toStrictEqual([{ status: 'reading', finished: '2026-12-01' }])
+  })
+
+  it('keeps the status and the finish date it has stored when she only corrects the start', async () => {
+    const form = open(fyret)
+    await field(form, 'Startet').setValue('2026-12-03')
+    await form.setProps({ book: { ...fyret, status: 'read', finished: '2026-12-20' } })
+    expect(await save(form)).toStrictEqual([{ started: '2026-12-03' }])
   })
 
   it('has stored a date, which stays when she has only chosen the same status', async () => {

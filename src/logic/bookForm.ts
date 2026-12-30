@@ -1,6 +1,6 @@
 // What stands in the fields of the book form, what is wrong with it, and what it changes in the stored book.
 // The form is a picture of the book from when it was opened. Two rules are behind all of it: a field she has not
-// touched is never sent, never corrected and never complained about, and what the form shows is what is saved.
+// touched is never sent, never corrected and never complained about, and what she has touched is saved as it is shown.
 import { isOnlyYear, isWholeDate, validateDates, type DateField, type DateProblem } from './dates'
 import { LIMITS } from './limits'
 import type { StoredBook } from './types'
@@ -186,12 +186,12 @@ export function draftToKeep(draft: BookDraft, unfinished: readonly DateField[]):
   return { ...kept, values: { ...kept.values, ...kept.lastWhole } }
 }
 
-/** Status and dates are one thing to her. The dates do not count for a book that was a wish and still is. */
-function isReadingTouched(draft: BookDraft): boolean {
-  if (draft.isNew) return true
-  if (draft.values.status === 'want' && !isTouched(draft, 'status')) return false
-  return (['status', 'started', 'finished', 'knowsOnlyYear'] as const).some((field) => isTouched(draft, field))
-}
+const isHers = (draft: BookDraft, field: FormField) => draft.isNew || isTouched(draft, field)
+const isDateHers = (draft: BookDraft, field: DateField) =>
+  isHers(draft, field) || (field === 'finished' && isTouched(draft, 'knowsOnlyYear'))
+/** The dates do not count for a book that was a wish and still is. */
+const isReadingTouched = (draft: BookDraft) =>
+  isHers(draft, 'status') || (draft.values.status !== 'want' && DATES.some((field) => isDateHers(draft, field)))
 
 const TEXT_LIMITS = {
   title: LIMITS.title,
@@ -219,13 +219,12 @@ function dateProblems(draft: BookDraft, today: string): FormProblems {
   if (status === 'want' || !isReadingTouched(draft)) return {}
   const found = validateDates({ started, finished: finished.trim(), status, today })
   if (knowsOnlyYear && !finished.trim()) found.finished = 'invalid-year'
-  const isHers = ([field, kind]: [string, DateProblem]) =>
-    kind !== 'invalid-year' || isTouched(draft, field as DateField) || (field === 'finished' && !finished.trim())
-  return Object.fromEntries(
-    Object.entries(found)
-      .filter(isHers)
-      .map(([field, kind]) => [field, { kind }]),
-  )
+  const problems: FormProblems = {}
+  for (const field of DATES) {
+    const kind = found[field]
+    if (kind && (kind !== 'invalid-year' || isDateHers(draft, field))) problems[field] = { kind }
+  }
+  return problems
 }
 
 /** What keeps the form from being saved. Only in what she has touched, except that a title is always needed. */
@@ -250,19 +249,21 @@ function genreToSave(value: string): Pick<StoredBook, 'genre' | 'customGenre'> {
   return { genre: (value || undefined) as StoredBook['genre'], customGenre: undefined }
 }
 
-/** As the form shows them. Only a date that it filled in itself gives way to one stored on another device meanwhile. */
-function readingToSave(
-  { values, before, filledIn }: BookDraft,
-  book: StoredBook | undefined,
-): Pick<StoredBook, 'status' | 'started' | 'finished'> {
-  const { status } = values
-  if (status === 'want') return { status, started: undefined, finished: undefined }
+/** A date that the form filled in itself gives way to one stored on another device meanwhile. */
+function readingToSave(draft: BookDraft, book: StoredBook | undefined): Partial<StoredBook> {
+  const { values, before, filledIn } = draft
+  if (values.status === 'want') return { status: 'want', started: undefined, finished: undefined }
   const dateOf = (field: DateField) => {
     const stored = book?.[field]
-    const givesWay = filledIn.includes(field) && stored && stored !== before[field]
-    return givesWay ? stored : textOf(values[field])
+    return filledIn.includes(field) && stored && stored !== before[field] ? stored : textOf(values[field])
   }
-  return { status, started: dateOf('started'), finished: dateOf('finished') }
+  const hers = DATES.filter((field) => isDateHers(draft, field))
+  // A book that has become a wish on another device would hide the date she wrote.
+  const isStatusSent = isHers(draft, 'status') || (book?.status === 'want' && hers.length > 0)
+  return {
+    ...(isStatusSent && { status: values.status }),
+    ...Object.fromEntries(hers.map((field) => [field, dateOf(field)])),
+  }
 }
 
 /**
