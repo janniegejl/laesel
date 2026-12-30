@@ -12,13 +12,15 @@ const tokens = new Map(
     .map(([name = '', value = '']) => [name, value]),
 )
 
-/** The colour of a token in one of the themes, also when it only points at another. */
-function colorOf(name: string, theme: 'light' | 'dark'): string {
-  const value = tokens.get(name) ?? ''
+/** The colour that a value stands for in one of the themes, also when it only points at another token. */
+function resolve(value: string, theme: 'light' | 'dark'): string {
   if (value.startsWith('var(--')) return colorOf(value.slice('var(--'.length, -1), theme)
   if (!value.startsWith('light-dark(')) return value
   const [light = '', dark = ''] = value.slice('light-dark('.length, -1).split(', ')
-  return theme === 'light' ? light : dark
+  return resolve(theme === 'light' ? light : dark, theme)
+}
+function colorOf(name: string, theme: 'light' | 'dark'): string {
+  return resolve(tokens.get(name) ?? '', theme)
 }
 function brightness(color: string): number {
   const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
