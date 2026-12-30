@@ -14,6 +14,12 @@
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
 - **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
 
+## Adgangsreglerne til databasen
+
+- **`firestore.rules`** giver kun en bruger adgang til sine egne data og kontrollerer hvert felt, når noget gemmes. `tests/rules/` fejler, hvis felter, grænser eller faste valg ikke passer med `src/logic/`, eller hvis en samling mangler i `USER_COLLECTIONS`.
+- **Det kan reglerne ikke se:** datoerne inde i `previousReads`, målene inde i `goalsByYear` og et tal eller et komma inde i en liste med id'er. En bruger kan altså kun gemme mærkelige værdier i sine egne data.
+- **Plads til flere felter:** Firestore evaluerer højst 1.000 udtryk. En bog med alle felter bruger ca. 720 i emulatoren. I emulatoren tælles hver bog for sig, også når 200 gemmes på én gang. Firebases dokumentation siger ikke, om det også gælder i den rigtige database, så det skal prøves i QA.
+
 ## Spærring ved commit og push
 
 Git kører kontroller fra `.githooks/`, som `npm run setup` slår til:
