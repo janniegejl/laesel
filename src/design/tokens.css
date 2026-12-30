@@ -36,8 +36,22 @@
   --paper: #fffaf5;
   --paper-line: #dccbd2;
   --paper-accent: #b8481a;
+  --logo: #fff6ec;
+  /* On the plum top of the page: thin lines, and the outline of the books that are not there yet. */
+  --plum-line: #6e3359;
+  --plum-outline: rgba(251,239,244,.45);
+  --progress-track: light-dark(#ffffff, #4a3040);
+  --search-icon: #8a7884;
+  --backdrop: rgba(20,8,16,.55);
   --plank: light-dark(#c98a6c, #6b4152);
   --edge: light-dark(#a5674b, #4a2a39);
+  /* A small sheet of paper with a list on it. As light in both themes as other paper. */
+  --paper-sheet: linear-gradient(180deg,#dcc8b8 0,#f3e7dc 7px,#fffaf3 20px,#faf1e8 65%,#eedfd2);
+  --paper-sheet-text: #3a231b;
+  --paper-sheet-muted: #7a5a4c;
+  --paper-sheet-line: rgba(90,60,50,.14);
+  /* The stars on the paper mark of a cover. */
+  --paper-star: #e2581a;
   --yellow: #e9c15a;
   --error: light-dark(#b4233c, #ff8fa3);
   --lilac-surface: #e3cfdc;
@@ -75,6 +89,10 @@
   --book-red: #a92c2f;
   --book-red-motif: #ffc9a3;
   --book-red-text: #fff3ea;
+  /* The light parts of a drawing on a cover, and the light and shade that make a cover and a spine round. */
+  --book-highlight: #ffffff;
+  --cover-shade: linear-gradient(90deg,rgba(0,0,0,.22),rgba(255,255,255,.2) 3.5%,rgba(0,0,0,.14) 6.5%,transparent 11%);
+  --spine-shade: linear-gradient(90deg,rgba(0,0,0,.22),transparent 26%,rgba(255,255,255,.16) 62%,rgba(0,0,0,.1));
 
   --space-4: 4px;
   --space-6: 6px;

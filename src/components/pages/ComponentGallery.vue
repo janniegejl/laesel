@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { ICONS, type IconName } from '../../design/icons'
+import type { SortOrder } from '../../logic/shelf'
+import type { Reading } from '../../logic/years'
+import { bookshelf } from '../../texts/bookshelf'
 import { gallery as texts } from '../../texts/gallery'
 import AppButton from '../atoms/AppButton.vue'
 import AppChip from '../atoms/AppChip.vue'
@@ -13,6 +17,18 @@ import RoundButton from '../atoms/RoundButton.vue'
 import SelectField from '../atoms/SelectField.vue'
 import StarRating from '../atoms/StarRating.vue'
 import TextField from '../atoms/TextField.vue'
+import AppToast from '../molecules/AppToast.vue'
+import BookCover from '../molecules/BookCover.vue'
+import BookSpine from '../molecules/BookSpine.vue'
+import ConfirmDialog from '../molecules/ConfirmDialog.vue'
+import EmptyState from '../molecules/EmptyState.vue'
+import PaperList from '../molecules/PaperList.vue'
+import SearchAndSort from '../molecules/SearchAndSort.vue'
+import YearPicker from '../molecules/YearPicker.vue'
+import BookShelf from '../organisms/BookShelf.vue'
+import CurrentlyReading from '../organisms/CurrentlyReading.vue'
+import SpineShelf from '../organisms/SpineShelf.vue'
+import TopMenu from '../organisms/TopMenu.vue'
 
 const THEMES = ['light', 'dark'] as const
 const iconNames = Object.keys(ICONS) as IconName[]
@@ -34,6 +50,93 @@ const pill = ref(true)
 const stars = ref(3)
 const longText = ref<string>(texts.long.word)
 const longChoice = ref('long')
+
+const { bookTitles: titles, bookAuthors: authors } = texts
+const [author] = authors
+const book = (changes: Pick<Reading, 'id' | 'title'> & Partial<Reading>): Reading => ({
+  status: 'read',
+  author,
+  pages: 320,
+  finished: '2026-03-14',
+  rereadNumber: 0,
+  ...changes,
+})
+
+/** The ids of the books with a heart, so it can be given and taken here too. */
+const hearts = ref(['favorite', 'slim'])
+function toggleHeart(id: string) {
+  hearts.value = hearts.value.includes(id) ? hearts.value.filter((other) => other !== id) : [...hearts.value, id]
+}
+const withHearts = (books: readonly Reading[]) =>
+  books.map((item) => ({ ...item, isFavorite: hearts.value.includes(item.id) }))
+
+const books = computed(() =>
+  withHearts([
+    book({ id: 'favorite', title: titles.favorite, rating: 5, motif: 'sprout' }),
+    book({ id: 'short', title: titles.short, rating: 3, isAudiobook: true, motif: 'waves' }),
+    book({ id: 'short', title: titles.short, rating: 3, isAudiobook: true, motif: 'waves', rereadNumber: 1 }),
+    book({ id: 'slim', title: titles.slim, genre: 'shortStory', motif: 'sun' }),
+    book({ id: 'club', title: titles.club, isBookClub: true, motif: 'rainbow' }),
+    book({ id: 'reading', title: titles.many(1), status: 'reading', motif: 'mountains' }),
+    book({ id: 'both', title: titles.many(2), status: 'reading', isBookClub: true, motif: 'dots' }),
+    book({ id: 'long', title: titles.long, rating: 4, motif: 'door' }),
+    book({ id: 'unbroken', title: titles.unbroken, author: texts.long.word, rating: 1 }),
+    book({ id: 'withoutAuthor', title: titles.withoutAuthor, author: '' }),
+    book({ id: 'withoutPages', title: titles.withoutPages, pages: 0 }),
+    book({ id: 'emoji', title: titles.emoji }),
+    book({ id: 'moon', title: titles.motif.moon, motif: 'moon' }),
+    book({ id: 'house', title: titles.motif.house, motif: 'house' }),
+    book({ id: 'none', title: titles.motif.none, motif: 'none', status: 'want' }),
+  ]),
+)
+const current = computed(() =>
+  withHearts([
+    book({
+      id: 'club',
+      title: titles.club,
+      status: 'reading',
+      currentPage: 120,
+      isBookClub: true,
+      started: '2026-03-01',
+    }),
+    book({ id: 'withoutPages', title: titles.withoutPages, status: 'reading', pages: 0, started: '2026' }),
+    book({ id: 'unbroken', title: texts.long.word, author: texts.long.word, status: 'reading', currentPage: 400 }),
+  ]),
+)
+const manyBooks = Array.from({ length: 300 }, (_, index) =>
+  book({
+    id: `many-${index}`,
+    title: titles.many(300 - index),
+    author: authors[index % authors.length],
+    pages: 40 + ((index * 97) % 900),
+    genre: index % 9 === 0 ? 'shortStory' : 'novel',
+    isFavorite: index % 7 === 0,
+    rereadNumber: index % 11 === 0 ? 1 : 0,
+  }),
+)
+
+const menuItems = [
+  { label: texts.spineShelf.here, to: '/components' },
+  { label: bookshelf.menu.bookshelf, to: '/' },
+  { label: texts.spineShelf.account, to: '/account' },
+]
+const counts = { all: 1204, reading: 2, read: 1199, want: 3 }
+const statusFilter = ref<keyof typeof counts>('all')
+const query = ref('')
+const order = ref<SortOrder>('date')
+const years = Array.from({ length: 24 }, (_, index) => 2026 - index)
+const year = ref<number | 'all'>(2026)
+const suggested = ref('')
+
+const toast = useToast()
+const isAsking = ref(false)
+function remove() {
+  isAsking.value = false
+  toast.show(texts.toast.deleted, {
+    undo: () => toast.show(texts.toast.restored),
+    seconds: SECONDS_AFTER_DELETING,
+  })
+}
 </script>
 
 <template>
@@ -226,6 +329,113 @@ const longChoice = ref('long')
         </section>
 
         <section>
+          <h3>{{ texts.bookCover.name }}</h3>
+          <p>{{ texts.bookCover.about }}</p>
+          <div class="covers">
+            <BookCover
+              v-for="item in books"
+              :key="`${item.id}-${item.rereadNumber}`"
+              :book="item"
+              show-reading
+              @toggle-favorite="toggleHeart"
+            />
+          </div>
+        </section>
+
+        <section>
+          <h3>{{ texts.bookSpine.name }}</h3>
+          <p>{{ texts.bookSpine.about }}</p>
+          <div class="row spines">
+            <BookSpine v-for="item in books" :key="`${item.id}-${item.rereadNumber}`" :book="item" />
+          </div>
+        </section>
+
+        <section>
+          <h3>{{ texts.spineShelf.name }}</h3>
+          <p>{{ texts.spineShelf.about }}</p>
+          <TopMenu :items="menuItems" :lead="bookshelf.lead.readThisYear(1)">
+            <SpineShelf :books="manyBooks" :year="year" />
+          </TopMenu>
+          <p>{{ texts.spineShelf.emptyAbout }}</p>
+          <TopMenu :items="menuItems" :lead="bookshelf.lead.start"><SpineShelf :books="[]" :year="year" /></TopMenu>
+        </section>
+
+        <section>
+          <h3>{{ texts.searchAndSort.name }}</h3>
+          <p>{{ texts.searchAndSort.about }}</p>
+          <SearchAndSort
+            v-model:status="statusFilter"
+            v-model:query="query"
+            v-model:order="order"
+            :counts="counts"
+            sortable
+          >
+            <AppButton variant="primary">{{ bookshelf.add }}</AppButton>
+          </SearchAndSort>
+        </section>
+
+        <section>
+          <h3>{{ texts.yearPicker.name }}</h3>
+          <p>{{ texts.yearPicker.about }}</p>
+          <YearPicker v-model="year" :years="years" />
+          <YearPicker v-model="year" :years="[2026]" />
+          <YearPicker v-model="year" :years="[]" />
+        </section>
+
+        <section>
+          <h3>{{ texts.currentlyReading.name }}</h3>
+          <p>{{ texts.currentlyReading.about }}</p>
+          <CurrentlyReading :books="current" @toggle-favorite="toggleHeart" />
+        </section>
+
+        <section>
+          <h3>{{ texts.bookShelf.name }}</h3>
+          <p>{{ texts.bookShelf.about }}</p>
+          <BookShelf :title="bookshelf.readIn(2026)" :books="books" @toggle-favorite="toggleHeart">
+            <YearPicker v-model="year" :years="[2026, 2025]" />
+          </BookShelf>
+        </section>
+
+        <section>
+          <h3>{{ texts.emptyState.name }}</h3>
+          <p>{{ texts.emptyState.about }}</p>
+          <EmptyState :title="bookshelf.empty.title" :message="bookshelf.empty.message">
+            <AppButton variant="primary">{{ bookshelf.empty.add }}</AppButton>
+          </EmptyState>
+          <EmptyState :message="bookshelf.noMatches" />
+        </section>
+
+        <section>
+          <h3>{{ texts.paperList.name }}</h3>
+          <p>{{ texts.paperList.about }}</p>
+          <div class="suggestions">
+            <TextField v-model="suggested" :label="texts.paperList.label" />
+            <PaperList
+              :id="`${theme}-suggestions`"
+              :label="texts.paperList.label"
+              :items="texts.paperList.items"
+              :active="1"
+              @choose="suggested = $event"
+            />
+          </div>
+        </section>
+
+        <section>
+          <h3>{{ texts.toast.name }}</h3>
+          <p>{{ texts.toast.about }}</p>
+          <div class="row">
+            <AppButton variant="ghost" @click="toast.show(texts.toast.message)">{{ texts.toast.show }}</AppButton>
+            <AppButton variant="ghost" @click="remove">{{ texts.toast.showDeleted }}</AppButton>
+          </div>
+        </section>
+
+        <section>
+          <h3>{{ texts.confirmDialog.name }}</h3>
+          <p>{{ texts.confirmDialog.about }}</p>
+          <AppButton variant="ghost" @click="isAsking = true">{{ texts.confirmDialog.open }}</AppButton>
+        </section>
+
+        <section>
           <h3>{{ texts.icon.name }}</h3>
           <p>{{ texts.icon.about }}</p>
           <ul class="icons">
@@ -264,6 +474,17 @@ const longChoice = ref('long')
         </section>
       </div>
     </div>
+
+    <ConfirmDialog
+      v-if="isAsking"
+      :title="texts.confirmDialog.title"
+      :message="texts.confirmDialog.message"
+      :confirm-label="texts.confirmDialog.confirm"
+      :cancel-label="texts.confirmDialog.cancel"
+      @confirm="remove"
+      @cancel="isAsking = false"
+    />
+    <AppToast :message="toast.message.value" :can-undo="toast.canUndo.value" @undo="toast.undo" @hold="toast.hold" />
   </main>
 </template>
 
@@ -347,6 +568,25 @@ section {
   aspect-ratio: 133 / 200;
   border-radius: 3px var(--radius-book) var(--radius-book) 3px;
   background: var(--book-teal);
+}
+
+.covers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-16);
+}
+
+.spines {
+  align-items: flex-end;
+  padding: var(--space-16);
+  background: var(--plum);
+}
+
+/* With room for the list under the field. */
+.suggestions {
+  position: relative;
+  max-width: 320px;
+  margin-bottom: 170px;
 }
 
 .icons {

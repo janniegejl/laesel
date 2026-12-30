@@ -1,0 +1,136 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import BookCover from '../../src/components/molecules/BookCover.vue'
+import ConfirmDialog from '../../src/components/molecules/ConfirmDialog.vue'
+import YearPicker from '../../src/components/molecules/YearPicker.vue'
+import BookShelf from '../../src/components/organisms/BookShelf.vue'
+import CurrentlyReading from '../../src/components/organisms/CurrentlyReading.vue'
+import SpineShelf from '../../src/components/organisms/SpineShelf.vue'
+import type { Book } from '../../src/logic/types'
+import { booksInYear, type Reading } from '../../src/logic/years'
+import { bookshelf as texts } from '../../src/texts/bookshelf'
+
+const garden: Book = {
+  id: 'garden',
+  title: 'Haven bag muren',
+  author: 'Ida Lund',
+  status: 'read',
+  finished: '2026-02-10',
+  rating: 4,
+}
+const reading = (book: Partial<Reading>): Reading => ({ ...garden, rereadNumber: 0, ...book })
+
+describe('BookCover', () => {
+  it('gives the heart without opening the book, and says only which book', async () => {
+    const cover = mount(BookCover, { props: { book: garden } })
+    const heart = cover.get('[aria-pressed]')
+    // A button in a button cannot be used with the keyboard, and browsers take it apart.
+    expect(heart.element.parentElement?.closest('button')).toBeNull()
+
+    await heart.trigger('click')
+    expect(cover.emitted('toggleFavorite')).toEqual([['garden']])
+    expect(cover.emitted('open')).toBeUndefined()
+
+    await cover.get('.cover').trigger('click')
+    expect(cover.emitted('open')).toEqual([['garden']])
+    expect(cover.emitted('toggleFavorite')).toHaveLength(1)
+  })
+
+  it('has no heart to give on a book that is only wished for, but one it has can be taken away', async () => {
+    const cover = mount(BookCover, { props: { book: { ...garden, status: 'want' } } })
+    expect(cover.find('[aria-pressed]').exists()).toBe(false)
+    await cover.setProps({ book: { ...garden, status: 'want', isFavorite: true } })
+    expect(cover.get('[aria-pressed]').attributes('aria-pressed')).toBe('true')
+  })
+})
+
+describe('SpineShelf', () => {
+  const spines = (books: Reading[]) =>
+    mount(SpineShelf, { props: { books, year: 2026 } })
+      .findAll('button[title]')
+      .map((spine) => spine.attributes('aria-label'))
+      .filter((label) => label?.includes(' af '))
+
+  it('has the newest 300 of the books that are read or being read', () => {
+    const many = Array.from({ length: 310 }, (_, index) =>
+      reading({ id: `b${index}`, title: `Bog ${index}`, finished: `${1700 + index}-01-01` }),
+    )
+    const shown = spines([...many, reading({ id: 'wish', status: 'want' })])
+    expect(shown).toHaveLength(300)
+    expect(shown[0]).toBe('Bog 309 af Ida Lund, Læst')
+    expect(shown.at(-1)).toBe('Bog 10 af Ida Lund, Læst')
+  })
+
+  it('has a book that is being read again once, as it is now', () => {
+    const again: Book = { ...garden, status: 'reading', previousReads: [{ started: '', finished: '2026-02-10' }] }
+    expect(spines(booksInYear([again], 2026))).toEqual(['Haven bag muren af Ida Lund, Læser nu, genlæst'])
+  })
+
+  it('says where the first book will stand when it is empty', () => {
+    expect(mount(SpineShelf, { props: { books: [], year: 2026 } }).text()).toBe(texts.spines.first)
+  })
+})
+
+describe('BookShelf', () => {
+  it('counts one book as one', async () => {
+    const shelf = mount(BookShelf, { props: { title: 'Læst', books: [reading({})] } })
+    expect(shelf.get('h2').text()).toBe('Læst 1 bog')
+    await shelf.setProps({ books: [reading({}), reading({ id: 'other' })] })
+    expect(shelf.get('h2').text()).toBe('Læst 2 bøger')
+  })
+
+  it('puts the books under the year they were read in, also those without a date', () => {
+    const books = [reading({}), reading({ id: 'b', finished: '2025' }), reading({ id: 'c', finished: '' })]
+    const shelf = mount(BookShelf, { props: { title: 'Læst', books, groupByYear: true } })
+    expect(shelf.findAll('h3').map((heading) => heading.text())).toEqual([
+      '2026 1 bog',
+      '2025 1 bog',
+      `${texts.years.noDate} 1 bog`,
+    ])
+  })
+})
+
+it('CurrentlyReading leaves out how far it is when the number of pages is unknown', async () => {
+  const shelf = mount(CurrentlyReading, {
+    props: { books: [reading({ status: 'reading', pages: 0, currentPage: 40 })] },
+  })
+  expect(shelf.find('[role="progressbar"]').exists()).toBe(false)
+  expect(shelf.text()).not.toContain('%')
+  await shelf.setProps({ books: [reading({ status: 'reading', pages: 320, currentPage: 80 })] })
+  expect(shelf.text()).toContain('25 %')
+  expect(shelf.text()).toContain('Side 80 af 320')
+})
+
+it('YearPicker has something to choose between from the second year on', async () => {
+  const picker = mount(YearPicker, { props: { years: [2026], modelValue: 2026 } })
+  expect(picker.find('button').exists()).toBe(false)
+  await picker.setProps({ years: [2026, 2025] })
+  expect(picker.get('[aria-current]').text()).toBe('2026')
+  await picker.findAll('button').at(-1)?.trigger('click')
+  expect(picker.emitted('update:modelValue')).toEqual([['all']])
+})
+
+describe('ConfirmDialog', () => {
+  const props = { title: 'Slet?', message: 'Så er den væk.', confirmLabel: 'Ja, slet', cancelLabel: 'Behold' }
+  const buttons = () => {
+    const dialog = mount(ConfirmDialog, { attachTo: document.body, props })
+    const [cancel, confirm] = dialog.findAll('button')
+    if (!cancel || !confirm) throw new Error('A button is missing')
+    return { dialog, cancel, confirm }
+  }
+
+  it('confirms only with the button that says so', async () => {
+    const { dialog, confirm } = buttons()
+    expect(confirm.text()).toBe('Ja, slet')
+    await confirm.trigger('click')
+    expect(dialog.emitted('confirm')).toHaveLength(1)
+    expect(dialog.emitted('cancel')).toBeUndefined()
+  })
+
+  it('cancels with the other button', async () => {
+    const { dialog, cancel } = buttons()
+    await cancel.trigger('click')
+    expect(dialog.emitted('cancel')).toHaveLength(1)
+    expect(dialog.emitted('confirm')).toBeUndefined()
+  })
+})
