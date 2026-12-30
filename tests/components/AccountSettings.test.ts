@@ -291,6 +291,8 @@ describe('taking a copy out', () => {
   it('gives the file to the browser, and says only that', async () => {
     data.exportCopy.mockResolvedValue({ filename: FILE, html: '<p>', unreadable: 2 })
     const given: string[] = []
+    // Before the browser has had time to take the file, she would get an empty one.
+    const letGo = vi.spyOn(URL, 'revokeObjectURL')
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       given.push(this.download, this.protocol)
     })
@@ -299,6 +301,7 @@ describe('taking a copy out', () => {
     await press(app, texts.copy.save)
     click.mockRestore()
     expect(given).toEqual([FILE, 'blob:'])
+    expect(letGo).not.toHaveBeenCalled()
     expect(app.text()).toContain(copy.sent(FILE))
     expect(app.text()).toContain(copy.unreadable(2))
     expect(app.text()).not.toContain(texts.copy.notSavedYet)
