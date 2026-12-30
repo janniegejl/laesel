@@ -7,7 +7,7 @@ export const MAX_BYTES = 500_000
 /** Files made to hold keys. They are often encrypted, so searching them for keys would find nothing. */
 export const KEY_FILE = /\.(p12|pfx|jks|keystore|pem|key|p8)$/i
 // In two parts, so this file does not find itself.
-const PRIVATE = ['pri', 'vat'].join('')
+export const PRIVATE = ['pri', 'vat'].join('')
 const COPIES = 'tests/fixtures/copy/'
 
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg|ico|bmp|tiff?|hei[cf])$/i

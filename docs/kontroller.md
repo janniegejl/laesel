@@ -34,7 +34,7 @@
 ## Opdateringer
 
 - **Appens pakker:** Dependabot samler nye versioner i én pull request om måneden. Den ændrer aldrig en beskyttet fil.
-- **Actions i workflows og værktøjerne til kontrollerne:** Lars gør det selv hvert kvartal i en almindelig pull request, som Jannie godkender. Så er der altid en forfatter, der ikke selv kan godkende. Se versionerne på hver actions side under Releases, og skriv det fulde nummer på commit'et. `firebase-tools` skiftes to steder: i roden og med `npm install --package-lock-only --ignore-scripts` i `scripts/firebase-tools/`, efter at versionen er rettet i mappens `package.json`. Værktøjernes nye versioner skrives både i `package.json` (med `npm install`), i `scripts/check-tools.json` og, for dem uden for npm, i `scripts/tools.json`.
+- **Actions i workflows og værktøjerne til kontrollerne:** Lars gør det selv hvert kvartal i en almindelig pull request, som Jannie godkender. Så er der altid en forfatter, der ikke selv kan godkende. Se versionerne på hver actions side under Releases, og skriv det fulde nummer på commit'et. `firebase-tools` skiftes to steder: i roden og med `npm install --package-lock-only --ignore-scripts` i `scripts/firebase-tools/`, efter at versionen er rettet i mappens `package.json`. Googles tjekliste i `.claude/skills/firebase-security-rules-auditor/` opdateres samtidig: læs ændringerne på den adresse, der står øverst i filen, kopiér teksten ind, og ret nummeret på commit'et. Værktøjernes nye versioner skrives både i `package.json` (med `npm install`), i `scripts/check-tools.json` og, for dem uden for npm, i `scripts/tools.json`.
 - **Sikkerhedshuller:** GitHub viser en advarsel under "Security and quality", og `npm run check` bliver rød ved alvorlige huller i pakkerne. Vent ikke på næste måned.
 
 ## Kontroller på GitHub
@@ -147,6 +147,7 @@ Prøvet 2026-12-30 på Mac'en i en klon af projektet, én fejl ad gangen. Intet 
 | Push til `main`, og et tag, der starter med `v` | Spærring ved push. Et push til en anden branch slipper igennem, som det skal |
 | Claude kører `firebase deploy`, pusher til `main`, bruger `--no-verify` eller `gh pr merge` i en anden form end den, vi bruger | `guard.mjs` |
 | Claude udgiver gennem Firebases egen MCP-server | Serveren er ikke sat op i projektet, og `.claude/settings.json` forbyder dens værktøjer til login, udgivelse og ændring af data. Læst, ikke prøvet |
+| Claude starter et af opsætningens scripts i `scripts/start/` | `guard.mjs`, og scriptet stopper selv uden et menneske ved terminalen |
 | Claude laver en release med `gh release create` | Appen spørger først. `/udgiv` bruger `gh release edit`, som er tilladt, og produktion venter stadig på Jannies knap |
 
 ## Prøver, der mangler
@@ -157,6 +158,7 @@ Skriv dato og resultat her, når de er taget. Hvad der skal ske, står i de to d
 |---|---|---|
 | Låsene på GitHub og hos Google, forsøg 1-13 ([flytning.md](flytning.md#8-forsøg)) | ikke prøvet | |
 | Appen i QA ([opsaetning.md](opsaetning.md#5-prøv-i-qa)) | ikke prøvet | |
+| Opsætningens scripts på rigtige konti. `tests/scripts/start.test.ts` prøver dem kun mod et opdigtet GitHub og Google | ikke prøvet | |
 
 - **Kendt hul:** Claudes nøgle handler som sin ejer og kan teknisk set godkende en andens ændring i en beskyttet fil. `guard` afviser det gennem `gh`, `gh api`, appens terminal, GitHub-værktøjer, Chrome og styring af skærmen. Det dækker ikke den indbyggede browser og Playwright, hvis nogen logger ind på GitHub dér, eller en connector, hvis navn og værktøjer hedder noget helt andet. Log derfor aldrig ind på GitHub i Claudes browser.
 - **Ikke bekræftet:** at Google afviser andre branches og tags, før forsøg 6 er taget.

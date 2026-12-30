@@ -10,6 +10,8 @@ Du laver om på Læsel ved at skrive til Claude på almindeligt dansk. Er du van
 
 Der mangler nok et par programmer på Mac'en, blandt andet Node og Git. Claude siger hvilke og hjælper dig. Du må også gerne tage det første stykke sammen med Lars.
 
+Har du og Lars allerede kørt hans script på din Mac, ligger programmerne og mappen `laesel` klar. Så vælg den mappe i trin 2, og skriv kun i trin 5: "Start Læsel, og vis mig reolen." Den ene gang bruger I Terminal sammen. Bagefter behøver du den kun, når Claudes nøgle skal skiftes hver tredje måned.
+
 En GitHub-konto kan vente. Den skal først bruges, når dine ændringer skal ud af din Mac, og den sætter du og Lars op sammen.
 
 ## Første gang

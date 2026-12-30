@@ -18,7 +18,15 @@ const FORBIDDEN = [
   /\bgh\s+auth\s+(login|refresh|token)\b/i,
   /\bgh\s+api\b[^\n;&|]*(PUT|PATCH|POST|DELETE)\b/i,
   /\b(rm|rmtree|rmSync|unlink)\b[^\n;&|]*\.emulator-data/i,
+  /\bsetup-(lars|jannie)\.(mjs|sh)\b/i,
 ]
+/** They change locks, logins and who owns the app. They also refuse by themselves without a person at a terminal. */
+const FOR_PEOPLE = /\bsetup-(lars|jannie)\.(mjs|sh)\b|\bgoogle-(project|access)\.sh\b|\bstart\/lib\/\w+\.mjs\b/i
+/** Programs that only read or change files. Any other may start them, also through a terminal of its own. */
+const LEAVES_ALONE = new Set(
+  `cat head tail less wc ls stat diff cmp grep egrep fgrep rg sed awk jq find for echo printf test [ [[ git gh
+  eslint prettier vitest shellcheck rm mv chmod touch`.split(/\s+/),
+)
 const KEY_MENTION = /(?<![\w)\]])\.env\b|service-?account[\w-]*\.json/i
 
 /** For text that is not split into words: a script in another language, or a broken command. */
@@ -110,6 +118,13 @@ const startedByFind = (filters) =>
     return [end < 0 ? inner : inner.slice(0, end)]
   })
 
+/** What stands behind a wrapper such as npx is judged by itself. */
+const startsForPeople = ([name, ...rest], path) =>
+  FOR_PEOPLE.test(path) ||
+  (!LEAVES_ALONE.has(name) &&
+    !(name in WRAPPERS || name === 'rtk' || RUNNERS.has(name) || PACKAGE_MANAGERS.has(name)) &&
+    rest.some((word) => FOR_PEOPLE.test(word)))
+
 class Checker {
   constructor(state, depth) {
     this.state = state
@@ -161,6 +176,7 @@ class Checker {
     const words = [programName(given[0]), ...given.slice(1)]
     const [name] = words
     if (name === 'command' && /^-[vV]/.test(words[1] ?? '')) return undefined
+    if (startsForPeople(words, given[0])) return REFUSALS.forPeople
     if (name in WRAPPERS) return this.checkWrapped(words, context)
     if (name === 'rtk') return this.checkRtk(words, context)
     if (RUNNERS.has(name) || PACKAGE_MANAGERS.has(name)) return this.checkRunner(words, context)
@@ -233,6 +249,7 @@ class Checker {
     const at = words.findIndex((word) => LANGUAGES[words[0]].includes(word))
     const code = at > 0 ? words[at + 1] : input
     if (!code) return undefined
+    if (FOR_PEOPLE.test(code)) return REFUSALS.forPeople
     if (KEY_MENTION.test(code) && /read|open|load|cat /i.test(code)) return REFUSALS.keyFile
     return STARTS_PROGRAMS.test(code) && mentionsForbidden(code) ? REFUSALS.unreadable : undefined
   }

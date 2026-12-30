@@ -17,6 +17,18 @@ Sæt en halv dag af, og sid sammen. Tiderne er anslået. Udgiv ingen release, f�
 | [7. Claudes nøgle og SonarQube](#7-claudes-nøgle-og-sonarqube) | Jannie | 45 min. |
 | [8. Forsøg](#8-forsøg) | Begge | 1 time |
 
+**To scripts tager det meste af trin 1-7.** Lars begynder med `node scripts/start/setup-lars.mjs`, som er beskrevet i [opsaetning.md](opsaetning.md#hvem-gør-hvad-og-hvor-lang-tid-tager-det). Efter flytningen skriver det en linje, som køres i Terminal på Jannies Mac, mens Lars sidder ved siden af. Den ser sådan ud:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/<ejer>/laesel/main/scripts/start/setup-jannie.sh -o /tmp/laesel.sh && LAESEL_OWNER=<ejer> bash /tmp/laesel.sh
+```
+
+- **På Jannies Mac** henter scriptet Git, Node og `gh`, hvis de mangler, laver miljøerne og låsene, kobler SonarQube på, lægger variablerne i miljøerne og gør mappen `~/laesel` klar.
+- **Jannies fulde login lånes kun.** Det ligger i en midlertidig mappe, hvor Claude ikke bruger det, og lukkes, før Claude får sin egen lille nøgle. Scriptet spørger GitHub, om det virkelig er lukket. Nøglen prøves, før den gemmes: Den må ikke kunne nå låse, hemmeligheder, variabler, miljøer eller udgivelser. Actions, Workflows og valget af repo kan ikke prøves uden at ændre noget, så dem ser I efter på siden.
+- **Det gør I selv:** Jannies konto med totrinslogin, ja til flytningen i mailen, hakket ved **Allow administrators to bypass**, trin 1-4 hos SonarQube og nøglen til Claude, hvor siden på GitHub er udfyldt på forhånd.
+- **En ny nøgle efter 90 dage:** samme linje med ` --key` til sidst.
+- **Ikke bekræftet:** Scriptet er aldrig kørt på rigtige konti. Tag [forsøgene](#8-forsøg) bagefter, for de beviser, at låsene virker. Kan scriptet ikke komme videre, står hvert trin nedenfor.
+
 Efter trin 3 er det kun Jannie, der kan se og ændre repoets indstillinger. Lars er samarbejdspartner med skriveadgang.
 
 ## Hvad sker der med hvad
@@ -44,7 +56,7 @@ Kilde, hvor intet andet står: [Transferring a repository](https://docs.github.c
    - Kontoen må ikke have et repo, der hedder `laesel`.
 2. **Luk eller færdiggør alle åbne pull requests,** og slet branches, der ikke skal med: `git ls-remote --heads origin`.
 3. **Se efter, at repoet aldrig har haft noget hemmeligt.** Når det er offentligt, kan alt læses og kopieres for altid, også historikken og [loggene under Actions](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
-   - [ ] `git fetch --all --tags` og derefter `npm run check -- --all`. Den er grøn og leder også efter nøgler i hele historikken.
+   - [ ] `git fetch --all --tags`, `git fetch origin '+refs/pull/*/head:refs/remotes/pull/*'` og derefter `npm run check -- --all`. Den er grøn og leder også efter nøgler i hele historikken. Den anden linje henter også det, der har ligget i pull requests, for det kan alle hente, selv om branchen er slettet.
    - [ ] `git log --all --oneline -- privat/` viser ingenting.
    - [ ] `git log --all --format='%an %ae%n%cn %ce' | sort -u` viser kun navne og anonyme adresser, I vil have offentligt.
    - [ ] `gh secret list` er tom, og det er listen under **Settings → Secrets and variables → Actions** også.
