@@ -11,6 +11,8 @@ const props = defineProps<{ book: Book }>()
 const emit = defineEmits<{ writeSummary: []; turn: [] }>()
 
 const texts = bookshelf.view
+/** A file in public/ is named by its address, and is not built into the code. */
+const DONKEY = '/aeslet-taenker.svg'
 const look = computed(() => coverLook(props.book))
 const summary = computed(() => props.book.summary?.trim() ?? '')
 /** A long text is made smaller, from 4.9 to 3.6 hundredths of the width, so it can be there. */
@@ -38,7 +40,7 @@ const facts = computed(() => {
       <AppButton variant="ghost" class="write" @click.stop="emit('writeSummary')">
         <AppIcon name="edit" />{{ texts.writeSummary }}
       </AppButton>
-      <img src="/aeslet-taenker.svg" alt="" />
+      <img :src="DONKEY" alt="" />
     </div>
     <footer>
       <div>
