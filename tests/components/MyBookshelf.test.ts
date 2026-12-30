@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { LibraryProblem } from '../../src/data/library'
+import { newDraft } from '../../src/logic/bookForm'
 import type { StoredBook } from '../../src/logic/types'
 
 vi.mock('../../src/data/auth', async () => {
@@ -54,6 +55,7 @@ const { default: App } = await import('../../src/App.vue')
 const { router } = await import('../../src/router')
 const { useAuth } = await import('../../src/data/auth')
 const { useLibrary } = await import('../../src/data/library')
+const { useKeptDrafts } = await import('../../src/composables/useKeptDrafts')
 const { useToast } = await import('../../src/composables/useToast')
 
 const { user } = useAuth() as unknown as { user: { value: { uid: string; email: string } | null } }
@@ -185,6 +187,20 @@ describe('what she is writing', () => {
     await press('Fortryd')
     expect(fieldOf('Anmeldelse').element.value).toBe('En lang tanke')
     expect(router.currentRoute.value.query).toEqual({ form: 'open' })
+  })
+
+  it('is offered back for the first of two texts that waited, when the second takes the form', async () => {
+    const { keep } = useKeptDrafts()
+    const waiting = (book: StoredBook, review: string) => {
+      const { values, ...draft } = newDraft(book, '2026-12-30')
+      return { uid: 'anna', bookId: book.id, newId: undefined, draft: { ...draft, values: { ...values, review } } }
+    }
+    keep(waiting(garden, 'Den første tanke'))
+    keep(waiting(fyret, 'Den anden tanke'))
+    await settle()
+    expect(fieldOf('Anmeldelse').element.value).toBe('Den anden tanke')
+    await press('Fortryd')
+    expect(fieldOf('Anmeldelse').element.value).toBe('Den første tanke')
   })
 
   it('stays in the form when a list stops, or the books go away', async () => {

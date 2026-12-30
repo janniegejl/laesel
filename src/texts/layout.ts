@@ -20,6 +20,9 @@ export const layout = {
       'sign-out': 'Logger du ud nu, går det tabt. Bliv på siden, til du er på nettet igen, så bliver det gemt.',
       reload: 'Genindlæser du nu, går det tabt. Bliv på siden, til du er på nettet igen, så bliver det gemt.',
     },
+    /** Being online does not save this. The one who wrote it has to come back. */
+    draftMessage:
+      'Der er tekst på siden, som ikke er gemt. Genindlæser du nu, går den tabt. Den kommer frem igen, når den, der skrev den, er logget ind her, og bøgerne er hentet.',
     confirm: { 'sign-out': 'Log ud alligevel', reload: 'Genindlæs alligevel' },
     stay: 'Bliv her',
   },

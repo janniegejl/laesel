@@ -40,7 +40,10 @@ function waitFor(isDone: () => boolean): Promise<boolean> {
 }
 
 export interface SafeExit {
-  /** Waits for what is not saved, signs out and loads the page again. Throws an AppError if it cannot sign out. */
+  /**
+   * Waits for what is not saved, signs out and loads the page again, unless the page keeps something for another user.
+   * Throws an AppError if it cannot sign out.
+   */
   signOut: () => Promise<void>
   /** Waits in the same way. Also for AccountSettings, when an account has been deleted. */
   loadAgain: () => Promise<void>
@@ -58,11 +61,26 @@ export interface SafeExit {
 export function useSafeExit(given: {
   /** Of useToast. A deletion that could be undone is then finished. */
   clearMessage: () => void
-  /** Of useKeptDrafts: text that is not saved, from a user who was signed out. */
+  /** Of useKeptDrafts: text from a form that is not open, which is only on this page. */
   hasDraft: () => boolean
 }): SafeExit {
   const { user, signOut } = useAuth()
-  const { hasUnsavedChanges, finishWaitingDeletes } = useLibrary()
+  const { error, hasUnsavedChanges, finishWaitingDeletes } = useLibrary()
+
+  /**
+   * Something here belongs to a user who was signed out. Only that user can save it, by signing in here again, so
+   * signing out must neither wait for it nor load the page again.
+   */
+  const isKeeping = () => given.hasDraft() || (error.value?.some(({ kind }) => kind === 'unsent') ?? false)
+
+  /** The page stays, as when she is signed out in another tab. App.vue shows the sign-in page. */
+  async function signOutHere() {
+    try {
+      await signOut()
+    } finally {
+      stay()
+    }
+  }
 
   async function leave() {
     if (purpose.value === 'sign-out' && !user.value) {
@@ -95,10 +113,11 @@ export function useSafeExit(given: {
       () => false,
     )
     const isSignedOut = () => user.value?.uid !== uid
-    const isSafe = () => !hasUnsavedChanges.value && !given.hasDraft()
-    await waitFor(() => isSignedOut() || isSafe())
+    await waitFor(() => isSignedOut() || !hasUnsavedChanges.value)
+    const isSafe = !hasUnsavedChanges.value && !given.hasDraft()
     if (isSignedOut()) stay()
-    else if (isSent && isSafe()) await leave()
+    else if (wanted === 'sign-out' && isKeeping()) await signOutHere()
+    else if (isSent && isSafe) await leave()
     else step.value = 'asking'
   }
 

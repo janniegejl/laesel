@@ -107,7 +107,8 @@ watch(
     drop(kept)
     open(kept)
   },
-  { immediate: true },
+  // After the form is drawn: with two that wait, the first must be open before it can be left for the second.
+  { immediate: true, flush: 'post' },
 )
 onBeforeUnmount(() => {
   // Signed out in another tab, the sign-in page tells her. Otherwise she has left this page, and is told here.

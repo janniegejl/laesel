@@ -10,11 +10,16 @@ const { log, state } = vi.hoisted(() => ({
 vi.mock('../../src/data/library', async () => {
   const { computed, ref } = await import('vue')
   const unsaved = ref(false)
+  const error = ref<{ kind: string }[] | null>(null)
   const finishWaitingDeletes = () => {
     log.push('finish deletes')
     return Promise.resolve().then(() => state.finish())
   }
-  return { unsaved, useLibrary: () => ({ hasUnsavedChanges: computed(() => unsaved.value), finishWaitingDeletes }) }
+  return {
+    unsaved,
+    error,
+    useLibrary: () => ({ error, hasUnsavedChanges: computed(() => unsaved.value), finishWaitingDeletes }),
+  }
 })
 vi.mock('../../src/data/auth', async () => {
   const { ref } = await import('vue')
@@ -25,7 +30,10 @@ vi.mock('../../src/data/auth', async () => {
   }
   return { user, useAuth: () => ({ user, signOut }) }
 })
-const { unsaved } = (await import('../../src/data/library')) as unknown as { unsaved: { value: boolean } }
+const { unsaved, error } = (await import('../../src/data/library')) as unknown as {
+  unsaved: { value: boolean }
+  error: { value: { kind: string }[] | null }
+}
 const { user } = (await import('../../src/data/auth')) as unknown as { user: { value: { uid: string } | null } }
 const { useSafeExit } = await import('../../src/composables/useSafeExit')
 
@@ -39,6 +47,7 @@ beforeEach(() => {
   state.finish = () => {}
   state.signOut = () => {}
   unsaved.value = false
+  error.value = null
   user.value = { uid: 'anna' }
   hasDraft = false
   exit.stay()
@@ -83,15 +92,32 @@ describe('signing out', () => {
     expect(exit.isLeaving.value).toBe(true)
   })
 
-  it.each([
-    ['a deletion could not be sent', () => (state.finish = () => Promise.reject(new AppError('library-stopped')))],
-    ['another user was writing', () => (hasDraft = true)],
-  ])('asks when %s', async (_, arrange) => {
-    arrange()
+  it('asks when a deletion could not be sent', async () => {
+    state.finish = () => Promise.reject(new AppError('library-stopped'))
     void exit.signOut()
     await pass(60_000)
     expect(exit.question.value).toBe('sign-out')
     expect(log).not.toContain('sign out')
+  })
+
+  it.each([
+    ['was writing', () => (hasDraft = true)],
+    [
+      'has changes that were not sent',
+      () => {
+        unsaved.value = true
+        error.value = [{ kind: 'unsent' }]
+      },
+    ],
+  ])('signs out and leaves the page as it is when another user %s', async (_, arrange) => {
+    arrange()
+    void exit.signOut()
+    await pass(60_000)
+    expect(exit.question.value).toBeNull()
+    // Only that user can save it, by signing in here again.
+    expect(log).toEqual(['clear message', 'finish deletes', 'sign out'])
+    expect(exit.isLeaving.value).toBe(false)
+    expect(exit.isWaiting.value).toBe(false)
   })
 
   it('never loads the page again when she was signed out in another tab meanwhile', async () => {
@@ -143,6 +169,12 @@ describe('loading the page again', () => {
     expect(log).toEqual(['clear message', 'finish deletes', 'reload'])
     exit.stay()
     unsaved.value = true
+    void exit.loadAgain()
+    await pass(60_000)
+    expect(exit.question.value).toBe('reload')
+    exit.stay()
+    unsaved.value = false
+    hasDraft = true
     void exit.loadAgain()
     await pass(60_000)
     expect(exit.question.value).toBe('reload')

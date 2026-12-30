@@ -50,6 +50,8 @@ const isNotSaved = useDelayed(() => hasUnsavedChanges.value, MS_BEFORE_NOT_SAVED
 const notices = computed(() => noticesOf(error.value, (id) => books.value.find((book) => book.id === id)?.title))
 /** Her own are opened by Min bogreol as soon as it can. */
 const hasOtherDraft = computed(() => drafts.value.some(({ uid }) => uid !== user.value?.uid))
+/** Something here is not saved by being online again, only by the one who wrote it. */
+const isKeeping = computed(() => drafts.value.length > 0 || notices.value.some(({ kind }) => kind === 'unsent'))
 
 watchEffect(() => {
   document.title = texts.tabTitle(props.title)
@@ -131,7 +133,7 @@ async function stay() {
     <ConfirmDialog
       v-if="question"
       :title="texts.leaving.title"
-      :message="texts.leaving.message[question]"
+      :message="isKeeping ? texts.leaving.draftMessage : texts.leaving.message[question]"
       :confirm-label="texts.leaving.confirm[question]"
       :cancel-label="texts.leaving.stay"
       @confirm="exit.leave().catch(tell)"
