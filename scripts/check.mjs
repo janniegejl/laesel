@@ -1,10 +1,11 @@
 // Runs the project's checks. Exit code 0 means that everything ran and found nothing.
-// node scripts/check.mjs [--quick] [--only=a,b] [--json]
+// node scripts/check.mjs [--quick | --all] [--only=a,b] [--json]
+// The tests of the check program itself are skipped when nothing they depend on has changed since they
+// were green. --all runs them anyway, and GitHub always uses it.
 import { existsSync } from 'node:fs'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
-import { fingerprint } from './lib/fingerprint.mjs'
+import { fingerprint, removeProof, writeProof } from './lib/fingerprint.mjs'
 import { killAll } from './lib/run-command.mjs'
 import { schedule } from './lib/schedule.mjs'
 import { NOT_CREATED_YET, isNotCreatedYet } from './lib/step-tools.mjs'
@@ -17,17 +18,20 @@ const MAX_SHOWN = 20
 const GREEN = 'grøn'
 const RED = 'rød'
 const NOT_RELEVANT = 'ikke relevant endnu'
+const SKIPPED = 'sprunget over'
 
 class Stop extends Error {}
 
 function readArguments(args) {
-  const options = { quick: false, json: false, only: undefined }
+  const options = { quick: false, all: false, json: false, only: undefined }
   for (const arg of args) {
     if (arg === '--quick') options.quick = true
+    else if (arg === '--all') options.all = true
     else if (arg === '--json') options.json = true
     else if (arg.startsWith('--only=')) options.only = arg.slice('--only='.length).split(',')
-    else throw new Stop(`Ukendt valg: ${arg}. Brug --quick, --only=navn,navn eller --json.`)
+    else throw new Stop(`Ukendt valg: ${arg}. Brug --quick, --all, --only=navn,navn eller --json.`)
   }
+  if (options.quick && options.all) throw new Stop('Ukendt valg: --quick og --all kan ikke bruges sammen.')
   return options
 }
 
@@ -85,13 +89,16 @@ async function findProblems(step, results, context) {
   if (!step.partly && step.folders?.every(isNotCreatedYet)) return { status: NOT_RELEVANT, findings: [] }
 
   try {
-    const { findings, notes = [], tests = [] } = await step.run(context)
-    return { status: findings.length === 0 ? GREEN : RED, findings, notes, tests }
+    const { findings, notes = [], tests = [], skipped = false } = await step.run(context)
+    const green = skipped ? SKIPPED : GREEN
+    return { status: findings.length === 0 ? green : RED, findings, notes, tests }
   } catch (error) {
     const message = `Kontrollen gik i stykker, så koden er ikke kontrolleret.\n${error.stack ?? error}`
     return { status: RED, findings: [{ message }] }
   }
 }
+
+const namesWith = (steps, status) => steps.filter((step) => step.status === status).map((step) => step.name)
 
 const inDanish = (number) => number.toLocaleString('da-DK', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
@@ -124,7 +131,7 @@ function printReport({ ok, mode, only, seconds, budget, steps, slowestTests }) {
   if (seconds > budget) {
     console.log('ADVARSEL: Kontrollen er langsommere end budgettet. Se de langsomste trin og tests ovenfor.')
   }
-  const red = steps.filter((step) => step.status === RED).map((step) => step.name)
+  const red = namesWith(steps, RED)
   const [name, green, notGreen] = nameOf({ only, mode })
   console.log(ok ? `${name} er ${green}.` : `${name} er ${notGreen}. Ret: ${red.join(', ')}.`)
 }
@@ -132,26 +139,25 @@ function printReport({ ok, mode, only, seconds, budget, steps, slowestTests }) {
 /** Leaves out the full list of tests, which is long and rarely needed. */
 const asJson = (report) => JSON.stringify(report, (key, value) => (key === 'tests' ? undefined : value), 2)
 
-async function runChecks({ quick, only }) {
+async function runChecks({ quick, all, only }) {
   const mode = quick ? 'quick' : 'full'
   const steps = chooseSteps({ quick, only })
-  const proof = join(projectRoot, '.cache', `check-${mode}.json`)
+  const proof = `check-${mode}`
   // Half the machine, so it can still be used for other things meanwhile.
   const limit = Math.max(1, Math.floor(availableParallelism() / 2))
 
   const started = performance.now()
-  // Removed first, so a run that is interrupted does not leave an old "green" behind.
-  if (!only) await rm(proof, { force: true })
+  if (!only) await removeProof(proof)
   const before = only ? undefined : await fingerprint()
-  const context = { quick, workers: Math.min(2, limit) }
+  // A step that is asked for by name always runs.
+  const context = { quick, mayReuse: !all && !only, workers: Math.min(2, limit) }
   const results = await schedule(steps, limit, (step, done) => runStep(step, done, context))
 
   const finished = steps.map((step) => results.get(step.name))
-  const ok = finished.length > 0 && finished.every(({ status }) => status === GREEN || status === NOT_RELEVANT)
+  const ok = finished.length > 0 && finished.every(({ status }) => status !== RED)
   // Code that was edited along the way has not been checked as a whole.
   if (ok && before && before === (await fingerprint())) {
-    await mkdir(join(projectRoot, '.cache'), { recursive: true })
-    await writeFile(proof, `${JSON.stringify({ fingerprint: before, finishedAt: new Date().toISOString() })}\n`)
+    await writeProof(proof, { fingerprint: before, skipped: namesWith(finished, SKIPPED) })
   }
   const slowestTests = finished
     .flatMap(({ tests }) => tests)

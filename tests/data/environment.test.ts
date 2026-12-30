@@ -12,6 +12,10 @@ afterEach(() => {
 })
 
 describe('environment', () => {
+  it('runs these tests as the app on this machine', () => {
+    expect(import.meta.env.MODE).toBe('development')
+  })
+
   it.each(['development', 'e2e', 'qa', 'production'])('follows the Vite mode %s', async (mode) => {
     expect((await load(mode)).environment).toBe(mode)
   })

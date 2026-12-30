@@ -1,8 +1,8 @@
-import { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { byCode } from '../../scripts/lib/files.mjs'
-import { fingerprint } from '../../scripts/lib/fingerprint.mjs'
+import { checkProgramFingerprint, fingerprint } from '../../scripts/lib/fingerprint.mjs'
 import { runCommand } from '../../scripts/lib/run-command.mjs'
 import { schedule } from '../../scripts/lib/schedule.mjs'
 import {
@@ -69,14 +69,18 @@ describe.concurrent('the check program', () => {
     expect(status).not.toBe(0)
   })
 
-  it.each([['--only='], ['--only=nope'], ['--only=colors,nope'], ['--quick', '--only=colors'], ['--fast']])(
-    'is red for %s %s',
-    async (...args) => {
-      const { status, stderr } = await run(createCheckedProject(), ['scripts/check.mjs', ...args])
-      expect(status).toBe(1)
-      expect(stderr).toMatch(/Ukendt (kontrol|valg)/)
-    },
-  )
+  it.each([
+    ['--only='],
+    ['--only=nope'],
+    ['--only=colors,nope'],
+    ['--quick', '--only=colors'],
+    ['--quick', '--all'],
+    ['--fast'],
+  ])('is red for %s %s', async (...args) => {
+    const { status, stderr } = await run(createCheckedProject(), ['scripts/check.mjs', ...args])
+    expect(status).toBe(1)
+    expect(stderr).toMatch(/Ukendt (kontrol|valg)/)
+  })
 
   it('does not start a step when the one before it is red', async () => {
     const root = createCheckedProject({ 'dist/index.html': '<html></html>' })
@@ -100,11 +104,11 @@ describe.concurrent('folders that a later plan creates', () => {
     expect(messages).toContain('Fjern den fra listen NOT_CREATED_YET')
   })
 
-  it.each(['tests/security', 'tests/emulator'])(
-    'are red when only %s exists, which runs in the same step as the access rules',
+  it.each(['tests/rules', 'tests/security', 'tests/emulator'])(
+    'are red when only %s exists, which runs in the same step as the other tests',
     async (folder) => {
-      const root = createCheckedProject({ [`${folder}/account.test.ts`]: '' })
-      const { status, messages } = await runSteps(root, 'rules')
+      const root = createCheckedProject({ 'src/data/a.ts': '', [`${folder}/account.test.ts`]: '' })
+      const { status, messages } = await runSteps(root, 'tests')
       expect(status).toBe(1)
       expect(messages).toContain(`${folder}/ findes nu`)
     },
@@ -292,7 +296,8 @@ describe.concurrent('running tests', () => {
     { test: { name: 'unit', include: ['tests/*.test.js'] } },
     { test: { name: 'components', include: ['tests/components/**'] } },
     { test: { name: 'scripts', include: ['tests/scripts/**'] } },
-  ] } }\n`
+    { test: { name: 'emulator', include: ['tests/{rules,security,emulator}/**'] } },
+  ], coverage: { include: ['src/data/**'], reporter: ['text-summary'], thresholds: { lines: 80 } } } }\n`
   const passing = "import { expect, it } from 'vitest'\nit('works', () => { expect(1).toBe(1) })\n"
 
   function createTested(test: string) {
@@ -314,10 +319,46 @@ describe.concurrent('running tests', () => {
     expect(stdout).toMatch(/Langsomste tests:\n.*works \(tests\/a\.test\.js\)/)
   })
 
-  it('runs everything when there is no main', async () => {
+  it('runs everything when there is no main, and does not claim to know what has changed', async () => {
     const root = createTested(passing)
     git(root, 'branch', '-m', 'main', 'work/other')
-    expect((await runTests(root)).stdout).toContain('fordi branchen main ikke findes her')
+    const { stdout } = await runTests(root)
+    expect(stdout).toContain('fordi branchen main ikke findes her')
+    expect(stdout).toContain('Er det ændret: Kør den fulde kontrol: npm run check')
+    expect(stdout).not.toContain('Kontrolprogrammet eller dets indstillinger er ændret')
+  })
+
+  /** The emulators themselves are tried in dev.test.ts. The real check may be using them right now. */
+  const standIn = `import { spawnSync } from 'node:child_process'
+    const [only, , file, ...args] = process.argv.slice(2)
+    const env = { ...process.env, EMULATORS: only }
+    process.exit(spawnSync(file, args, { stdio: 'inherit', env }).status)\n`
+
+  it('runs the tests with emulators together with the others, so their coverage counts', async () => {
+    const root = createCheckedProject(
+      {
+        'vitest.config.mjs': config,
+        'src/data/a.js': `export function save() {\n${"  console.log('saved')\n".repeat(9)}}\n`,
+        'tests/a.test.js': passing,
+      },
+      ['src/logic', 'tests/security', 'tests/emulator'],
+    )
+    write(root, 'scripts/with-emulators.mjs', standIn)
+    const covering = `import { expect, it } from 'vitest'
+      import { save } from '../../src/data/a.js'
+      it('saves', () => { save(); expect(process.env.EMULATORS).toBe('--only=auth,firestore') })\n`
+    write(root, 'tests/rules/a.test.js', covering)
+    expect((await runSteps(root, 'tests')).messages).toBe('')
+    expect((await runTests(root)).stdout).not.toContain('saves')
+
+    write(root, 'tests/rules/a.test.js', passing)
+    expect((await runSteps(root, 'tests')).messages).toContain('lav dækning')
+
+    // The unit tests must not hide that the others are gone.
+    write(root, 'tests/a.test.js', covering.replace('../../src', '../src').replace(/expect\(process.*'\)/, ''))
+    rmSync(join(root, 'tests', 'rules', 'a.test.js'))
+    write(root, 'tests/rules/helper.txt', '')
+    expect((await runSteps(root, 'tests')).messages).toContain('ikke kørt nogen tests i mappen')
   })
 
   it('leaves the tests of the check program to the full check, and says so when it changed', async () => {
@@ -330,7 +371,8 @@ describe.concurrent('running tests', () => {
     const quick = await runTests(root)
     expect(quick.status).toBe(0)
     expect(quick.stdout).toContain(note)
-    const { messages } = await runSteps(root, 'tests')
+    expect((await runSteps(root, 'tests')).status).toBe(0)
+    const { messages } = await runSteps(root, 'scripts')
     expect(messages).toContain('Testen "works" fejler.')
 
     rmSync(join(root, 'tests', 'scripts'), { recursive: true })
@@ -367,6 +409,166 @@ describe.concurrent('running tests', () => {
     const { status, stdout } = await runTests(createTested(test))
     expect(status).toBe(1)
     expect(stdout).toContain(message)
+  })
+})
+
+describe.concurrent('the tests of the check program', () => {
+  const passing = "import { it } from 'vitest'\nit('works', () => {})\n"
+  const failing = "import { it } from 'vitest'\nit('works', () => { throw new Error() })\n"
+
+  /** Only this step, so the whole check can run in no time. */
+  function createWithScripts() {
+    const root = createCheckedProject({
+      'vitest.config.mjs':
+        "export default { test: { projects: [{ test: { name: 'scripts', include: ['tests/scripts/**'] } }] } }\n",
+      'src/a.ts': '',
+      'tests/scripts/a.test.js': passing,
+    })
+    const step = "{ name: 'scripts', label: 'Scripts', run: scripts }"
+    write(root, 'scripts/lib/steps.mjs', `import { scripts } from './code-steps.mjs'\nexport const STEPS = [${step}]\n`)
+    const check = async (...args: string[]) => {
+      const { status, stdout } = await run(root, ['scripts/check.mjs', ...args, '--json'])
+      const { steps } = JSON.parse(stdout) as { steps: { status: string; notes: string[] }[] }
+      return { status, step: steps[0]?.status, notes: steps[0]?.notes.join('') }
+    }
+    const proof = () => JSON.parse(readFileSync(join(root, '.cache', 'check-full.json'), 'utf8')) as object
+    return { root, check, proof }
+  }
+
+  it('are skipped, with the reason, when only the app has changed, and always run with --all', async () => {
+    const { root, check, proof } = createWithScripts()
+    expect(await check()).toMatchObject({ status: 0, step: 'grøn' })
+    expect(proof()).toMatchObject({ skipped: [] })
+    write(root, 'src/a.ts', 'changed')
+    expect(await check()).toEqual({
+      status: 0,
+      step: 'sprunget over',
+      notes: expect.stringMatching(/ikke ændret, siden.*grønne \d.*npm run check -- --all/) as string,
+    })
+    expect(proof()).toMatchObject({ skipped: ['scripts'] })
+    expect((await check('--all')).step).toBe('grøn')
+    expect(proof()).toMatchObject({ skipped: [] })
+    expect((await check('--only=scripts')).step).toBe('grøn')
+  })
+
+  it('run again after a red run, also when the change that made them red is taken back', async () => {
+    const { root, check } = createWithScripts()
+    expect((await check()).step).toBe('grøn')
+    write(root, 'tests/scripts/a.test.js', failing)
+    expect(await check()).toMatchObject({ status: 1, step: 'rød' })
+    expect(await check()).toMatchObject({ status: 1, step: 'rød' })
+    write(root, 'tests/scripts/a.test.js', passing)
+    expect((await check()).step).toBe('grøn')
+    expect((await check()).step).toBe('sprunget over')
+  })
+
+  it('run again when the proof is broken', async () => {
+    const { root, check } = createWithScripts()
+    expect((await check()).step).toBe('grøn')
+    write(root, '.cache/scripts.json', '{ "finger')
+    expect((await check()).step).toBe('grøn')
+  })
+
+  it('run again after a change in anything but the app, its tests and documents', async () => {
+    const inputs = [
+      'scripts/lib/a.mjs',
+      'eslint/a.js',
+      'tests/scripts/a.test.ts',
+      'tests/fixtures/violations/docs/a.md',
+      'vitest.config.ts',
+      'tsconfig.json',
+      'package.json',
+      'package-lock.json',
+      'firebase.json',
+      'firebase.test.json',
+      'firestore.rules',
+      '.githooks/pre-commit',
+      '.claude/launch.json',
+      '.gitleaks.toml',
+      '.npmrc',
+      '.node-version',
+      'a folder nobody has thought of/a.txt',
+      'node_modules/.package-lock.json',
+      '.tools/gitleaks/.sha256',
+      '.env.local',
+    ]
+    const others = ['src/a.ts', 'src/data/a.ts', 'public/a.txt', 'docs/a.md', 'README.md', 'index.html']
+    others.push('tests/data/a.test.ts', 'tests/browser/a.spec.ts', 'tests/emulator/a.test.ts')
+    const files = Object.fromEntries([...inputs, ...others].map((file) => [file, 'a']))
+    const root = createProject({ '.gitignore': '.env*\nnode_modules/\n.tools/\n', ...files })
+    git(root, 'add', '.')
+    let last = await checkProgramFingerprint(root)
+    const isChanged = async () => {
+      const before = last
+      last = await checkProgramFingerprint(root)
+      return before !== last
+    }
+    for (const file of inputs) {
+      write(root, file, 'b')
+      expect([file, await isChanged()]).toEqual([file, true])
+    }
+    write(root, '.gitignore', '.env*\nnode_modules/\n.tools/\n.cache/\n')
+    expect(await isChanged()).toBe(true)
+    // Git skips a hook that is not executable.
+    chmodSync(join(root, '.githooks', 'pre-commit'), 0o755)
+    expect(await isChanged()).toBe(true)
+    git(root, 'update-index', '--chmod=+x', '.githooks/pre-commit')
+    expect(await isChanged()).toBe(true)
+    for (const file of others) {
+      write(root, file, 'b')
+      expect([file, await isChanged()]).toEqual([file, false])
+    }
+  })
+})
+
+describe('the step format', () => {
+  it('is red for a file that Prettier would change or cannot read, and leaves copies of books alone', async () => {
+    const root = createCheckedProject({ 'src/a.ts': 'const a = 1\n', 'tests/fixtures/copy/a.json': '{"a":   1}' })
+    cpSync(join(repo, '.prettierrc.json'), join(root, '.prettierrc.json'))
+    // The copy of scripts/ has another list in it, written on one line.
+    write(root, '.prettierignore', `${readFileSync(join(repo, '.prettierignore'), 'utf8')}\nscripts/\n`)
+    expect((await runSteps(root, 'format')).messages).toBe('')
+    write(root, 'src/a.ts', 'const a   = 1\n')
+    const { status, step } = await runSteps(root, 'format')
+    expect([status, step.findings]).toEqual([
+      1,
+      [{ file: 'src/a.ts', message: expect.stringContaining('npm run format') as string }],
+    ])
+    write(root, 'src/a.ts', 'const = {\n')
+    expect((await runSteps(root, 'format')).messages).toContain('Prettier kunne ikke køre')
+  })
+})
+
+describe('the step browser', () => {
+  it('serves a build of its own, made for the emulators, and leaves the one for users alone', async () => {
+    const root = createCheckedProject(
+      {
+        '.gitignore': 'node_modules\n.tools\n.cache/\ndist*/\n',
+        'index.html': '<script type="module" src="/src/main.js"></script>',
+        'src/main.js': "document.title = import.meta.env.MODE === 'e2e' ? 'for tests' : 'for users'\n",
+        'dist/index.html': 'for users',
+        'tests/browser/a.spec.ts': '',
+      },
+      [],
+    )
+    // Stands in for the emulators and for the browser, and looks at the folder that would be served.
+    write(
+      root,
+      'scripts/with-emulators.mjs',
+      `import { readFileSync, readdirSync } from 'node:fs'
+      const folder = JSON.parse(readFileSync('firebase.test.json', 'utf8')).hosting.public
+      const [script] = readdirSync(folder + '/assets')
+      const served = readFileSync(folder + '/assets/' + script, 'utf8')
+      const asked = process.argv.slice(2).join(' ')
+      console.error([folder, served.includes('for tests'), served.includes('for users'), asked].join(' | '))
+      process.exit(1)\n`,
+    )
+    cpSync(join(repo, 'firebase.test.json'), join(root, 'firebase.test.json'))
+    const steps = "[{ name: 'browser', label: 'Browser', folders: ['tests/browser'], run: browser }]"
+    write(root, 'scripts/lib/steps.mjs', `import { browser } from './code-steps.mjs'\nexport const STEPS = ${steps}\n`)
+    const { messages } = await runSteps(root, 'browser')
+    expect(messages).toMatch(/dist-e2e \| true \| false \| --only=auth,firestore,hosting -- .*cli\.js test/)
+    expect(readFileSync(join(root, 'dist', 'index.html'), 'utf8')).toBe('for users')
   })
 })
 
@@ -483,6 +685,9 @@ describe.concurrent('fingerprint', () => {
     })
     await step(() => {
       write(root, '.tools/gitleaks/.sha256', 'abc')
+    })
+    await step(() => {
+      chmodSync(join(root, 'b.txt'), 0o755)
     })
     await step(() => {
       git(root, 'add', 'b.txt')

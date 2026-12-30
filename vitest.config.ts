@@ -3,7 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 
 // These need the emulators, so they only run through scripts/with-emulators.mjs.
 const withEmulators = ['tests/rules/**', 'tests/security/**', 'tests/emulator/**']
-// These try the check program itself, so only the full check runs them.
+// These try the check program itself, so only the full check runs them, and only when it has changed.
 const checkProgram = 'tests/scripts/**'
 // These show components, which needs an imitation of a browser.
 const components = 'tests/components/**'
@@ -11,8 +11,6 @@ const allTests = '**/*.{test,spec}.?(c|m)[jt]s?(x)'
 
 export default defineConfig({
   plugins: [vue()],
-  // src/data/environment.ts refuses to start with Vitest's own mode, "test".
-  mode: 'development',
   test: {
     allowOnly: false,
     // Many tests start other programs, which takes longer on a busy or small machine.
@@ -32,9 +30,13 @@ export default defineConfig({
       reporter: ['text-summary'],
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },
+    // The mode must stand on each project: Vitest does not pass it on, and its own, "test", is unknown to
+    // src/data/environment.ts. A project that uses emulators must have e2e. With development the app would
+    // connect to the practice database that is open on this machine.
     projects: [
       {
         extends: true,
+        mode: 'development',
         test: {
           name: 'unit',
           include: [allTests],
@@ -50,17 +52,20 @@ export default defineConfig({
       },
       {
         extends: true,
+        mode: 'development',
         test: { name: 'components', environment: 'happy-dom', include: [`${components}/${allTests}`] },
       },
       {
         extends: true,
+        mode: 'e2e',
         test: { name: 'scripts', include: [`${checkProgram}/${allTests}`] },
       },
       {
         extends: true,
+        mode: 'e2e',
         // The tests share one database, so they take turns.
         test: {
-          name: 'rules',
+          name: 'emulator',
           include: withEmulators.map((folder) => `${folder}/${allTests}`),
           fileParallelism: false,
         },

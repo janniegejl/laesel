@@ -1,11 +1,28 @@
 // The steps that look at the code itself: types, rules, tests and the build.
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { checkProgramFingerprint, isCheckProgram, readProof, removeProof, writeProof } from './fingerprint.mjs'
 import { git } from './files.mjs'
 import { failed, isNotCreatedYet, localPath, node, root, withTemporaryFolder } from './step-tools.mjs'
 
-const VITEST = join('node_modules', 'vitest', 'vitest.mjs')
 const FIVE_MINUTES = 300_000
+/** Tests in these folders run in the project "emulator" in vitest.config.ts. */
+export const EMULATOR_TESTS = ['tests/rules', 'tests/security', 'tests/emulator']
+
+const vitest = (projects, workers, args) => [
+  join('node_modules', 'vitest', 'vitest.mjs'),
+  'run',
+  ...projects.map((name) => `--project=${name}`),
+  `--maxWorkers=${workers}`,
+  ...args,
+]
+
+/** `command` is what Node runs, as in node(command). */
+const withEmulators = (only, command) => [
+  ...[join('scripts', 'with-emulators.mjs'), `--only=${only}`, '--'],
+  ...[process.execPath, ...command],
+]
 
 export async function types() {
   const halves = ['tsconfig.app.json', 'tsconfig.node.json']
@@ -20,6 +37,17 @@ function typeErrors(result, config) {
   const errors = [...result.stdout.matchAll(/^(.+?)\((\d+),\d+\): error (TS\d+: .+)$/gm)]
   if (errors.length === 0) return [failed(config, 'Typerne kunne ikke kontrolleres.', result)]
   return errors.map(([, file, line, message]) => ({ file, line: Number(line), message: `Typefejl. ${message}` }))
+}
+
+export async function format() {
+  const program = join('node_modules', 'prettier', 'bin', 'prettier.cjs')
+  const result = await node([program, '--list-different', '.'])
+  const files = result.stdout.split('\n').filter(Boolean)
+  // 1 is files that look different. Everything else than 0 and 1 means that a file could not be read.
+  if (result.problem || result.code > 1 || (!result.ok && files.length === 0)) {
+    return { findings: [failed('.prettierrc.json', 'Prettier kunne ikke køre.', result)] }
+  }
+  return { findings: files.map((file) => ({ file, message: 'Filen er ikke sat rigtigt op. Kør: npm run format' })) }
 }
 
 export async function lint() {
@@ -53,50 +81,76 @@ async function changedSinceMain() {
   return { args: ['--changed', 'main'], note: 'Kun tests, som ændringerne siden main kan påvirke, er kørt.' }
 }
 
-const CHECK_PROGRAM =
-  /^(scripts|eslint|tests\/scripts|tests\/fixtures)\/|^[^/]*\.(json|toml|ts|js)$|^\.(git|prettier)\w*$/
-
 /** The quick check leaves the tests of the check program out, so it must say when they matter. */
 async function checkProgramNote() {
   const hasMain = await git(root, 'rev-parse', '--verify', '--quiet', 'refs/heads/main').catch(() => undefined)
-  const changed = hasMain
-    ? await Promise.all([
-        git(root, 'diff', '--name-only', '--no-renames', '-z', 'main'),
-        git(root, 'ls-files', '--others', '--exclude-standard', '-z'),
-      ])
-    : undefined
-  // Without main nobody can tell what has changed, so then it is always said.
-  if (
-    changed &&
-    !changed
-      .join('')
-      .split('\0')
-      .some((file) => CHECK_PROGRAM.test(file))
-  )
-    return []
-  return [
-    'Kontrolprogrammet eller dets indstillinger er ændret og er ikke afprøvet her. Kør den fulde kontrol: npm run check',
-  ]
+  const advice = 'Kør den fulde kontrol: npm run check'
+  // Without main nobody can tell what has changed.
+  if (!hasMain) return [`Kontrolprogrammet er ikke afprøvet her. Er det ændret: ${advice}`]
+  const changed = await Promise.all([
+    git(root, 'diff', '--name-only', '--no-renames', '-z', 'main'),
+    git(root, 'ls-files', '--others', '--exclude-standard', '-z'),
+  ])
+  const names = changed.join('').split('\0').filter(Boolean)
+  if (!names.some(isCheckProgram)) return []
+  return [`Kontrolprogrammet eller dets indstillinger er ændret og er ikke afprøvet her. ${advice}`]
 }
 
 export async function tests({ quick, workers }) {
-  const { args, note } = quick ? await changedSinceMain() : { args: ['--coverage'] }
-  const notes = note ? [note, ...(await checkProgramNote())] : []
-  if (!quick)
-    notes.push(...['src/logic', 'src/data'].filter(isNotCreatedYet).map((folder) => `${folder}/: ikke relevant endnu.`))
-  const projects = ['unit', 'components', ...(quick ? [] : ['scripts'])].map((name) => `--project=${name}`)
-  const command = [VITEST, 'run', ...projects, `--maxWorkers=${workers}`, ...args]
-  const report = await runVitest((output) => node([...command, ...output], { timeout: FIVE_MINUTES }), {
-    mayBeEmpty: args.includes('--changed'),
-  })
-  return { ...report, notes }
+  if (!quick) return allTests(workers)
+  const { args, note } = await changedSinceMain()
+  const command = vitest(['unit', 'components'], workers, args)
+  const report = await runVitest(command, { mayBeEmpty: args.includes('--changed') })
+  return { ...report, notes: [note, ...(await checkProgramNote())] }
 }
 
-/** Runs vitest through `start`, which gets the arguments that make it write a report. */
-async function runVitest(start, { mayBeEmpty = false } = {}) {
+/** One run for all of them, so the coverage also counts what only the tests with emulators reach. */
+async function allTests(workers) {
+  const folders = EMULATOR_TESTS.filter((folder) => existsSync(join(root, folder)))
+  const command = vitest(['unit', 'components', ...(folders.length > 0 ? ['emulator'] : [])], workers, ['--coverage'])
+  const report = await runVitest(folders.length > 0 ? withEmulators('auth,firestore', command) : command)
+  // Among the other tests nobody would notice that these did not run.
+  const isSilent = (folder) => !report.tests.some(({ file }) => file.startsWith(`${folder}/`))
+  const silent = report.tests ? folders.filter(isSilent) : []
+  const missing = ['src/logic', ...EMULATOR_TESTS].filter(isNotCreatedYet)
+  return {
+    ...report,
+    findings: [
+      ...report.findings,
+      ...silent.map((file) => ({ file, message: 'Der blev ikke kørt nogen tests i mappen.' })),
+    ],
+    notes: missing.length > 0 ? [`Findes ikke endnu: ${missing.join(', ')}.`] : [],
+  }
+}
+
+const SCRIPTS_PROOF = 'scripts'
+
+/**
+ * The tests of the check program itself. They take most of the time and only depend on their own files,
+ * so they are skipped when all of those are as they were at the last green run.
+ */
+export async function scripts({ workers, mayReuse }) {
+  const before = await checkProgramFingerprint()
+  const last = await readProof(SCRIPTS_PROOF)
+  if (mayReuse && last?.fingerprint === before) {
+    const when = new Date(last.finishedAt).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' })
+    const reason = `Kontrolprogrammet er ikke ændret, siden dets tests var grønne ${when}.`
+    return { findings: [], skipped: true, notes: [`${reason} Kør dem alligevel: npm run check -- --all`] }
+  }
+  await removeProof(SCRIPTS_PROOF)
+  const report = await runVitest(vitest(['scripts'], workers, []))
+  if (report.findings.length === 0 && before === (await checkProgramFingerprint())) {
+    await writeProof(SCRIPTS_PROOF, { fingerprint: before })
+  }
+  return report
+}
+
+/** Runs a command from vitest() and reads its report. */
+async function runVitest(command, { mayBeEmpty = false } = {}) {
   return withTemporaryFolder(async (folder) => {
     const file = join(folder, 'tests.json')
-    const result = await start(['--reporter=json', `--outputFile=${file}`])
+    const output = ['--reporter=json', `--outputFile=${file}`]
+    const result = await node([...command, ...output], { timeout: FIVE_MINUTES })
     const report = await readFile(file, 'utf8').then(JSON.parse, () => undefined)
     if (!report) {
       const nothingToRun = mayBeEmpty && result.ok
@@ -131,24 +185,22 @@ function readReport(report, result, mayBeEmpty) {
   return { findings, tests: all.map(({ file, fullName, duration }) => ({ file, name: fullName, ms: duration ?? 0 })) }
 }
 
-const withEmulators = (only, command) => [join('scripts', 'with-emulators.mjs'), `--only=${only}`, '--', ...command]
-
-export const rules = () =>
-  runVitest((output) =>
-    node(withEmulators('auth,firestore', [process.execPath, VITEST, 'run', '--project=rules', ...output]), {
-      timeout: FIVE_MINUTES,
-    }),
-  )
-
+/** The browser tests use a build of their own, which knows the emulators. dist is for real users. */
 export async function browser() {
-  const program = join('node_modules', '@playwright', 'test', 'cli.js')
-  const command = [process.execPath, program, 'test', '--forbid-only', '--retries=0', '--reporter=line']
-  const result = await node(withEmulators('auth,firestore,hosting', command), { timeout: FIVE_MINUTES })
+  const built = await buildFor('e2e', 'dist-e2e')
+  if (built.findings.length > 0) return built
+  const command = [join('node_modules', '@playwright', 'test', 'cli.js'), 'test']
+  const options = ['--forbid-only', '--retries=0', '--reporter=line']
+  const result = await node(withEmulators('auth,firestore,hosting', [...command, ...options]), {
+    timeout: FIVE_MINUTES,
+  })
   return { findings: result.ok ? [] : [failed('tests/browser', 'Browsertestene fejler.', result)] }
 }
 
-export async function build() {
+export const build = () => buildFor('production', 'dist')
+
+async function buildFor(mode, folder) {
   const program = join('node_modules', 'vite', 'bin', 'vite.js')
-  const result = await node([program, 'build', '--mode', 'production', '--outDir', 'dist', '--emptyOutDir'])
-  return { findings: result.ok ? [] : [failed('vite.config.ts', 'Appen kan ikke bygges.', result)] }
+  const result = await node([program, 'build', '--mode', mode, '--outDir', folder, '--emptyOutDir'])
+  return { findings: result.ok ? [] : [failed('vite.config.ts', `Appen kan ikke bygges (${mode}).`, result)] }
 }

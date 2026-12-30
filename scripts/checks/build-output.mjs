@@ -8,6 +8,11 @@ const FORBIDDEN = {
   ComponentGallery: 'siden med alle komponenter',
 }
 
+// The build only leaves code out when it can see for itself that the condition is false.
+const ADVICE =
+  "Pak koden ind i en direkte sammenligning: if (import.meta.env.MODE !== 'production') { ... }. " +
+  'Med environment fra src/data/environment.ts bliver koden liggende.'
+
 const FOLDER = 'dist'
 const VERSION_FILE = `${FOLDER}/version.json`
 
@@ -41,7 +46,10 @@ export async function run({ root }) {
       const content = `${file}\n${await readFile(path, 'utf8')}`
       return Object.entries(FORBIDDEN)
         .filter(([word]) => content.includes(word))
-        .map(([word, what]) => ({ file, message: `Indeholder "${word}": ${what} må ikke komme med til brugerne.` }))
+        .map(([word, what]) => ({
+          file,
+          message: `Indeholder "${word}": ${what} må ikke komme med til brugerne. ${ADVICE}`,
+        }))
     }),
   )
   return [...perFile.flat(), ...(await checkVersion(root))]

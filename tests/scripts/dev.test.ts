@@ -74,7 +74,7 @@ async function createCopy() {
     'index.html': '<!doctype html><title>Trial</title>',
     // Otherwise it would share its cache with the real dev server.
     'vite.config.mjs': "export default { cacheDir: '.cache/vite' }",
-    'dist/index.html': '<!doctype html><title>Built</title>',
+    'dist-e2e/index.html': '<!doctype html><title>Built</title>',
   })
   cpSync(join(repo, 'scripts'), join(root, 'scripts'), { recursive: true })
   cpSync(join(repo, 'firestore.rules'), join(root, 'firestore.rules'))

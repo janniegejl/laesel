@@ -19,6 +19,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
  */
 const NOT_OURS = [
   'dist',
+  'dist-e2e',
   'coverage',
   'test-results',
   'playwright-report',

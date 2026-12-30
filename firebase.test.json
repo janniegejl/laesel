@@ -1,7 +1,7 @@
 {
   "firestore": { "rules": "firestore.rules" },
   "hosting": {
-    "public": "dist",
+    "public": "dist-e2e",
     "rewrites": [{ "source": "**", "destination": "/index.html" }]
   },
   "emulators": {

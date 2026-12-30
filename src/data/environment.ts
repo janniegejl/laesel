@@ -3,6 +3,11 @@ import { toEnvironment, type Environment } from './environmentNames'
 
 export type { Environment }
 
+/**
+ * For showing and for the switches below. Code that must not reach real users, such as the emulators,
+ * has to stand in `if (import.meta.env.MODE !== 'production') { ... }` instead. The build replaces MODE
+ * with its value and removes what can never run. With `environment` in the condition the code stays.
+ */
 export const environment: Environment = toEnvironment(import.meta.env.MODE)
 
 export const appVersion = (import.meta.env.VITE_APP_VERSION as string | undefined) || 'dev'

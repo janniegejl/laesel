@@ -1,6 +1,7 @@
-// Every step of the check program. A step returns { findings, notes, tests } and is only green
-// when it ran to the end and found nothing. Whatever could not run is a finding.
-import { browser, build, lint, rules, tests, types } from './code-steps.mjs'
+// Every step of the check program. A step returns { findings, notes, tests, skipped } and is only green
+// when it ran to the end and found nothing. Whatever could not run is a finding. `skipped` is for a step
+// that was green before with exactly the same files.
+import { EMULATOR_TESTS, browser, build, format, lint, scripts, tests, types } from './code-steps.mjs'
 import {
   lockFile,
   secretsInFiles,
@@ -33,22 +34,18 @@ export const STEPS = [
     label: 'Tests',
     quick: true,
     weight: 3,
-    folders: ['src/data', 'src/logic'],
+    folders: ['src/data', 'src/logic', ...EMULATOR_TESTS],
     partly: true,
     run: tests,
   },
+  { name: 'scripts', label: 'Kontrolprogrammets tests', weight: 3, run: scripts },
   { name: 'ignored-files', label: 'Skjulte filer', quick: true, run: module('ignored-files') },
   { name: 'eslint', label: 'Regler for koden', run: lint },
+  { name: 'format', label: 'Opsætning af koden', run: format },
   { name: 'build', label: 'Bygning af appen', run: build },
   { name: 'build-output', label: 'Den byggede app', needs: ['build'], run: module('build-output') },
-  {
-    name: 'rules',
-    label: 'Adgangsregler',
-    weight: 2,
-    folders: ['tests/rules', 'tests/security', 'tests/emulator'],
-    run: rules,
-  },
-  { name: 'browser', label: 'Browsertests', weight: 2, needs: ['rules'], folders: ['tests/browser'], run: browser },
+  // It waits for the tests, since they use the same emulators.
+  { name: 'browser', label: 'Browsertests', weight: 2, needs: ['tests'], folders: ['tests/browser'], run: browser },
   { name: 'colors', label: 'Farver', run: module('colors') },
   { name: 'suppressions', label: 'Kontroller slået fra', run: module('suppressions') },
   { name: 'tests-policy', label: 'Regler for tests', run: module('tests-policy') },
