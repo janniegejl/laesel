@@ -22,6 +22,9 @@ function checkApi(args) {
   const method = flags.findLast(({ name }) => name === '-X' || name === '--method')?.value
   const isReading = (method ?? (has(...FIELDS) ? 'POST' : 'GET')).toUpperCase() === 'GET'
   if (rest[0] === 'graphql') {
+    // What stands in a file cannot be judged from the command.
+    const isInFile = flags.some(({ name, value }) => name === '--input' || /^query=@/.test(value ?? ''))
+    if (isInFile) return REFUSALS.unreadable
     const asks = (pattern) => flags.some(({ value }) => pattern.test(value ?? ''))
     if (asks(LOCK_MUTATIONS) || asks(APPROVAL_MUTATIONS)) return REFUSALS.githubLocks
     return asks(WRITE_MUTATIONS) ? REFUSALS.githubWrites : undefined
@@ -34,6 +37,13 @@ function checkApi(args) {
 
 const PR_VALUES = ['-b', '--body', '-F', '--body-file', '-t', '--subject', '-R', '--repo', '--match-head-commit', '-A']
 
+/** Only an ordinary merge, now, of exactly the commit whose checks were read. */
+function checkMerge({ has }) {
+  if (has('--admin')) return REFUSALS.githubLocks
+  const isPlain = has('-m', '--merge') && has('--match-head-commit')
+  return isPlain && !has('--auto', '-s', '--squash', '-r', '--rebase') ? undefined : REFUSALS.mergeForm
+}
+
 export function checkGh(words) {
   const first = readOptions(words.slice(1), { valued: ['-R', '--repo', '--hostname'] })
   const [group, action] = first.rest
@@ -45,8 +55,8 @@ export function checkGh(words) {
   }
   if (group === 'pr') {
     const options = readOptions(args, { valued: PR_VALUES })
-    const approves = action === 'review' && options.has('-a', '--approve')
-    return approves || (action === 'merge' && options.has('--admin')) ? REFUSALS.githubLocks : undefined
+    if (action === 'review' && options.has('-a', '--approve')) return REFUSALS.githubLocks
+    return action === 'merge' ? checkMerge(options) : undefined
   }
   const reads = ['list', 'view', 'get', 'check', 'clone', undefined].includes(action)
   if (['secret', 'variable', 'repo', 'ssh-key', 'gpg-key', 'alias', 'extension'].includes(group) && !reads) {

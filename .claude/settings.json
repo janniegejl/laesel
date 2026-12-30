@@ -70,7 +70,6 @@
       "Bash(gh label create *)",
       "Bash(gh release list *)",
       "Bash(gh release view *)",
-      "Bash(gh release create *)",
       "Bash(gh release edit *)",
       "Bash(gh repo view *)",
       "Bash(gh run list *)",
@@ -94,6 +93,7 @@
       "mcp__context7__query-docs"
     ],
     "ask": [
+      "Bash(gh release create *)",
       "Bash(gh release upload *)",
       "Bash(gh release delete *)",
       "Bash(gh workflow run *)",

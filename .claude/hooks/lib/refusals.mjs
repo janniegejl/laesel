@@ -69,7 +69,12 @@ export const REFUSALS = {
   githubWrites: refusal(
     'a merge or a change of files through the GitHub API',
     'It goes round Git and the checks on this machine.',
-    'Change files with a commit and a normal push, and merge with `gh pr merge --merge` when the checks are green.',
+    'Change files with a commit and a normal push, and merge as in the skill laeg-i-qa when the checks are green.',
+  ),
+  mergeForm: refusal(
+    'a merge in another form than the one we use',
+    'It could put something on main before its checks are green, or make single ideas impossible to undo.',
+    'Read that "Klar til main" is green for this commit, and then: `gh pr merge --merge --match-head-commit "$(git rev-parse HEAD)"`.',
   ),
   ownLogin: refusal(
     "a tool that acts with the user's own login on GitHub or on the screen",

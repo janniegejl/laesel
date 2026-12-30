@@ -145,9 +145,9 @@ Prøvet 2026-12-30 på Mac'en i en klon af projektet, én fejl ad gangen. Intet 
 | Alle må læse alle bøger i `firestore.rules` | 148 røde tests af adgangsreglerne |
 | En fil med hemmelige indstillinger, og en nøgle i et commit | Spærring ved commit |
 | Push til `main`, og et tag, der starter med `v` | Spærring ved push. Et push til en anden branch slipper igennem, som det skal |
-| Claude kører `firebase deploy`, pusher til `main`, bruger `--no-verify` eller `gh pr merge --admin` | `guard.mjs` |
+| Claude kører `firebase deploy`, pusher til `main`, bruger `--no-verify` eller `gh pr merge` i en anden form end den, vi bruger | `guard.mjs` |
 | Claude udgiver gennem Firebases egen MCP-server | Serveren er ikke sat op i projektet, og `.claude/settings.json` forbyder dens værktøjer til login, udgivelse og ændring af data. Læst, ikke prøvet |
-| Claude laver en release med `gh release create` | Ikke afvist, for Claude udgiver for Jannie, når hun har skrevet `/udgiv`. Produktion venter stadig på hendes knap |
+| Claude laver en release med `gh release create` | Appen spørger først. `/udgiv` bruger `gh release edit`, som er tilladt, og produktion venter stadig på Jannies knap |
 
 ## Prøver, der mangler
 
@@ -158,7 +158,7 @@ Skriv dato og resultat her, når de er taget. Hvad der skal ske, står i de to d
 | Låsene på GitHub og hos Google, forsøg 1-13 ([flytning.md](flytning.md#8-forsøg)) | ikke prøvet | |
 | Appen i QA ([opsaetning.md](opsaetning.md#5-prøv-i-qa)) | ikke prøvet | |
 
-- **Kendt hul:** Claudes nøgle handler som sin ejer og kan teknisk set godkende en andens ændring i en beskyttet fil. `guard` afviser det gennem `gh`, `gh api`, appens terminal, GitHub-værktøjer, Chrome og styring af skærmen. En connector, hvis navn og værktøjer hedder noget helt andet, opdages ikke.
+- **Kendt hul:** Claudes nøgle handler som sin ejer og kan teknisk set godkende en andens ændring i en beskyttet fil. `guard` afviser det gennem `gh`, `gh api`, appens terminal, GitHub-værktøjer, Chrome og styring af skærmen. Det dækker ikke den indbyggede browser og Playwright, hvis nogen logger ind på GitHub dér, eller en connector, hvis navn og værktøjer hedder noget helt andet. Log derfor aldrig ind på GitHub i Claudes browser.
 - **Ikke bekræftet:** at Google afviser andre branches og tags, før forsøg 6 er taget.
 
 ## Forsøg

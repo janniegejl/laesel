@@ -153,6 +153,13 @@ const FORBIDDEN = [
   `gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'`,
   'curl -X POST https://api.github.com/repos/a/b/pulls/3/reviews -d @approve.json',
   'gh pr merge 3 --admin',
+  'gh pr merge 3 --merge',
+  'gh pr merge 3 --auto --merge --match-head-commit 3f2a',
+  'gh pr merge 3 --squash --match-head-commit 3f2a',
+  'gh pr merge 3 -r --match-head-commit 3f2a',
+  'gh pr merge 3 --merge --admin --match-head-commit 3f2a',
+  'gh api graphql --input query.json',
+  'gh api graphql -F query=@approve.graphql',
   // keys
   'cat .env',
   'cat < .env.local',
@@ -197,8 +204,8 @@ const HARMLESS = [
   'gh pr create --title "Stop git push --force" --body "firebase deploy, cat .env and gh auth token are refused"',
   `gh pr create --title x --body "$(cat <<'EOF'\n- \`git push origin main\`\n- rm -rf .emulator-data\nEOF\n)"`,
   'gh pr view 3 --comments',
-  'gh pr merge 3 --squash',
-  'gh pr merge 3 --merge',
+  'gh pr merge 3 --merge --match-head-commit 3f2a',
+  `gh api graphql -f query='{ viewer { login } }'`,
   'gh release edit v2026.2 --draft=false',
   'gh run view 12 --log-failed',
   '"$(command -v gh)" run view 12 --log-failed',
@@ -537,7 +544,9 @@ describe('settings.json', () => {
     expect(
       allow.filter((rule) => /^Bash\(gh (\w+ )?\*\)$|gh (api|auth (?!status)|secret|variable|pr review)/.test(rule)),
     ).toEqual([])
-    expect(ask).toEqual(expect.arrayContaining(['Bash(gh release delete *)', 'Bash(gh workflow run *)']))
+    expect(ask).toEqual(
+      expect.arrayContaining(['Bash(gh release create *)', 'Bash(gh release delete *)', 'Bash(gh workflow run *)']),
+    )
     const kept = ['Bash(gh auth login *)', 'Bash(gh secret *)', 'Bash(gh repo edit *)']
     expect(deny).toEqual(
       expect.arrayContaining([...kept, 'mcp__github__*', 'mcp__claude-in-chrome__*', 'mcp__computer-use__*']),
