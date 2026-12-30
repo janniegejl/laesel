@@ -300,18 +300,36 @@ describe('deleting the account', () => {
     expect(app.text()).not.toContain('Din konto og alt i den er slettet.')
   })
 
-  it('only says what is known when the last answer was lost, and lets her sign in to find out', async () => {
+  it('only says what is known when the last answer was lost, until she closes it', async () => {
+    const { keep, drafts } = useKeptDrafts()
     data.deleteAccount.mockImplementation(() => {
       user.value = null
       return Promise.reject(new AppError('sign-in-unknown'))
     })
     await open()
+    keep({ uid: 'anna', bookId: undefined, newId: 'x', draft: newDraft(undefined, '2026-12-30') })
     await ask()
     await press(texts.deletion.confirm)
     expect(router.currentRoute.value.fullPath).toBe('/sign-in')
     expect(app.text()).toContain(errors['sign-in-unknown'])
     expect(app.text()).not.toContain(texts.deletion.done)
     expect(isLocked()).toBe(false)
+    // The book it belonged to is gone.
+    expect(drafts.value).toEqual([])
+    await press(texts.deletion.closeEnding)
+    expect(app.text()).not.toContain(errors['sign-in-unknown'])
+    expect(document.activeElement?.id).toBe('page-title')
+  })
+
+  it('keeps the text she was writing when the account is still there', async () => {
+    const { keep, drafts, dropAllOf } = useKeptDrafts()
+    data.deleteAccount.mockRejectedValue(new AppError('wrong-credentials'))
+    await open()
+    keep({ uid: 'anna', bookId: undefined, newId: 'x', draft: newDraft(undefined, '2026-12-30') })
+    await ask()
+    await press(texts.deletion.confirm)
+    expect(drafts.value).toHaveLength(1)
+    dropAllOf('anna')
   })
 
   it('locks every page until it is over, also when she was signed out and in again meanwhile', async () => {

@@ -58,5 +58,6 @@ export const account = {
     running: 'Sletter din konto… Bliv på siden imens.',
     /** On the page for signing in, afterwards. */
     done: 'Din konto og alt i den er slettet.',
+    closeEnding: 'Luk',
   },
 } as const

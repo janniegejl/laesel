@@ -9,7 +9,20 @@ const { data } = vi.hoisted(() => ({ data: { planImport: vi.fn(), runImport: vi.
 vi.mock('../../src/data/copy', () => data)
 const { useCopyIn } = await import('../../src/composables/useCopyIn')
 
-const plan = { uid: 'anna', savedOn: '2026-12-01' } as ImportPlan
+const plan: ImportPlan = {
+  uid: 'anna',
+  savedOn: '2026-12-01',
+  newBooks: [{ id: 'a', title: 'Haven', status: 'read' }],
+  newDogEars: [],
+  skipped: 0,
+  differing: [],
+  importsGoals: false,
+  goals: null,
+  unknownParts: null,
+  leftOut: [],
+  rejected: [],
+  setAside: [],
+}
 const result: ImportResult = { saved: 3, refused: [], alreadyThere: [] }
 const clearMessage = vi.fn()
 const start = (uid = 'anna') => useCopyIn({ uid, clearMessage })
@@ -100,6 +113,17 @@ describe('saving it', () => {
     await again.choose(fileOf(''))
     await again.confirm()
     expect(start().state.value).toEqual({ step: 'idle', error: '' })
+  })
+
+  it('stops telling her so when the same file has nothing new, as it is all there then', async () => {
+    const { choose, confirm } = start('dea')
+    await choose(fileOf(''))
+    // Only the last answer was lost.
+    data.runImport.mockRejectedValueOnce(new AppError('import-interrupted'))
+    await confirm()
+    data.planImport.mockResolvedValueOnce({ ...plan, newBooks: [] })
+    await choose(fileOf(''))
+    expect(start('dea').state.value).toEqual({ step: 'idle', error: '' })
   })
 
   it('counts as interrupted when the page was gone before she could see what did not come along', async () => {

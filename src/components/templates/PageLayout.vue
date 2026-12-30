@@ -65,6 +65,11 @@ watchEffect(() => {
 
 const pageTitle = useTemplateRef('pageTitle')
 const focusTitle = () => (pageTitle.value?.$el as HTMLElement | undefined)?.focus({ preventScroll: true })
+function closeEnding() {
+  ending.value = null
+  // The button is gone, so the keyboard goes on from here.
+  focusTitle()
+}
 /** Another page gives the keyboard to its own title, in App.vue. */
 function followLink(to: string) {
   if (to !== route.path) return
@@ -117,7 +122,9 @@ async function stay() {
           <span v-if="user && isNotSaved">{{ texts.notSaved }}</span>
         </div>
         <div class="notices" role="status">
-          <PageNotice v-if="!user && ending" :is-good="ending.isCertain" :message="ending.message" />
+          <PageNotice v-if="!user && ending" :is-good="ending.isCertain" :message="ending.message">
+            <AppButton variant="ghost" @click="closeEnding">{{ account.deletion.closeEnding }}</AppButton>
+          </PageNotice>
           <PageNotice v-if="hasOtherDraft" :message="texts.draftWaiting" />
           <PageNotice v-for="{ kind, text } in notices" :key="kind" :message="text">
             <AppButton v-if="kind === 'not-loaded'" variant="ghost" @click="exit.loadAgain().catch(tell)">

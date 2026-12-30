@@ -1,6 +1,7 @@
 import { onScopeDispose, shallowReactive, shallowRef, watch, type ShallowRef } from 'vue'
 import { planImport, runImport, type ImportPlan, type ImportProgress, type ImportResult } from '../data/copy'
 import { AppError } from '../logic/appError'
+import { hasNews } from '../logic/importView'
 import { account } from '../texts/account'
 import { errors } from '../texts/errors'
 import { errorText } from '../texts/errorText'
@@ -66,7 +67,10 @@ export function useCopyIn(given: {
       return
     }
     try {
-      state.value = { step: 'plan', plan: await planImport(text) }
+      const plan = await planImport(text)
+      // It is all there, so she has nothing to come back for.
+      if (!hasNews(plan)) interrupted.delete(uid)
+      state.value = { step: 'plan', plan }
     } catch (error) {
       state.value = idle(errorText(error))
     }
