@@ -52,7 +52,7 @@ gh run view <databaseId> --json status,conclusion,jobs
 - Red: read the log in full, fix the code, commit and push. If the Mac could have found it, add that check in the same change.
 
 ```sh
-"$(command -v gh)" run view <databaseId> --log-failed
+gh run view <databaseId> --log-failed
 ```
 
 ## 5. On main
@@ -76,7 +76,7 @@ gh run view <databaseId> --json status,conclusion,jobs
 ```
 
 - When it is finished, read `https://<projectId>.web.app/version.json`, with the `projectId` of `qa` in `src/data/firebaseConfig.ts`. It must show the version of this run and the environment `qa`. Only then say that it is in QA.
-- No answer there? The log of the run has the address: `"$(command -v gh)" run view <databaseId> --log | grep web.app`.
+- No answer there? The log of the run has the address: `gh run view <databaseId> --log | grep web.app`.
 - Is the deploy skipped because Firebase is not set up? Say: "Ændringen er nu på main, men QA findes ikke endnu. Lars skal sætte den op først."
 
 End with the closing message: the address, what she should try there, and that she writes `/udgiv` when real users should have it. The next work begins from the newest `main`.

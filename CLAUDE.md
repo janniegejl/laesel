@@ -46,11 +46,11 @@ The descriptions of the other skills say when to use them. Choose yourself, and 
 | Command | For |
 |---|---|
 | `npm run dev` | The app at http://localhost:5173 with a practice login and practice books. In the Claude app: start `laesel` from `.claude/launch.json` as a preview |
-| `npm run check:quick` | When a piece of code is done. A hook runs it when you stop |
+| `npm run check:quick` | When a piece of code is done. A hook runs it when you stop, if code has changed since the last time, and says so if it gives up after 20 seconds |
 | `npm run check` | Once, before a pull request |
 | `npm run setup` | When tools are missing. It downloads files, so ask first |
 
-Hooks format and lint each file you edit. Never run `npm run format`: it rewrites every file, also those you have not touched. If a check says that a file is not set up right: `npx prettier --write <that file>`.
+Hooks format and lint each code file you change with Edit or Write, not files changed by a shell command. Never run `npm run format`: it rewrites every file, also those you have not touched. If a check says that a file is not set up right: `npx prettier --write <that file>`.
 
 ## The app never uses AI
 
