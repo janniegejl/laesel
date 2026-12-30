@@ -50,6 +50,8 @@ export const gallery = {
     title: 'Titel',
     titleValue: 'Den lange rejse',
     review: 'Anmeldelse',
+    reviewValue:
+      'Jeg læste den på to aftener, og jeg kunne slet ikke lægge den fra mig. Så læste jeg den igen, og så …',
     reviewError: 'Anmeldelsen er for lang. Gør den lidt kortere.',
     reviewPlaceholder: 'Hvad syntes du om den?',
     pages: 'Antal sider',

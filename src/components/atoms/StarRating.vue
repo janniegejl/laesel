@@ -35,7 +35,7 @@ const readAloud = computed(() => `${props.label}: ${rating.outOfFive(stars.value
       </span>
       <label class="none">
         <input v-model="stars" type="radio" :name="name" :value="0" />
-        <span>{{ rating.none }}</span>
+        <span>{{ stars > 0 ? rating.remove : rating.none }}</span>
       </label>
     </div>
   </fieldset>

@@ -160,6 +160,13 @@ describe('StarRating', () => {
     expect(rating.emitted('update:modelValue')).toEqual([[5], [0]])
   })
 
+  it('says what the last button does: takes the stars away, or that there are none', async () => {
+    const rating = mount(StarRating, { props: { label: 'Vurdering', modelValue: 3 } })
+    expect(rating.get('.none').text()).toBe('Fjern stjerner')
+    await rating.setProps({ modelValue: 0 })
+    expect(rating.get('.none').text()).toBe('Ingen endnu')
+  })
+
   it('does not share its group with another rating on the page', () => {
     const page = mount({
       components: { StarRating },

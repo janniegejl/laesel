@@ -16,16 +16,15 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
 const id = useId()
 
-// The part that can be clicked. A little more than the ribbon, so a square of 44 pixels fits in it on the
-// narrowest cover with a ribbon, which is 104 pixels wide.
-const CORNER = 'M19 0H133V114Z'
-
 // Drawn on a cover of 133 x 200. `distance` is from the corner to where the middle of the ribbon meets
-// the edges, and `end` is where its lower side does. The ribbon for both is wider, so it lies lower.
+// the edges, `start` is where its upper side does, and `end` its lower. The ribbon for both is wider, so it lies lower.
 const shape = computed(() => {
   const distance = props.kind === 'both' ? 74 : 67
+  const start = distance - 17.7
   const end = distance + (props.kind === 'both' ? 23.4 : 17.7)
   return {
+    // What can be clicked: the ribbon, and not the cover on either side of it.
+    target: `M${133 - end} 0H${133 - start}L133 ${start}V${end}Z`,
     middle: `translate(${133 - distance / 2} ${distance / 2}) rotate(45)`,
     folds: `M${128 - end} -5L${133 - end} 0H${123 - end}ZM138 ${end + 5}L133 ${end}V${end + 10}Z`,
   }
@@ -67,13 +66,13 @@ const shape = computed(() => {
           </g>
         </g>
       </g>
-      <path v-if="actionLabel" class="target" :d="CORNER" />
+      <path v-if="actionLabel" class="target" :d="shape.target" />
     </svg>
   </component>
 </template>
 
 <style scoped>
-/* Only the corner itself can be clicked. The rest of the cover is left to the book underneath. */
+/* Only the ribbon itself can be clicked. The rest of the cover is left to the book underneath. */
 .ribbon {
   position: absolute;
   top: 0;
