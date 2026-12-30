@@ -45,7 +45,7 @@ export async function openShelf(page: Page) {
 
 /** The cover of the book, among those she has read. The same book also stands as a spine at the top. */
 export const coverOf = (page: Page, title: string) =>
-  page.getByRole('region').getByRole('button', { name: bookshelf.book.open(title) })
+  page.getByRole('region').getByRole('button').filter({ hasText: title })
 
 export const bookDialog = (page: Page, title: string = bookForm.edit) => page.getByRole('dialog', { name: title })
 
@@ -54,6 +54,14 @@ export async function saveBook(page: Page, title: string = bookForm.edit) {
   const dialog = bookDialog(page, title)
   await dialog.getByRole('button', { name: bookForm.save, exact: true }).first().click()
   await expect(dialog).toBeHidden()
+}
+
+/** The first book of a new user. */
+export async function addFirstBook(page: Page, title: string) {
+  await page.getByRole('button', { name: bookshelf.empty.add }).click()
+  await bookDialog(page, bookForm.add).getByLabel(bookForm.title).fill(title)
+  await saveBook(page, bookForm.add)
+  await expect(coverOf(page, title)).toBeVisible()
 }
 
 /** ConfirmDialog takes no yes in its first half second, as nobody has read the question so soon. So it is said until it is taken. */

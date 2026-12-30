@@ -6,7 +6,8 @@ import { expect, test } from './fixtures'
 import { bookDialog, coverOf, openAccount, openShelf, signUpNew, type Page } from './steps'
 
 const TITLE = 'Haven om natten'
-const REVIEW = 'Smuk & stille.\nJeg læste <script>alert("hej")</script> og &amp; og \\u003c på side 3.'
+const SCRIPT = '<script>alert("hej")</script>'
+const REVIEW = `Smuk & stille.\nJeg læste ${SCRIPT} og &amp; og \\u003c på side 3.`
 
 async function chooseCopy(page: Page, file: string) {
   const picker = page.waitForEvent('filechooser')
@@ -51,6 +52,6 @@ test('a copy with a script in a review is loaded, shown as text and saved again'
     return dialog.dismiss()
   })
   await opened.goto(pathToFileURL(file).href)
-  await expect(opened.getByRole('article').filter({ hasText: TITLE })).toContainText('<script>alert("hej")</script>')
+  await expect(opened.getByRole('article').filter({ hasText: TITLE })).toContainText(SCRIPT)
   expect(dialogs).toEqual([])
 })
