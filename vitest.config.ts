@@ -15,7 +15,6 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     allowOnly: false,
-    // Many tests start other programs, which takes longer on a busy or small machine.
     testTimeout: 30_000,
     // Together with the two workers from scripts/check.mjs this leaves half of the machine free.
     maxConcurrency: 2,
@@ -66,7 +65,13 @@ export default defineConfig({
       {
         extends: true,
         mode: 'e2e',
-        test: { name: 'scripts', include: [`${checkProgram}/${allTests}`] },
+        test: {
+          name: 'scripts',
+          include: [`${checkProgram}/${allTests}`],
+          // They start other programs. The slowest take 20 s on a quiet machine, and GitHub's are much smaller.
+          testTimeout: 180_000,
+          hookTimeout: 180_000,
+        },
       },
       {
         extends: true,
@@ -76,6 +81,8 @@ export default defineConfig({
           name: 'emulator',
           include: withEmulators.map((folder) => `${folder}/${allTests}`),
           fileParallelism: false,
+          // The slowest take 5 s on a quiet machine. A test that is given up goes on and disturbs the next.
+          testTimeout: 120_000,
         },
       },
     ],

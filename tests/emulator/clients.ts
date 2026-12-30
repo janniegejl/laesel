@@ -70,7 +70,7 @@ export function shortenWaits(...names: (keyof typeof WAITS)[]) {
   )
 }
 
-export const eventually = (check: () => void | Promise<void>) => vi.waitFor(check, { timeout: 15_000, interval: 20 })
+export const eventually = (check: () => void | Promise<void>) => vi.waitFor(check, { timeout: 40_000, interval: 20 })
 
 /** For what must not happen: long enough for an answer that is on its way to arrive. */
 export const aMoment = () => sleep(300)

@@ -143,7 +143,7 @@ describe('ESLint', () => {
       lint(violations, 'eslint.fast.config.js'),
       lint(createLintProject(createOrdinary()), 'eslint.config.js'),
     ])
-  }, 60_000)
+  })
 
   afterAll(removeProjects)
 
@@ -188,5 +188,5 @@ describe('types', () => {
     expect(app?.stdout).toContain("src/home.ts(1,21): error TS2591: Cannot find name 'process'")
     expect(app?.stdout).not.toContain('tests/home.test.ts')
     expect(node).toEqual({ status: 0, stdout: '', stderr: '' })
-  }, 30_000)
+  })
 })

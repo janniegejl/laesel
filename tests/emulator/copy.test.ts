@@ -138,11 +138,12 @@ describe('in and out again', () => {
     expect((await exportCopy()).html).toBe(html)
   })
 
-  it('moves 1,000 books with 500 dog-ears', async () => {
-    const text = createCopy(1000, 500)
+  it('moves a library that takes several batches', async () => {
+    const text = createCopy(450, 250)
     const progress = await importCopy(text)
-    expect(progress.at(0)).toEqual({ done: 0, total: 1502 })
-    expect(progress.at(-1)).toEqual({ done: 1502, total: 1502 })
+    // Three batches of books, two of dog-ears and one of settings.
+    expect([...new Set(progress.map(({ done }) => done))]).toEqual([0, 200, 400, 450, 650, 700, 702])
+    expect(new Set(progress.map(({ total }) => total))).toEqual(new Set([702]))
     expect(contentOf(dataIn((await exportCopy()).html))).toStrictEqual(contentOf(JSON.parse(text) as OldCopy))
   })
 })
