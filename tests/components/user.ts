@@ -84,6 +84,10 @@ export const errorsOn = (page: Page) =>
     .findAll('[role=alert]')
     .map(({ element }) => textOf(element))
     .filter(Boolean)
+/** The places that a screen reader reads from by itself. It only does so when they were there before the words. */
+export const placesRead = (page: Page) => page.findAll('[role=status], [role=alert]').map(({ element }) => element)
+/** Nothing on the page can be used now. */
+export const isLocked = (page: Page) => page.findAll('main').some(({ element }) => element.closest('[inert]') !== null)
 /** The name of what has the keyboard. */
 export const keyboard = () => (document.activeElement ? nameOf(document.activeElement) : '')
 /** Whether the browser asks before the page is closed. */
@@ -104,6 +108,10 @@ export function coverOf(page: Page, title: string) {
 export async function openBook(page: Page, title: string) {
   await coverOf(page, title).trigger('click')
   await settle()
+}
+/** The name of a filter is followed by how many books it finds. */
+export async function filterBy(page: Page, name: string) {
+  await press(page, namesOf(page, 'button').find((one) => one.startsWith(name)) ?? name)
 }
 export const giveHeart = (page: Page, title: string) => press(page, bookshelf.book.heart(title))
 
