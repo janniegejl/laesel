@@ -35,6 +35,7 @@ const EXPECTED: Record<string, string[]> = {
   'src/components/atoms/missingFile.ts': ['boundaries/no-unknown-dependencies'],
   'src/components/atoms/computedImport.ts': [syntax],
   'src/components/atoms/globImport.ts': [syntax],
+  'src/router.ts': [syntax],
   'src/components/molecules/ImportsUpwards.vue': [layers],
   'src/components/NoLayer.vue': ['boundaries/no-unknown-files'],
   'src/logic/passesOnComponent.ts': [layers],

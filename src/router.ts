@@ -15,11 +15,11 @@ declare module 'vue-router' {
 
 export const router = createRouter({
   history: createWebHistory(),
+  // No page is loaded on demand: a tab that was open since before a new release would ask for a file that is gone, and
+  // she can be signed out without a connection. A rule in eslint/config.js keeps it so.
   routes: [
     { path: HOME, component: MyBookshelf },
-    // Not loaded when it is needed, as the others can be: she can be signed out without a connection.
     { path: SIGN_IN, name: 'sign-in', component: SignIn, meta: { isPublic: true } },
-    // Not loaded on demand: a tab that was open since before a new release would ask for a file that is gone.
     { path: ACCOUNT, component: AccountSettings },
     { path: '/:unknown(.*)*', redirect: HOME },
   ],

@@ -1,1 +1,1 @@
-export const router = 'router'
+export const router = () => import('./components/pages/UsesFirestore.vue')

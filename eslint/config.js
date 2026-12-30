@@ -125,6 +125,13 @@ const firebaseSyntax = [
 const GLOBAL_COMPONENT =
   'En komponent, der er fælles for hele appen, kan bruges uden import, og så ses det ikke, hvis et lag bruger et højere. Importér den der, hvor den bruges.'
 
+const LAZY_PAGE =
+  'Importér siden øverst i filen. En fane, der var åben før en ny udgivelse, ville ellers bede om en fil, der er væk. Kun siden med alle komponenter må vente, for den er ikke til brugerne.'
+
+const lazyPages = [
+  { selector: 'ImportExpression[source.value!="./components/pages/ComponentGallery.vue"]', message: LAZY_PAGE },
+]
+
 const HTML_WRITERS = `/^(${[
   'innerHTML',
   'outerHTML',
@@ -385,6 +392,10 @@ export function createConfig({ typed }) {
     onlyInData,
     ...ownRules,
     { files: app, rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...firebaseSyntax] } },
+    {
+      files: ['src/router.ts'],
+      rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...firebaseSyntax, ...lazyPages] },
+    },
     { files: ['src/data/**'], rules: { 'no-restricted-syntax': ['error', ...appSyntax] } },
     { files: ['src/**/*.vue'], rules: { 'vue/no-restricted-syntax': ['error', ...templateSyntax] } },
     { files: ['**/*.{js,mjs,cjs,jsx}'], rules: plainJavaScript },
