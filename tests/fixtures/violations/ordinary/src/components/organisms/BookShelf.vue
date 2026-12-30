@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useToast } from '../../composables/useToast'
 import type { Book } from '../../data/books'
 import { matches, sortBooks, type SortKey } from '../../logic/sortBooks'
 import { shelf } from '../../texts/shelf'
@@ -10,6 +11,7 @@ const props = defineProps<{ books: Book[]; failed?: boolean }>()
 const emit = defineEmits<{ open: [id: string]; retry: [] }>()
 
 const router = useRouter()
+const { showFailure } = useToast()
 const search = ref('')
 const sortKey = ref<SortKey>('title')
 const input = useTemplateRef<HTMLInputElement>('input')
@@ -21,7 +23,7 @@ const visible = computed(() =>
 )
 
 watch(search, async (value) => {
-  await router.replace({ query: value ? { q: value } : {} })
+  await router.replace({ query: value ? { q: value } : {} }).catch(showFailure)
 })
 
 async function clear() {

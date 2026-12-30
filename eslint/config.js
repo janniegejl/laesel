@@ -38,7 +38,10 @@ const app = ['src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx,vue}']
 /** Each layer may only import the layers before it. */
 const LAYERS = ['atoms', 'molecules', 'organisms', 'templates', 'pages']
 
-const OTHER_FOLDERS = ['data', 'design', 'logic', 'texts']
+const PLAIN_FOLDERS = ['data', 'design', 'logic', 'texts']
+/** What components share in Vue, such as the message at the bottom of the page. Without Firebase. */
+const SHARED_STATE = 'composables'
+const OTHER_FOLDERS = [...PLAIN_FOLDERS, SHARED_STATE]
 
 /** App.vue, main.ts and router.ts tie everything together, so they may import all of it. */
 const APP_FILE = { file: { categories: 'app' } }
@@ -77,6 +80,16 @@ const architecture = {
             from: { element: { type: OTHER_FOLDERS } },
             disallow: { to: [{ element: { type: LAYERS } }, APP_FILE] },
             message: 'Filer uden for src/components/ må ikke hente komponenter. Kun App.vue og router.ts må.',
+          },
+          {
+            from: { element: { type: ['atoms', 'molecules', ...PLAIN_FOLDERS] } },
+            disallow: { to: { element: { type: SHARED_STATE } } },
+            message: `Kun organisms, templates og pages må bruge src/${SHARED_STATE}/. Send værdien ind som prop.`,
+          },
+          {
+            from: { element: { type: SHARED_STATE } },
+            disallow: { to: { element: { type: ['design', SHARED_STATE] } } },
+            message: `Filer i src/${SHARED_STATE}/ må kun hente fra src/logic/, src/data/ og src/texts/.`,
           },
         ],
       },
