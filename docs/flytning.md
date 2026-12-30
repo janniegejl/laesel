@@ -275,13 +275,16 @@ Koden er prøvet på en Mac, men dette har ingen set virke endnu. Sæt hak, efte
 - [ ] Alle job i `checks.yml` er grønne på GitHubs maskiner (Linux). Se tiden, og skriv den i `docs/kontroller.md`.
 - [ ] Jobbet **Regler** installerer intet, før **Hvor pakkerne kommer fra** er grøn.
 - [ ] `qa.yml` må kalde `deploy.yml` på `main`, og `deploy.yml` må kalde `checks.yml` med rettigheden til CodeQL.
+- [ ] CodeQL kan sende sit svar til GitHub fra en pull request fra Dependabot og fra en kopi af repoet (fork), hvor rettighederne er mindre.
 - [ ] Uden miljøet `qa` springes udgivelsen over, og GitHub har ikke selv lavet miljøet.
 
 **Når låsene er sat**
 
+- [ ] `qa.yml` må stadig kalde `deploy.yml@main`, når **Require actions to be pinned to a full-length commit SHA** er slået til.
 - [ ] **Klar til main** kan vælges i låsen af `main` med **GitHub Actions** som kilde.
 - [ ] Forsøg 1, 2, 2b, 3, 4, 4b og 5.
 - [ ] Dependabots første pull request ændrer kun `package.json` og `package-lock.json`, og ingen af værktøjerne i `scripts/check-tools.json`.
+- [ ] SonarQubes log viser, at indstillingerne kommer fra `approved/sonar-project.properties`.
 - [ ] Med SonarQube slået til er jobbet **SonarQube** grønt med Lars' nøgle, også på en pull request fra Dependabot.
 - [ ] Et accepteret fund, der ikke står i `sonar-accepted.json` på `main`, gør jobbet rødt.
 
@@ -296,7 +299,10 @@ Koden er prøvet på en Mac, men dette har ingen set virke endnu. Sæt hak, efte
 **Ved den første release**
 
 - [ ] Forsøg 8, 8b, 8c, 9 og derefter 8d.
+- [ ] Google giver adgang ved den første release og ved den første tilbagerulning i produktion. De starter på hver sin måde (`release` og `workflow_dispatch`), og Googles betingelse skal passe på begge.
+- [ ] En tilbagerulning i produktion finder kørslen fra dengang, versionen blev udgivet, og afviser en release, der aldrig har været ude.
 - [ ] En release, der venter på godkendelse, kan afvises, og en tilbagerulning kan så komme til.
+- [ ] Se også, hvad der sker, når den ventende release **ikke** afvises først: om tilbagerulningen venter, og hvad der er ude, når begge er færdige.
 - [ ] Forsøg 10-13.
 
 ### Forsøg: at Google afviser andre
