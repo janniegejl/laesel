@@ -1,25 +1,15 @@
 // Runs a command while the emulators of the checks are open, and ends with its exit code.
+// The keeper starts the command, so it is also stopped when this program is.
 // node scripts/with-emulators.mjs --only=auth,firestore[,hosting] -- <command>
-import { spawn } from 'node:child_process'
-import {
-  Stop,
-  addressesOf,
-  clearEarlierRun,
-  getSet,
-  requireFreePorts,
-  requireTools,
-  startKeeper,
-} from './lib/emulators.mjs'
+import { Stop, clearEarlierRun, getSet, requireFreePorts, requireTools, startKeeper } from './lib/emulators.mjs'
 
 const EMULATORS = ['auth', 'firestore', 'hosting']
 
 let keeper
-let child
 let stopping = false
 
 function stop() {
   stopping = true
-  child?.kill('SIGTERM')
   keeper?.stop()
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop)
@@ -36,17 +26,6 @@ function readArguments(args) {
   return { only, command }
 }
 
-function runWith(set, [file, ...args]) {
-  return new Promise((done, fail) => {
-    child = spawn(file, args, { stdio: 'inherit', env: { ...process.env, ...addressesOf(set) } })
-    child.on('error', (error) => fail(new Stop(`Kommandoen ${file} kunne ikke køre: ${error.message}`)))
-    // Without a code it was stopped by a signal.
-    child.on('exit', (code) => done(code ?? 1))
-    // Without the emulators the rest of the command proves nothing.
-    keeper.ended.then(() => child.kill('SIGTERM'))
-  })
-}
-
 async function start() {
   const { only, command } = readArguments(process.argv.slice(2))
   const set = getSet('test')
@@ -54,19 +33,13 @@ async function start() {
   await clearEarlierRun(set)
   await requireFreePorts(set)
   if (stopping) return 1
-  keeper = startKeeper(set, only)
-  try {
-    if (!(await keeper.ready) || stopping) return 1
-    return await runWith(set, command)
-  } finally {
-    await keeper.stop()
-  }
+  keeper = startKeeper(set, only, command)
+  const code = await keeper.ended
+  return stopping ? 1 : code
 }
 
 try {
-  const code = await start()
-  const isClean = !stopping && (keeper === undefined || (await keeper.ended))
-  process.exitCode = code === 0 && !isClean ? 1 : code
+  process.exitCode = await start()
 } catch (error) {
   console.error(error instanceof Stop ? error.message : `Emulatorerne kunne ikke bruges.\n${error.stack}`)
   process.exitCode = 1

@@ -2,19 +2,16 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { runCommand } from './run-command.mjs'
 
-// Dates must be written the same way every time, and æ, ø and å in a path must stay readable.
-const LANGUAGE = { LC_ALL: '', LC_TIME: 'C', LC_CTYPE: process.platform === 'darwin' ? 'UTF-8' : 'C.UTF-8', TZ: 'UTC' }
+// So that æ, ø and å in a path stay readable.
+const LANGUAGE = { LC_ALL: '', LC_CTYPE: process.platform === 'darwin' ? 'UTF-8' : 'C.UTF-8' }
 
-/** Every program on the machine as { pid, parent, started, command }. */
+/** Every program on the machine as { pid, parent, command }. */
 export async function listProcesses() {
-  const wanted = 'pid=,ppid=,lstart=,command='
-  const result = await runCommand('ps', ['-axww', '-o', wanted], { env: LANGUAGE, timeout: 10_000 })
+  const result = await runCommand('ps', ['-axww', '-o', 'pid=,ppid=,command='], { env: LANGUAGE, timeout: 10_000 })
   if (!result.ok) throw new Error(`ps: ${result.problem ?? result.stderr}`)
   return result.stdout.split('\n').flatMap((line) => {
-    const [columns = '', pid, parent, started] = /^ *(\d+) +(\d+) (.{24})/.exec(line) ?? []
-    return pid
-      ? [{ pid: Number(pid), parent: Number(parent), started, command: line.slice(columns.length).trim() }]
-      : []
+    const [, pid, parent, command] = /^ *(\d+) +(\d+) (.*)/.exec(line) ?? []
+    return pid ? [{ pid: Number(pid), parent: Number(parent), command: command.trim() }] : []
   })
 }
 
@@ -25,13 +22,22 @@ export async function describeUserOf(port) {
   return pid ? ` (${name}, proces ${pid})` : ''
 }
 
+/** False when it has ended by itself in the meantime. */
 export function sendSignal(pid, signal) {
   try {
-    process.kill(pid, signal)
+    return process.kill(pid, signal)
   } catch (error) {
-    // It ended by itself in the meantime.
-    if (error.code !== 'ESRCH') throw error
+    // macOS answers EPERM for a group where everything has ended but is not cleared away yet.
+    if (error.code === 'ESRCH' || (error.code === 'EPERM' && pid < 0)) return false
+    throw error
   }
+}
+
+/** Stops a program that was started with `detached`, and everything it has started itself. */
+export async function stopGroup(pid) {
+  sendSignal(-pid, 'SIGTERM')
+  await waitUntil(() => !sendSignal(-pid, 0), { timeout: 3000, interval: 20 })
+  sendSignal(-pid, 'SIGKILL')
 }
 
 /** Asks until the answer is yes. False when that takes too long. */

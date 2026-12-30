@@ -1,12 +1,13 @@
 // Starts the real emulators, in throwaway copies of the project with free ports of their own.
 // Neither an open dev server nor the emulators of the checks are touched.
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, fork, spawn, type ChildProcess } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { openData, promoteData } from '../../scripts/lib/emulator-data.mjs'
 import { WEB_PORT, isPortTaken, portsOf } from '../../scripts/lib/emulators.mjs'
+import { toolPath } from '../../scripts/lib/tools.mjs'
 import { TEST_USER } from '../../scripts/seed.mjs'
 import { createProject, link, removeProjects, repo, run, write } from './project'
 
@@ -27,20 +28,36 @@ afterAll(() => {
 
 async function listen(port: number) {
   const server = createServer()
-  await new Promise<void>((done) => {
+  await new Promise<void>((done, fail) => {
+    server.on('error', fail)
     server.listen(port, '127.0.0.1', done)
   })
   return server
 }
 
-// Below the ports the system hands out to any program, which could take one between two starts.
-// Counting on means that two copies never get the same. The start differs between two runs.
-let nextPort = 20_000 + (process.pid % 100) * 100
+const PORTS_PER_RUN = 1000
+
+/**
+ * A block of ports for this run alone. It keeps the first one open, so another run takes another block.
+ * All are below the ports the system hands out to any program, which could take one between two starts.
+ */
+async function claimPorts() {
+  for (let first = 20_000; first < 32_000; first += PORTS_PER_RUN) {
+    const server = await listen(first).catch(() => undefined)
+    if (!server) continue
+    servers.push(server)
+    return first
+  }
+  throw new Error('every block of ports is in use')
+}
+const firstPort = await claimPorts()
+let nextPort = firstPort + 1
 
 async function findFreePorts(count: number) {
   const ports: number[] = []
   while (ports.length < count) {
     const port = nextPort++
+    if (port >= firstPort + PORTS_PER_RUN) throw new Error('this run has used all its ports')
     if (!(await isPortTaken(port))) ports.push(port)
   }
   return ports
@@ -88,6 +105,17 @@ function leftovers({ root }: Copy) {
     .filter((line) => line.includes(name))
 }
 
+/** The file with this name that a message points at. */
+function pathIn(output: string, name: string) {
+  const line = output.split('\n').find((found) => found.endsWith(`/${name}`))
+  if (!line) throw new Error(`${name} is not mentioned: ${output}`)
+  return line.trim()
+}
+
+function killOwn(copy: Copy, name: string) {
+  process.kill(Number.parseInt(leftovers(copy).find((line) => line.includes(name)) ?? '', 10), 'SIGKILL')
+}
+
 async function expectNothingLeft(copy: Copy) {
   await waitFor(() => leftovers(copy).length === 0)
   const ports = [copy.web, ...Object.values(copy.dev), ...Object.values(copy.test)] as number[]
@@ -111,7 +139,7 @@ async function startDev({ root }: Copy) {
   await Promise.race([
     waitFor(() => dev.output().includes('Klar:')),
     dev.ended.then(() => {
-      const log = join(root, '.cache', 'emulators', 'dev', 'emulators.log')
+      const log = join(root, '.emulator-data', 'work', 'emulators.log')
       throw new Error(`dev.mjs stopped: ${dev.output()}${existsSync(log) ? readFileSync(log, 'utf8') : ''}`)
     }),
   ])
@@ -228,6 +256,20 @@ describe('the saved test data', () => {
     if (expected) expect(current(folder)).toBe(expected)
   })
 
+  it('goes back to the previous copy when a file in the last one is damaged, and says so', async () => {
+    const folder = createData({ next: 'complete', previous: 'complete' })
+    writeFileSync(join(folder, 'next', 'books'), 'Emma, Persuasion')
+    await promoteData(folder)
+    cpSync(join(folder, 'current'), join(folder, 'previous'), { recursive: true })
+    writeFileSync(join(folder, 'current', 'books'), 'Emma')
+    const notices: string[] = []
+    const opened = await openData(folder, (notice: string) => notices.push(notice))
+    expect(opened).toBe(join(folder, 'current'))
+    expect(readFileSync(join(folder, 'current', 'books'), 'utf8')).toBe('Emma, Persuasion')
+    expect(readFileSync(join(folder, 'damaged', 'books'), 'utf8')).toBe('Emma')
+    expect(notices.join()).toContain('beskadiget')
+  })
+
   it('is not replaced by an empty database when it cannot be read', async () => {
     const folder = createData({ current: 'broken' })
     await expect(openData(folder)).rejects.toThrow('kan ikke læses')
@@ -267,19 +309,65 @@ describe.concurrent('with-emulators', () => {
     PATIENCE,
   )
 
-  it(
-    'leaves nothing behind when it is killed, and can start again at once',
-    async () => {
+  it.each([
+    ['never ends', 'SIGKILL', '', (file: string) => [process.execPath, file]],
+    ['runs behind a shell', 'SIGTERM', '', (file: string) => ['sh', '-c', `'${process.execPath}' '${file}'; true`]],
+    ['ignores the signal', 'SIGTERM', "process.on('SIGTERM', () => {})", (file: string) => [process.execPath, file]],
+  ] as const)(
+    'stops a command that %s, and can start again at once',
+    async (_, signal, extra, commandFor) => {
       const copy = await createCopy()
-      const waiting = [program, '--only=auth,firestore', '--', process.execPath, '-e']
-      const first = start(copy.root, [...waiting, 'console.log("started"); setTimeout(() => {}, 5000)'])
+      const waiting = [program, '--only=auth', '--']
+      write(copy.root, 'wait.mjs', `${extra}\nsetInterval(() => {}, 1000)\nconsole.log('started')`)
+      const first = start(copy.root, [...waiting, ...commandFor(join(copy.root, 'wait.mjs'))])
       await waitFor(() => first.output().includes('started'))
-      first.child.kill('SIGKILL')
-      expect((await run(copy.root, [...waiting, 'process.exit(0)'])).status).toBe(0)
+      first.child.kill(signal)
+      expect((await run(copy.root, [...waiting, process.execPath, '-e', ''])).status).toBe(0)
+      await waitFor(() => first.child.exitCode !== null || first.child.signalCode !== null)
+      expect(first.child.exitCode).toBe(signal === 'SIGKILL' ? null : 1)
       await expectNothingLeft(copy)
     },
     PATIENCE,
   )
+
+  it('stops the command when the emulators and their keeper are gone', async () => {
+    const copy = await createCopy()
+    write(copy.root, 'wait.mjs', "setInterval(() => {}, 1000)\nconsole.log('started')")
+    const { output, ended } = start(copy.root, [
+      ...[program, '--only=auth', '--', 'sh', '-c'],
+      `'${process.execPath}' '${join(copy.root, 'wait.mjs')}'; true`,
+    ])
+    await waitFor(() => output().includes('started'))
+    killOwn(copy, 'keeper.mjs')
+    expect(await ended).toBe(1)
+    await expectNothingLeft(copy)
+  })
+
+  it('explains that a command does not exist', async () => {
+    const copy = await createCopy()
+    const { status, stderr } = await run(copy.root, [program, '--only=auth', '--', 'no-such-command'])
+    expect([status, stderr]).toEqual([1, expect.stringContaining('Kommandoen no-such-command kunne ikke køre')])
+  })
+
+  it('keeps the logs of a failed start and says where they are', async () => {
+    const copy = await createCopy()
+    const java = dirname(toolPath('java', { target: join(copy.root, '.tools') }))
+    rmSync(join(copy.root, '.tools'))
+    mkdirSync(java, { recursive: true })
+    for (const file of ['firebase-emulators', 'java/.sha256']) {
+      symlinkSync(join(repo, '.tools', file), join(copy.root, '.tools', file))
+    }
+    const script =
+      '#!/bin/sh\ncase "$*" in *-version*) echo \'openjdk version "25.0.1"\' >&2; exit;; esac\necho Failed to init the HTTP server\nexit 1\n'
+    writeFileSync(join(java, 'java'), script, { mode: 0o755 })
+    const { status, stderr } = await run(copy.root, [program, '--only=firestore', '--', 'node'])
+    expect(status).toBe(1)
+    const log = pathIn(stderr, 'firestore-debug.log')
+    expect(readFileSync(log, 'utf8')).toContain('Failed to init the HTTP server')
+    // Still there after the next start.
+    expect((await run(copy.root, [program, '--only=auth', '--', process.execPath, '-e', ''])).status).toBe(0)
+    expect(readFileSync(log, 'utf8')).toContain('Failed to init the HTTP server')
+  })
 
   it.each([
     [['--only=auth'], 'Skriv kommandoen efter --'],
@@ -324,9 +412,10 @@ describe.concurrent('the dev server', () => {
       const checks = [process.execPath, '-e', '']
       const command = ['scripts/with-emulators.mjs', '--only=auth,firestore', '--', ...checks]
       expect((await run(copy.root, command)).status).toBe(0)
+      // Anyone may empty a cache, also while the app is open.
+      rmSync(join(copy.root, '.cache'), { recursive: true })
       expect(await stopDev(first)).toBe(0)
       await expectNothingLeft(copy)
-      expect(existsSync(join(copy.root, '.cache', 'dev.pid'))).toBe(false)
 
       const second = await startDev(copy)
       expect(await readTitle(copy.dev.firestore)).toBe('Emma')
@@ -342,6 +431,7 @@ describe.concurrent('the dev server', () => {
       const copy = await createCopy()
       const first = await startDev(copy)
       await saveTitle(copy.dev.firestore, 'Emma')
+      rmSync(join(copy.root, '.cache'), { recursive: true, force: true })
       const second = await startDev(copy)
       expect(await first.ended).toBe(0)
       expect(await readTitle(copy.dev.firestore)).toBe('Emma')
@@ -351,8 +441,7 @@ describe.concurrent('the dev server', () => {
       expect(await readTitle(copy.dev.firestore)).toBe('Persuasion')
 
       // Without its keeper nothing is saved, but nothing is left running either.
-      const keeper = leftovers(copy).find((line) => line.includes('keeper.mjs'))
-      process.kill(Number.parseInt(keeper ?? '', 10), 'SIGKILL')
+      killOwn(copy, 'keeper.mjs')
       expect(await third.ended).toBe(1)
       expect(third.output()).toContain('stoppede uventet')
       await expectNothingLeft(copy)
@@ -368,12 +457,47 @@ describe.concurrent('the dev server', () => {
       const saved = join(copy.root, '.emulator-data', 'current', 'firebase-export-metadata.json')
       expect(existsSync(saved)).toBe(true)
       const dev = await startDev(copy)
-      const database = leftovers(copy).find((line) => line.includes('cloud-firestore-emulator'))
-      process.kill(Number.parseInt(database ?? '', 10), 'SIGKILL')
+      killOwn(copy, 'cloud-firestore-emulator')
       expect(await stopDev(dev)).toBe(1)
       expect(dev.output()).toContain('Testdata blev ikke gemt')
+      expect(dev.output()).not.toMatch(/[{}]|message/)
+      expect(readFileSync(pathIn(dev.output(), 'emulators.log'), 'utf8')).toContain('"message"')
       expect(existsSync(saved)).toBe(true)
       await expectNothingLeft(copy)
+    },
+    PATIENCE,
+  )
+
+  it(
+    'stops and says so when the database ends by itself',
+    async () => {
+      const copy = await createCopy()
+      const dev = await startDev(copy)
+      killOwn(copy, 'cloud-firestore-emulator')
+      await waitFor(() => dev.child.exitCode !== null)
+      expect(dev.child.exitCode).toBe(1)
+      expect(dev.output()).toContain('Databasen stoppede uventet')
+      await expectNothingLeft(copy)
+    },
+    PATIENCE,
+  )
+
+  it(
+    'is not disturbed by a second keeper',
+    async () => {
+      const copy = await createCopy()
+      const dev = await startDev(copy)
+      await saveTitle(copy.dev.firestore, 'Emma')
+      const keeper = join(copy.root, 'scripts', 'lib', 'keeper.mjs')
+      const second = fork(keeper, ['dev', 'auth,firestore'], { cwd: copy.root, silent: true })
+      running.push(second)
+      const messages: unknown[] = []
+      second.on('message', (message) => messages.push(message))
+      await waitFor(() => second.exitCode !== null)
+      expect(messages).toEqual([{ notice: expect.stringContaining('i brug') as string }])
+      expect(await stopDev(dev)).toBe(0)
+      await stopDev(await startDev(copy))
+      expect(dev.output()).not.toContain('ikke gemt')
     },
     PATIENCE,
   )
@@ -401,21 +525,13 @@ describe.concurrent('the dev server', () => {
     expect(await isPortTaken(copy.dev.firestore)).toBe(true)
   })
 
-  it('does not stop a stranger that has got the number in the pid file', async () => {
-    const copy = await createCopy()
-    // It even has the same name, but it is not the one that wrote the file.
-    const stranger = start(copy.root, ['-e', 'setInterval(() => {}, 1000)', 'scripts/dev.mjs'])
-    write(copy.root, '.cache/dev.pid', `${stranger.child.pid}\nThu Jan  1 00:00:00 2026\n`)
-    servers.push(await listen(copy.dev.firestore))
-    await run(copy.root, ['scripts/dev.mjs'])
-    expect(stranger.child.exitCode ?? stranger.child.signalCode).toBeNull()
-  })
-
   it('does not stop a program that only mentions its files', async () => {
     const copy = await createCopy()
     const firebase = join(copy.root, 'node_modules', 'firebase-tools', 'lib', 'bin', 'firebase.js')
     const emulator = join(copy.root, '.tools', 'firebase-emulators', 'emulator.jar')
     const texts = [
+      ['scripts/dev.mjs'],
+      [join(copy.root, 'scripts', 'lib', 'keeper.mjs'), 'dev', 'auth,firestore'],
       [firebase, 'emulators:start', '--config', join(copy.root, 'firebase.json'), '--only', 'auth'],
       [emulator, '--port', String(copy.dev.firestore), 'x'],
       [join(copy.root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(copy.web), 'x'],
@@ -423,6 +539,6 @@ describe.concurrent('the dev server', () => {
     const strangers = texts.map((text) => start(copy.root, ['-e', 'setInterval(() => {}, 1000)', ...text]))
     servers.push(await listen(copy.dev.firestore))
     await run(copy.root, ['scripts/dev.mjs'])
-    expect(strangers.map(({ child }) => child.exitCode ?? child.signalCode)).toEqual([null, null, null])
+    expect(strangers.map(({ child }) => child.exitCode ?? child.signalCode)).toEqual(texts.map(() => null))
   })
 })

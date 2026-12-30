@@ -1,20 +1,31 @@
-// Owns the emulators, and for the open app also Vite. Started by startKeeper in emulators.mjs.
+// Owns the emulators and what runs with them: Vite or a command. Started by startKeeper in emulators.mjs.
 // It runs in the background and stops everything when it is asked to, and also when the program
 // that started it disappears. So nothing is left behind, and the test data is saved in both cases.
 import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { openSync, readFileSync } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { appendFileSync, existsSync, openSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import { delimiter, dirname, join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { seed } from '../seed.mjs'
 import { clearNext, openData, promoteData } from './emulator-data.mjs'
-import { PROJECT, firebaseCommand, getSet, isPortTaken, stopOrphans, VITE_PROGRAM } from './emulators.mjs'
-import { waitUntil } from './processes.mjs'
+import {
+  PROJECT,
+  VITE_PROGRAM,
+  addressesOf,
+  firebaseCommand,
+  getSet,
+  isPortTaken,
+  ownProcesses,
+  stopOrphans,
+} from './emulators.mjs'
+import { stopGroup, waitUntil } from './processes.mjs'
 import { projectRoot, toolPath } from './tools.mjs'
 
-const [name, only] = process.argv.slice(2)
+const [name, only, ...command] = process.argv.slice(2)
 const set = getSet(name)
 const log = join(set.folder, 'emulators.log')
+// After a failure the folder gets this name, so the next start does not remove the explanation.
+const failedFolder = `${set.folder}-failed`
 
 let stopping = false
 const stopAsked = new Promise((done) => {
@@ -35,42 +46,57 @@ const tell = (message) =>
     else done()
   })
 
-/** Starts a program. `ended` never fails, also when the program could not start. */
-function launch(args, options) {
-  const child = spawn(process.execPath, args, options)
+/** For the end of a message. The files get their new place before it is shown. */
+function showLogs(detail = '') {
+  if (!existsSync(set.folder)) return ''
+  appendFileSync(log, `\n${detail}\n`)
+  const files = readdirSync(set.folder).filter((file) => file.endsWith('.log'))
+  return ['Vis Claude:', ...files].join(`\n  ${failedFolder}/`)
+}
+
+/** Starts a program in a group of its own. `ended` never fails, also when the program could not start. */
+function launch(file, args, options) {
+  const child = spawn(file, args, { detached: true, ...options })
   const program = { child, hasEnded: false }
-  program.ended = once(child, 'exit')
-    .catch(() => {})
-    .then(() => {
-      program.hasEnded = true
-    })
+  const end = (result) => Object.assign(program, result, { hasEnded: true })
+  program.ended = new Promise((done) => {
+    // Without a code it was stopped by a signal.
+    child.once('exit', (code) => done(end({ code: code ?? 1 })))
+    child.once('error', (error) => done(end({ error })))
+  })
   return program
 }
 
 async function waitForStart(program, isReady, problem) {
   const isStarted = await waitUntil(async () => stopping || program.hasEnded || (await isReady()), { timeout: 60_000 })
-  if (!stopping && (!isStarted || program.hasEnded)) throw new Error(problem)
+  if (!stopping && (!isStarted || program.hasEnded)) throw new Error(problem())
 }
 
+let isAlone = false
 let firebase
-let vite
+// Vite or the command.
+let app
 // Only then may the content of the emulators replace the saved data.
 let isDataLoaded = false
 
 async function startEmulators() {
+  const other = (await ownProcesses(set)).keepers.find(({ pid }) => pid !== process.pid)
+  if (other) throw new Error(`Emulatorerne er i brug af en anden kørsel (proces ${other.pid}). Prøv igen bagefter.`)
+  if (stopping) return
+  isAlone = true
   await rm(set.folder, { recursive: true, force: true })
   await mkdir(join(set.folder, 'tmp'), { recursive: true })
-  const saved = set.data && (await openData(set.data))
+  const saved = set.data && (await openData(set.data, (notice) => tell({ notice })))
   if (stopping) return
   const start = ['emulators:start', '--project', PROJECT, '--config', set.config, '--only', only]
   const { args, env } = firebaseCommand([...start, ...(saved ? ['--import', saved] : [])], set.folder)
   // The project's own Java, whatever else is on the machine.
   env.PATH = `${dirname(toolPath('java'))}${delimiter}${process.env.PATH}`
   const output = openSync(log, 'a')
-  firebase = launch(args, { cwd: set.folder, env, stdio: ['ignore', output, output] })
+  firebase = launch(process.execPath, args, { cwd: set.folder, env, stdio: ['ignore', output, output] })
   // The ports answer before saved logins are read, so this line is the only safe sign.
   const isReady = () => readFileSync(log, 'utf8').includes('All emulators ready!')
-  await waitForStart(firebase, isReady, `Emulatorerne kunne ikke starte. Se ${log}`)
+  await waitForStart(firebase, isReady, () => `Emulatorerne kunne ikke starte. ${showLogs()}`)
   if (stopping) return
   if (set.data && !saved) await seed(set.ports.auth)
   isDataLoaded = true
@@ -78,24 +104,40 @@ async function startEmulators() {
 
 async function startVite() {
   const args = [VITE_PROGRAM, '--port', String(set.web), '--strictPort', '--host', '127.0.0.1', '--logLevel', 'warn']
-  vite = launch(args, { cwd: projectRoot, stdio: ['ignore', 'inherit', 'inherit'] })
-  await waitForStart(vite, () => isPortTaken(set.web), 'Appen kunne ikke starte. Se fejlen ovenfor.')
+  app = launch(process.execPath, args, { cwd: projectRoot, stdio: ['ignore', 'inherit', 'inherit'] })
+  const isReady = () => isPortTaken(set.web)
+  await waitForStart(app, isReady, () => 'Appen kunne ikke starte. Se fejlen ovenfor.')
+}
+
+/** Java can end alone without Firebase stopping. Three times in a row, as a busy machine can be slow once. */
+async function waitForDatabaseEnd() {
+  let missed = 0
+  while (missed < 3) {
+    await sleep(1000)
+    missed = (await isPortTaken(set.ports.firestore)) ? 0 : missed + 1
+  }
 }
 
 async function run() {
   await startEmulators()
   if (stopping) return
+  const [file, ...args] = command
   if (set.web) await startVite()
+  else app = launch(file, args, { stdio: 'inherit', env: { ...process.env, ...addressesOf(set) } })
   if (stopping) return
-  await tell({ ready: true })
-  const programs = [firebase, vite].filter(Boolean)
-  await Promise.race([stopAsked, ...programs.map((program) => program.ended)])
-  if (!stopping) throw new Error(`Appen eller emulatorerne stoppede uventet. Se ${log}`)
+  await tell({ group: app.child.pid })
+  const problem = await Promise.race([
+    stopAsked,
+    app.ended.then(() => set.web && 'Appen stoppede uventet.'),
+    firebase.ended.then(() => 'Emulatorerne stoppede uventet.'),
+    ...(only.includes('firestore') ? [waitForDatabaseEnd().then(() => 'Databasen stoppede uventet.')] : []),
+  ])
+  if (app.error) throw new Error(`Kommandoen ${file} kunne ikke køre: ${app.error.message}`)
+  if (problem && !stopping) throw new Error(`${problem} ${showLogs()}`)
 }
 
 async function save() {
   const path = await clearNext(set.data)
-  await mkdir(set.data, { recursive: true })
   // Not Firebase's own export at exit: it removes the old copy first and hides errors.
   const answer = await fetch(`http://127.0.0.1:${set.ports.hub}/_admin/export`, {
     method: 'POST',
@@ -107,15 +149,9 @@ async function save() {
   await promoteData(set.data)
 }
 
-async function stopVite() {
-  vite.child.kill('SIGTERM')
-  await waitUntil(() => vite.hasEnded, { timeout: 3000, interval: 20 })
-  vite.child.kill('SIGKILL')
-}
-
 /** Every step runs, also when one before it failed. */
 const problems = []
-async function attempt(step, explain) {
+async function attempt(step, explain = (error) => error.message) {
   try {
     await step()
   } catch (error) {
@@ -123,23 +159,24 @@ async function attempt(step, explain) {
   }
 }
 
-await attempt(
-  () => Promise.race([run(), stopAsked]),
-  (error) => error.message,
-)
+await attempt(() => Promise.race([run(), stopAsked]))
 stopping = true
-if (vite) await attempt(stopVite, (error) => error.message)
+if (app?.child.pid) await attempt(() => stopGroup(app.child.pid))
 if (set.data && isDataLoaded) {
-  await attempt(save, (error) => `Testdata blev ikke gemt. Den forrige kopi er bevaret. (${error.message})`)
+  const problem = 'Testdata blev ikke gemt. Det, der var gemt før, er der stadig.'
+  await attempt(save, (error) => `${problem} ${showLogs(error.stack)}`)
 }
 // Everything worth keeping is saved, and Firebase has no other state, so it is stopped at once.
 if (firebase) {
   firebase.child.kill('SIGKILL')
   await firebase.ended
 }
-await attempt(
-  () => stopOrphans(set),
-  (error) => error.message,
-)
-for (const problem of problems) await tell({ problem })
-process.exit(problems.length === 0 ? 0 : 1)
+await attempt(() => stopOrphans(set))
+if (problems.length > 0 && isAlone && existsSync(set.folder)) {
+  await rm(failedFolder, { recursive: true, force: true })
+  await rename(set.folder, failedFolder)
+}
+for (const problem of problems) await tell({ notice: problem })
+// How Vite ended says nothing about the data.
+const code = set.web ? 0 : (app?.code ?? 1)
+process.exit(problems.length > 0 ? 1 : code)

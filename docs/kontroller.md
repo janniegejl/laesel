@@ -3,7 +3,7 @@
 ## Den hurtige og den fulde kontrol
 
 - **`npm run check:quick`** ser på typerne, leder efter skjulte filer og kører appens egne tests. Den tager 1-2 sekunder.
-- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 25 sekunder. De fleste går med at starte og stoppe emulatorerne. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
+- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 35 sekunder. De fleste går med at starte og stoppe emulatorerne. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
 - **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
 - **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
@@ -12,13 +12,14 @@
 ## Appen på Mac'en med øvelogin og øvedatabase
 
 - **Start:** `npm run dev`. Appen åbner på http://localhost:5173. Øveloginet er Anna (anna@example.com); adgangskoden står i `scripts/seed.mjs` og virker kun her.
-- **Stop:** Ctrl+C, eller stop forhåndsvisningen i Claude. Testdata gemmes i `.emulator-data/current`, og kopien før ligger i `.emulator-data/previous`. En ny kopi tages først i brug, når den er hel.
+- **Stop:** Ctrl+C, eller stop forhåndsvisningen i Claude. Testdata gemmes i `.emulator-data/current`, og kopien før ligger i `.emulator-data/previous`. En ny kopi tages først i brug, når den er hel. Er den nyeste kopi beskadiget, åbnes den før, og `npm run dev` siger det. Den beskadigede flyttes til `.emulator-data/damaged`.
 - **Startes den to gange,** gemmer og stopper den første, og den nye tager over.
 - **Stop Læsel, før Mac'en slukkes eller genstartes.** Stoppes alle programmerne på én gang, går det tabt, der er lavet siden sidste stop. Den sidst gemte kopi bevares, og næste start rydder selv op.
-- **Brat stop:** Lukkes kun `npm run dev` brat, gemmes testdata alligevel.
+- **Brat stop:** Lukkes kun `npm run dev` brat, gemmes testdata alligevel. Stopper databasen af sig selv, stopper Læsel også og siger det. Så går det tabt, der er lavet siden sidste stop.
+- **Mappen `.cache/`** må slettes når som helst, også mens Læsel kører. `.emulator-data/` må ikke.
 - **Port optaget:** Er det et andet program, står dets navn og nummer i beskeden. Det bliver aldrig stoppet af `npm run dev`.
-- **Fejl:** Se `.cache/emulators/dev/emulators.log`.
-- **Kontrollerne** har deres egne emulatorer på andre porte og rører ikke øvedatabasen: `node scripts/with-emulators.mjs --only=auth,firestore -- <kommando>`.
+- **Fejl:** Beskeden viser, hvor logfilerne ligger. Efter en fejl er det `.emulator-data/work-failed/` for appen og `.cache/emulators/test-failed/` for kontrollerne. De bliver der til næste fejl. Mens Læsel kører, er det `.emulator-data/work/emulators.log`.
+- **Kontrollerne** har deres egne emulatorer på andre porte og rører ikke øvedatabasen: `node scripts/with-emulators.mjs --only=auth,firestore -- <kommando>`. Kommandoen og alt, den har startet, stoppes sammen med emulatorerne, senest efter 3 sekunder.
 
 Prøvet 2026-12-30 på Mac'en fra forsøgene nedenfor:
 

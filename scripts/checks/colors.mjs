@@ -23,8 +23,8 @@ const HEX = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/gi
 const BEFORE_OTHER_USE = [
   /[\w&]$/,
   /href=["']$/i,
-  // Only on these two is "to" a place. On our own components it can be a colour.
-  /<(?:Teleport|RouterLink|router-link)\s(?:[^<>"']|"[^"]*"|'[^']*')*\bto=["']$/i,
+  // Only on these is "to" a place. On our other components it can be a colour.
+  /<(?:Teleport|component|[\w-]*Link)\s(?:[^<>"']|"[^"]*"|'[^']*')*\bto=["']$/i,
   /hash:\s*["']$/,
   /url\(["']?$/i,
   // querySelector<HTMLElement>('main #add')

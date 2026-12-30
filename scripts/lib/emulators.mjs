@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { readFileSync, statSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join } from 'node:path'
-import { describeUserOf, listProcesses, sendSignal, waitUntil } from './processes.mjs'
+import { describeUserOf, listProcesses, sendSignal, stopGroup, waitUntil } from './processes.mjs'
 import { isInstalled, projectRoot } from './tools.mjs'
 
 export const PROJECT = 'demo-laesel'
@@ -30,15 +30,13 @@ export function portsOf(configFile) {
   }
 }
 
-function describeSet(name, configFile, others) {
-  const config = join(projectRoot, configFile)
-  // Logs and temporary files. Firebase leaves some where it is started.
-  return { name, config, ports: portsOf(config), folder: join(projectRoot, '.cache', 'emulators', name), ...others }
-}
-
 export function getSet(name) {
-  if (name === 'test') return describeSet(name, 'firebase.test.json')
-  return describeSet(name, 'firebase.json', { data: join(projectRoot, '.emulator-data'), web: WEB_PORT })
+  const isDev = name === 'dev'
+  const config = join(projectRoot, isDev ? 'firebase.json' : 'firebase.test.json')
+  const data = isDev && join(projectRoot, '.emulator-data')
+  // For logs and temporary files. An export passes through it, so for the app it is not in a cache.
+  const folder = data ? join(data, 'work') : join(projectRoot, '.cache', 'emulators', name)
+  return { name, config, data, folder, ports: portsOf(config), web: isDev && WEB_PORT }
 }
 
 /** The Firestore emulator that the installed firebase-tools uses, so its version is pinned with it. */
@@ -122,7 +120,7 @@ function isNodeRunning(command, file) {
 }
 
 /** This set's own programs. Each is known by full paths in this project, which no stranger has. */
-async function ownProcesses({ name, config, ports }) {
+export async function ownProcesses({ name, config, ports }) {
   const isKeeper = ({ command }) => isNodeRunning(command, `${KEEPER} ${name}`)
   const isFirebase = ({ command }) => isNodeRunning(command, FIREBASE_PROGRAM) && command.includes(` ${config} `)
   const isDatabase = ({ command }) =>
@@ -162,35 +160,31 @@ export async function clearEarlierRun(set) {
   await stopOrphans(set)
 }
 
-/** Starts keeper.mjs. `ready` becomes false if it ends before the emulators are ready. */
-export function startKeeper(set, only) {
-  const keeper = fork(KEEPER, [set.name, only], {
-    cwd: projectRoot,
+/** Starts keeper.mjs, also with a command. `ended` gives the command's exit code, or 1 after a failure. */
+export function startKeeper(set, only, command = []) {
+  const keeper = fork(KEEPER, [set.name, only, ...command], {
     // Otherwise options given to this program would hide the keeper from ownProcesses.
     execArgv: [],
     // In a group of its own, so Ctrl+C or a sudden stop of this program does not reach it.
     detached: true,
-    stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+    stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
   })
-  let failed = false
+  let group
   // The channel closes after the last message, so nothing it says is lost.
   const ended = Promise.all([once(keeper, 'exit'), once(keeper, 'disconnect')]).then(async ([[code]]) => {
-    if (code !== null) return !failed
+    if (code !== null) return code
     console.error('Emulatorerne stoppede uventet. Det nyeste er ikke gemt.')
+    if (group) await stopGroup(group)
     await stopOrphans(set)
-    return false
+    return 1
   })
   const ready = new Promise((done) => {
-    keeper.on('message', ({ problem }) => {
-      if (problem) {
-        failed = true
-        console.error(problem)
-      } else done(true)
+    keeper.on('message', ({ notice, group: started }) => {
+      if (notice) console.error(notice)
+      group ??= started
+      if (started) done(true)
     })
-    keeper.on('exit', (code) => {
-      failed ||= code !== 0
-      done(false)
-    })
+    keeper.on('exit', () => done(false))
   })
   const stop = () => {
     if (keeper.connected) keeper.send('stop', () => {})

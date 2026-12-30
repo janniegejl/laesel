@@ -3,6 +3,7 @@ import { RouterLink } from 'vue-router'
 import { shelf } from '../../texts/shelf'
 import AppButton from '../atoms/AppButton.vue'
 import BookIcon from '../atoms/BookIcon.vue'
+import BookLink from '../atoms/BookLink.vue'
 
 const props = defineProps<{ id: string; title: string; rating?: number; compact?: boolean }>()
 defineSlots<{ add(): unknown; fade(scope: { item: string }): unknown }>()
@@ -17,6 +18,8 @@ const palette = { gold: 'var(--accent)' }
     <AppButton kind="quiet" :label="shelf.retry"><template #icon>+</template></AppButton>
     <span v-if="rating">{{ '★'.repeat(rating) }} {{ rating }}/5 · 100 %</span>
     <RouterLink v-if="id > ''" class="add" to="#add">{{ shelf.heading }}</RouterLink>
+    <component :is="id ? RouterLink : 'span'" to="#add">{{ shelf.heading }}</component>
+    <BookLink id="shelf" to="#add">{{ shelf.heading }}</BookLink>
     <Teleport to="#add"><input type="file" accept="image/*" /></Teleport>
     <small>{{ rating ? `${rating}/5` : '–' }}</small>
     <input type="text" autocomplete="off" inputmode="numeric" pattern="[0-9]+" />
