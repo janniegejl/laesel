@@ -1,6 +1,6 @@
 // The app's own connection, and others beside it: another tab, and one that may do everything.
 import { setTimeout as sleep } from 'node:timers/promises'
-import { doc, getDoc, setDoc, type Firestore } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, setDoc, type Firestore } from 'firebase/firestore'
 import { expect, vi } from 'vitest'
 import { useAuth } from '../../src/data/auth'
 import { openDatabase } from '../rules/database'
@@ -39,6 +39,16 @@ export async function onServer(uid: string, path: string): Promise<unknown> {
     data = found.data()
   })
   return data
+}
+
+/** Every document in one of the user's collections on the server, by its name. */
+export async function allOnServer(uid: string, name: string): Promise<Record<string, unknown>> {
+  let found: Record<string, unknown> = {}
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const { docs } = await getDocs(collection(context.firestore() as unknown as Firestore, `users/${uid}/${name}`))
+    found = Object.fromEntries(docs.map((document) => [document.id, document.data()]))
+  })
+  return found
 }
 
 export const eventually = (check: () => void | Promise<void>) => vi.waitFor(check, { timeout: 15_000, interval: 20 })

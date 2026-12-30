@@ -12,6 +12,15 @@ export type AppErrorCode =
   | 'signed-out'
   | 'invalid-book'
   | 'book-not-found'
+  | 'other-account'
+  | 'unsaved-changes'
+  | 'not-a-copy'
+  | 'copy-too-large'
+  | 'import-interrupted'
+  | 'records-refused'
+  | 'copy-failed'
+  | 'too-much-unreadable'
+  | 'deletion-interrupted'
   | 'unknown'
 
 export class AppError extends Error {

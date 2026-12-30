@@ -42,7 +42,7 @@ type Report = Pick<CopyContent, 'rejected' | 'setAside'>
 const LABEL_LENGTH = 100
 
 /** Enough of a text to recognise a record by, without cutting an emoji or a letter with an accent in half. */
-function toLabel(value: unknown): string {
+export function toLabel(value: unknown): string {
   const text = toText(value)
   if (typeof text !== 'string') return ''
   if (text.length <= LABEL_LENGTH) return text

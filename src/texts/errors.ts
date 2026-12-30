@@ -16,6 +16,22 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
   'signed-out': 'Du er ikke logget ind længere. Log ind, og prøv igen.',
   'invalid-book': 'Bogen blev ikke gemt, fordi noget i den ikke kan bruges. Tjek felterne, og prøv igen.',
   'book-not-found': 'Bogen er ikke på reolen længere. Den kan være slettet et andet sted.',
+  'other-account': 'Du valgte en anden konto end den, du er logget ind med. Der er ikke slettet noget. Prøv igen.',
+  'unsaved-changes': 'Dine seneste rettelser er ikke gemt endnu. Tjek nettet, vent, til de er gemt, og prøv igen.',
+  'not-a-copy': 'Den fil kan vi ikke læse. Vælg en kopi, du har gemt fra Læsel.',
+  'copy-too-large':
+    'Kopien indeholder mere, som Læsel ikke kender, end der er plads til. Der er ikke gemt noget, for så ville det gå tabt. Gem filen, og få hjælp til den.',
+  'import-interrupted':
+    'Kopien nåede ikke at komme helt ind. Det, der er gemt, bliver stående. Tjek nettet, og læg den samme fil ind igen, så kommer resten med.',
+  // The page adds the names from RefusedRecordsError, with `refusedRows` in src/texts/copy.ts.
+  'records-refused': 'Noget fra kopien kunne ikke gemmes. Alt det andet er gemt.',
+  'copy-failed':
+    'Kopien blev ikke lavet, fordi den ikke kunne læses igen. Dine bøger er urørte. Prøv igen, eller få hjælp.',
+  // The page adds the number from TooMuchUnreadableError, with `tooMuchUnreadable` in src/texts/copy.ts.
+  'too-much-unreadable':
+    'Kopien blev ikke lavet, fordi der ikke er plads i den til alt det, Læsel ikke kan vise. Intet er slettet. Få hjælp, før du stoler på en ældre kopi.',
+  'deletion-interrupted':
+    'Sletningen blev ikke færdig, og noget kan allerede være slettet. Tjek nettet, og slet kontoen igen.',
   unknown: 'Noget gik galt hos os. Genindlæs siden, og prøv igen.',
 }
 
