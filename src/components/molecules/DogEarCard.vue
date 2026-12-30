@@ -11,13 +11,16 @@ defineProps<{
   /** It was folded a moment ago, and lights up. */
   isNew?: boolean
 }>()
-const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: [] }>()
+const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; openBook: [] }>()
 </script>
 
 <template>
   <article class="dog-ear-card" :class="{ fresh: isNew }">
     <p class="book">
-      <strong>{{ title }}</strong> <span v-if="dogEar.page">({{ dogEar.page }})</span>
+      <button type="button" class="link" :aria-label="texts.openBook(title)" @click="emit('openBook')">
+        {{ title }}
+      </button>
+      <span v-if="dogEar.page">({{ dogEar.page }})</span>
       <span v-if="isNew" class="told">{{ texts.justFolded }}</span>
     </p>
     <p v-if="dogEar.kind === 'character'" class="name">{{ dogEar.characterName }}</p>
@@ -82,9 +85,20 @@ p {
   font: var(--text-micro);
 }
 
-.book strong {
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-weight: 700;
+  text-align: left;
   text-transform: uppercase;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
 }
 
 .told {

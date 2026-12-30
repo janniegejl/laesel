@@ -164,9 +164,10 @@ export const gallery = {
     cancel: 'Behold',
   },
   dogEar: {
-    name: 'DogEarCard og DogEarForm',
-    about: 'Et æseløre, og bogsiden det skrives på. Det foldede hjørne gemmer.',
+    name: 'Æselører',
+    about: 'Kortet, bogsiden det skrives på, og delene på siden Æselører.',
     text: 'Havet svarede ikke.',
+    search: 'Søg i alle',
   },
   bookForm: {
     name: 'AppDialog og BookForm',

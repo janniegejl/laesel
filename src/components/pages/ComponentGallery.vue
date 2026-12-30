@@ -6,7 +6,7 @@ import { ICONS, type IconName } from '../../design/icons'
 import type { BookDraft } from '../../logic/bookForm'
 import { EMPTY_DRAFT } from '../../logic/dogEars'
 import type { SortOrder } from '../../logic/shelf'
-import type { StoredBook } from '../../logic/types'
+import type { DogEar, StoredBook } from '../../logic/types'
 import type { Reading } from '../../logic/years'
 import { bookForm } from '../../texts/bookForm'
 import { bookshelf } from '../../texts/bookshelf'
@@ -28,16 +28,24 @@ import BookCover from '../molecules/BookCover.vue'
 import BookSpine from '../molecules/BookSpine.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
 import DogEarCard from '../molecules/DogEarCard.vue'
+import FloatingFold from '../molecules/FloatingFold.vue'
 import EmptyState from '../molecules/EmptyState.vue'
+import MiniCover from '../molecules/MiniCover.vue'
 import PaperList from '../molecules/PaperList.vue'
+import SearchField from '../atoms/SearchField.vue'
 import SearchAndSort from '../molecules/SearchAndSort.vue'
 import SortMenu from '../molecules/SortMenu.vue'
 import YearPicker from '../molecules/YearPicker.vue'
 import AppDialog from '../organisms/AppDialog.vue'
 import BookForm from '../organisms/BookForm.vue'
+import BookStrip from '../organisms/BookStrip.vue'
 import BookShelf from '../organisms/BookShelf.vue'
+import FavoriteQuotes from '../organisms/FavoriteQuotes.vue'
+import DogEarCollection from '../organisms/DogEarCollection.vue'
 import DogEarForm from '../organisms/DogEarForm.vue'
+import CharacterGallery from '../organisms/CharacterGallery.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
+import LargeQuote from '../organisms/LargeQuote.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
 import TopMenu from '../organisms/TopMenu.vue'
 
@@ -61,6 +69,17 @@ const bookClub = ref(false)
 const pill = ref(true)
 const stars = ref(3)
 const dogEarDraft = ref({ ...EMPTY_DRAFT })
+const dogEarSearch = ref('')
+const dogEarBook = ref('')
+const exampleBooks: StoredBook[] = [{ id: 'example', title: texts.bookTitles.short, status: 'read' }]
+const exampleQuote: DogEar = {
+  id: 'example',
+  bookId: 'example',
+  kind: 'quote',
+  text: texts.dogEar.text,
+  isFavorite: true,
+}
+const examplePeople = [{ bookId: 'example', name: texts.bookAuthors[0], notes: [], quotes: 1 }]
 const longText = ref<string>(texts.long.word)
 const longChoice = ref('long')
 
@@ -398,6 +417,26 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
             is-new
           />
           <DogEarForm v-model="dogEarDraft" :books="[]" :saved="[]" />
+          <SearchField v-model="dogEarSearch" :label="texts.dogEar.search" :placeholder="texts.dogEar.search"
+            ><AppIcon name="search" :size="20"
+          /></SearchField>
+          <BookStrip v-model="dogEarBook" :books="exampleBooks" />
+          <MiniCover :book="exampleBooks[0]!" />
+          <LargeQuote :dog-ear="exampleQuote" :book="exampleBooks[0]!" has-others />
+          <CharacterGallery :people="examplePeople" :titles="new Map([['example', titles.short]])" />
+          <FavoriteQuotes :books="exampleBooks" :dog-ears="[exampleQuote]" />
+          <DogEarCollection
+            book=""
+            year="all"
+            query=""
+            :books="exampleBooks"
+            :dog-ears="[exampleQuote]"
+            new-id=""
+            draw=""
+            :narrow="false"
+          />
+          <!-- It floats over the page, so it is held in a box of its own here. -->
+          <div class="floating"><FloatingFold /></div>
         </section>
 
         <section>
@@ -617,6 +656,12 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
 </template>
 
 <style scoped>
+.floating {
+  position: relative;
+  height: 120px;
+  transform: translateZ(0);
+}
+
 .gallery {
   max-width: 1240px;
   margin-inline: auto;
