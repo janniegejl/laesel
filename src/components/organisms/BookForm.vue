@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import {
   changesToSave,
   chooseStatus,
@@ -50,14 +50,14 @@ const props = defineProps<{
   draft?: BookDraft
   /** The books on the shelf, for suggestions and for seeing that a book is there already. */
   books?: readonly StoredBook[]
+  /** Start in the field of the summary, when she came to write it. */
+  startsAtSummary?: boolean
 }>()
 const emit = defineEmits<{
   /** Only the fields that are different from the stored book. One she has emptied is undefined. */
   save: [changes: Partial<StoredBook>]
   /** She has said yes to deleting the book. */
   remove: []
-  /** Read it again. Only when nothing waits to be saved. */
-  readAgain: []
   /** The book she is adding is on the shelf, and she would rather go on with that one. */
   useExisting: [id: string, how: 'readAgain' | 'show' | 'begin']
   /** Dirty when there is something that would be lost. */
@@ -148,9 +148,11 @@ async function changeYear() {
   lookAtDates()
   inputOf('finished')?.focus()
 }
-const canReadAgain = computed(
-  () => stored.value?.status === 'read' && !isDraftDirty(draftToKeep(current.value, unfinished.value)),
-)
+onMounted(async () => {
+  // After the dialog around has put the keyboard in the first field.
+  await nextTick()
+  if (props.startsAtSummary) inputOf('summary')?.focus()
+})
 const onShelf = () => props.books ?? []
 const toItems = (field: 'author' | 'country') =>
   suggestionsFor(onShelf(), field, values.value[field]).map(({ value, count }) => ({
@@ -340,9 +342,6 @@ const look = computed(() => coverLook(preview.value))
         <template #icon><AppIcon name="restart" /></template>
       </OptionToggle>
     </div>
-
-    <!-- Only when nothing waits to be saved, since the form is left. -->
-    <AppButton v-if="canReadAgain" variant="ghost" @click="emit('readAgain')">{{ texts.readAgain }}</AppButton>
 
     <!-- Not type="number": there the browser gives "312,5" and "abc" as empty, and the number would be deleted. -->
     <div class="two">

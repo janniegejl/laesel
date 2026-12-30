@@ -7,6 +7,7 @@ import type { StoredBook } from '../../src/logic/types'
 import { account } from '../../src/texts/account'
 import { auth } from '../../src/texts/auth'
 import { bookForm } from '../../src/texts/bookForm'
+import { common } from '../../src/texts/common'
 import { bookshelf as texts } from '../../src/texts/bookshelf'
 import { libraryProblems } from '../../src/texts/errors'
 import { layout } from '../../src/texts/layout'
@@ -88,7 +89,12 @@ const write = async (title: string, text: string) => {
 /** Then what she wrote is only in the message with Fortryd. */
 const writeAndLeave = async (title: string, text: string) => {
   await write(title, text)
+  await leaveForm()
+}
+/** The form leads back to the view of the book, and that leads back to the shelf. */
+const leaveForm = async () => {
   await press(app, bookForm.cancel)
+  if (has(app, 'button', common.back)) await press(app, common.back)
 }
 const tell = async (message: string) => {
   toast.show(message)
@@ -110,9 +116,14 @@ describe('the shelf with only some of the books', () => {
   })
 })
 
-describe('reading a book again', () => {
-  it('keeps the old reading, and Fortryd puts the book back as it was', async () => {
-    await openBook(app, HAVEN)
+describe('the view of a read book', () => {
+  const view = async () => {
+    await coverOf(app, HAVEN).trigger('click')
+    await settle()
+  }
+
+  it('reads it again, keeping the old reading, and Fortryd puts the book back as it was', async () => {
+    await view()
     await press(app, bookForm.readAgain)
     const [again] = stored.value
     expect([again?.status, again?.currentPage, again?.previousReads]).toEqual([
@@ -125,9 +136,27 @@ describe('reading a book again', () => {
     expect([before?.status, before?.finished, before?.previousReads]).toEqual(['read', '2026-02-01', undefined])
   })
 
-  it('is not offered while something in the form is not saved', async () => {
-    await write(HAVEN, THOUGHT)
-    expect(has(app, 'button', bookForm.readAgain)).toBe(false)
+  it('asks before the book is deleted', async () => {
+    await view()
+    await press(app, bookForm.delete.button)
+    expect(booksOn(app)).toContain(HAVEN)
+    await press(app, bookForm.delete.confirm)
+    expect(booksOn(app)).toEqual([FYRET])
+  })
+
+  it('is there again when the form is left', async () => {
+    await view()
+    await press(app, texts.view.edit)
+    expect(isFormOpen()).toBe(true)
+    await press(app, bookForm.cancel)
+    expect(has(app, 'button', texts.view.edit)).toBe(true)
+  })
+
+  it('is passed by for a book she is reading, which opens its form at once', async () => {
+    stored.value = [{ ...garden, status: 'reading' }]
+    await settle()
+    await view()
+    expect(isFormOpen()).toBe(true)
   })
 })
 
@@ -218,8 +247,9 @@ describe('a message', () => {
     await write(HAVEN, THOUGHT)
     await press(app, bookForm.save)
     expect(readAloudOn(app)).toEqual([bookForm.messages.updated])
+    // Saving leads back to the view of the book, and the form is opened again from there.
     toast.show(FIRST)
-    await openBook(app, HAVEN)
+    await press(app, texts.view.edit)
     expect(isFormOpen()).toBe(true)
     expect(readAloudOn(app)).toEqual([FIRST])
   })
@@ -439,7 +469,7 @@ describe('pages', () => {
   it('start at the top with the keyboard on the title, but do not move when the form is opened', async () => {
     const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     await openBook(app, HAVEN)
-    await press(app, bookForm.cancel)
+    await leaveForm()
     expect(scroll).not.toHaveBeenCalled()
     await press(app, account.link, 'link')
     expect(path()).toBe('/account')

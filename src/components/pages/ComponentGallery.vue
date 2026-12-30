@@ -48,6 +48,7 @@ import FavoriteQuotes from '../organisms/FavoriteQuotes.vue'
 import DogEarCollection from '../organisms/DogEarCollection.vue'
 import DogEarForm from '../organisms/DogEarForm.vue'
 import CharacterGallery from '../organisms/CharacterGallery.vue'
+import BookView from '../organisms/BookView.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import GoalCard from '../molecules/GoalCard.vue'
 import LargeQuote from '../organisms/LargeQuote.vue'
@@ -79,6 +80,14 @@ const dogEarDraft = ref({ ...EMPTY_DRAFT })
 const dogEarSearch = ref('')
 const dogEarBook = ref('')
 const exampleBooks: StoredBook[] = [{ id: 'example', title: texts.bookTitles.short, status: 'read' }]
+const viewedExample: StoredBook = {
+  id: 'viewed',
+  title: texts.bookTitles.short,
+  author: texts.bookAuthors[0],
+  status: 'read',
+  finished: '2026-02-01',
+  rating: 4,
+}
 const exampleQuote: DogEar = {
   id: 'example',
   bookId: 'example',
@@ -434,6 +443,12 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
             :choices="texts.bookAuthors.map((name) => ({ value: name, label: name }))"
             :current="texts.bookAuthors[0] ?? ''"
           />
+        </section>
+
+        <section>
+          <h3>{{ texts.bookView.name }}</h3>
+          <p>{{ texts.bookView.about }}</p>
+          <BookView :book="viewedExample" :icons="[{ kind: 'review' }]" />
         </section>
 
         <section>
