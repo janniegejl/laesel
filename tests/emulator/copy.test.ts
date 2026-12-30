@@ -116,7 +116,7 @@ describe('in and out again', () => {
   it('gives the sample back, apart from the date and what was refused', async () => {
     await importCopy(sampleHtml)
     const { html, filename, unreadable } = await exportCopy()
-    expect(filename).toMatch(/^Mine-boeger-\d{4}-\d\d-\d\d\.html$/)
+    expect(filename).toMatch(/^Mine-boeger-\d{4}-\d\d-\d\d-kl-\d\d-\d\d\.html$/)
     expect(unreadable).toBe(0)
 
     expect(filename).toContain(dataIn(html).gemt)

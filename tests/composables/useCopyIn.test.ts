@@ -158,12 +158,16 @@ describe('the reminder that a copy is only half in', () => {
     expect(start().halfIn.value).toEqual([])
   })
 
-  it('stays when some of the copy was refused, until she says that it is all right', async () => {
+  it('goes when she has seen the result, also when some of the copy was refused, as the rest never comes', async () => {
     const page = await interrupt()
     data.runImport.mockResolvedValueOnce({ ...result, refused: [{ kind: 'book', id: 'a', title: 'Haven' }] })
     await page.choose(fileOf(''))
     await page.confirm()
-    expect(page.halfIn.value).toEqual(['2026-12-01'])
+    expect([page.halfIn.value, stored.size]).toEqual([[], 0])
+  })
+
+  it('goes when she says that it is all right', async () => {
+    const page = await interrupt()
     page.accept('2026-12-01')
     expect([page.halfIn.value, start().halfIn.value, stored.size]).toEqual([[], [], 0])
   })

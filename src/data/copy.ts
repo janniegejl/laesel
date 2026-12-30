@@ -219,11 +219,14 @@ async function saveEverything(plan: ImportPlan, onProgress: (progress: ImportPro
 export const runImport = (plan: ImportPlan, onProgress: (progress: ImportProgress) => void): Promise<ImportResult> =>
   runAlone('import', () => saveEverything(plan, onProgress))
 
-/** The date here and now, not the one in Greenwich. */
-function today(): string {
+/** The date and time here, not those in Greenwich. */
+function readClock(): { date: string; time: string } {
   const now = new Date()
   const twoDigits = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`
+  return {
+    date: `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`,
+    time: `${twoDigits(now.getHours())}-${twoDigits(now.getMinutes())}`,
+  }
 }
 
 export interface ExportedCopy {
@@ -236,8 +239,10 @@ export interface ExportedCopy {
 async function writeBackup(): Promise<ExportedCopy> {
   const uid = requireUid()
   await waitForSavedChanges()
-  const date = today()
-  return { filename: `Mine-boeger-${date}.html`, ...toBackup(await readEverything(uid), date, copyFormatValues) }
+  const { date, time } = readClock()
+  // With the time, or a second copy from the same day could be taken for the first.
+  const filename = `Mine-boeger-${date}-kl-${time}.html`
+  return { filename, ...toBackup(await readEverything(uid), date, copyFormatValues) }
 }
 
 /**

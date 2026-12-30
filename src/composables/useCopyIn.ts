@@ -81,7 +81,7 @@ export function useCopyIn(given: {
       })
       // Signed out in another tab, she has not seen what did not come along. The same file tells it again.
       if (isGone) half.add(plan.savedOn)
-      else if (result.refused.length === 0) half.remove(plan.savedOn)
+      else half.remove(plan.savedOn)
       state.value = { step: 'done', plan, result }
     } catch (error) {
       const isHalfIn = error instanceof AppError && ['import-interrupted', 'signed-out'].includes(error.code)
