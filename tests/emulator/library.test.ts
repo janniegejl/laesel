@@ -346,6 +346,8 @@ describe('without a connection', () => {
       await deleteDoc(otherTab(uid).at('books/garden'))
       await online()
       await isSaved()
+      // The refusal can come before the news that the book is gone.
+      await eventually(() => expect(book('garden')).toBeUndefined())
       return refusedChanges.value
     }
     const changes = { review: 'Anden.', summary: 'Handlingen.', rating: undefined }
