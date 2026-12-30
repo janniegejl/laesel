@@ -90,4 +90,11 @@ describe('the people', () => {
       { before: all[1], after: { ...all[1], characterName: 'Fru Holm' } },
     ])
   })
+
+  it('renames nobody else when the new name is already another person there', () => {
+    const all = [ear({ id: '1', characterName: 'Holm' }), ear({ id: '2', characterName: 'Tante' })]
+
+    expect(renamed(all, { bookId: 'a', from: 'Holm', to: 'tante ' })).toEqual([])
+    expect(renamed(all, { bookId: 'a', from: 'Holm', to: 'HOLM' })).toHaveLength(1)
+  })
 })

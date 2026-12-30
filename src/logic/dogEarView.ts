@@ -40,7 +40,7 @@ export function largeQuoteOf(dogEars: readonly DogEar[], draw: string, not?: str
   return pool.find(({ id }) => id !== not) ?? pool[0]
 }
 
-const sameName = (name: string) => name.trim().toLowerCase()
+export const sameName = (name: string) => name.trim().toLowerCase()
 
 export interface Person {
   bookId: string
@@ -69,12 +69,19 @@ export function galleryOf(dogEars: readonly DogEar[]): Person[] {
   return [...people.values()].toSorted((a, b) => a.bookId.localeCompare(b.bookId) || a.name.localeCompare(b.name, 'da'))
 }
 
-/** The other dog-ears of a person whose name she has corrected. */
+/**
+ * The other dog-ears of a person whose name she has corrected. None when the new name is another person in the book:
+ * then she has moved one text to them, and everything else stays where it is.
+ */
 export function renamed(
   others: readonly DogEar[],
   { bookId, from, to }: { bookId: string; from: string; to: string },
 ): { before: DogEar; after: DogEar }[] {
   if (!from.trim() || !to.trim() || from.trim() === to.trim()) return []
+  const isAnother =
+    sameName(from) !== sameName(to) &&
+    others.some((one) => one.bookId === bookId && sameName(one.characterName ?? '') === sameName(to))
+  if (isAnother) return []
   return others
     .filter((one) => one.bookId === bookId && sameName(one.characterName ?? '') === sameName(from))
     .map((before) => ({ before, after: { ...before, characterName: to.trim() } }))

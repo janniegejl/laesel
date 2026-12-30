@@ -8,7 +8,7 @@ import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { useLibrary } from '../../data/library'
 import { draftOf, EMPTY_DRAFT, toDogEar, type DogEarDraft } from '../../logic/dogEars'
-import { renamed } from '../../logic/dogEarView'
+import { renamed, sameName } from '../../logic/dogEarView'
 import { createId } from '../../logic/ids'
 import type { DogEar } from '../../logic/types'
 import { booksInYear, shownYear } from '../../logic/years'
@@ -50,14 +50,40 @@ const queryOf = (name: string) => {
 }
 /** The tab and the book stand in the address, so the back button leads to where she was. */
 const tab = computed(() => (queryOf('tab') === 'favorites' ? 'favorites' : 'all'))
+/** An address can hold a book that is gone, or one of another user. */
 const book = computed({
-  get: () => queryOf('book'),
-  set: (id: string) => void router.replace({ query: { ...route.query, book: id || undefined } }),
+  get: () => (titles.value.has(queryOf('book')) ? queryOf('book') : ''),
+  set: (id: string) => {
+    query.value = ''
+    void router.replace({ query: { ...route.query, book: id || undefined } })
+  },
 })
 const showTab = (name: 'all' | 'favorites') =>
   void router.replace({ query: { tab: name === 'favorites' ? name : undefined } })
 /** Everything from one book. */
-const openBook = (id: string) => void router.push({ query: { book: id } })
+const openBook = (id: string) => {
+  query.value = ''
+  void router.push({ query: { book: id } })
+}
+
+/**
+ * Runs when the form is gone from the address too. Before that, a change of the address would be undone by the step
+ * back that closes the form.
+ */
+function afterForm(change: () => void) {
+  if (route.query.form === undefined) {
+    change()
+    return
+  }
+  const stop = watch(
+    () => route.query.form,
+    (mark) => {
+      if (mark !== undefined) return
+      stop()
+      change()
+    },
+  )
+}
 
 /** Mixed anew each time she comes to the page. */
 const draw = createId()
@@ -165,7 +191,7 @@ async function save() {
   dropDogEar(uid, saved?.id ?? '')
   isSaved.value = true
   // A corrected name follows their quotes and the other texts about them.
-  if (saved?.kind === 'character') {
+  if (saved?.kind === 'character' && saved.bookId === dogEar.bookId) {
     const others = dogEars.value.filter(({ id }) => id !== saved.id)
     const change = { bookId: saved.bookId, from: saved.characterName ?? '', to: dogEar.characterName ?? '' }
     for (const { before, after } of renamed(others, change)) {
@@ -183,9 +209,13 @@ async function save() {
     toast.show(texts.folded(inBook, titles.value.get(dogEar.bookId) ?? ''))
     // So that it can be seen, whatever she was looking at.
     query.value = ''
-    if (book.value && book.value !== dogEar.bookId) book.value = ''
+    const isElsewhere = book.value !== '' && book.value !== dogEar.bookId
+    const wasFavorites = tab.value === 'favorites'
+    afterForm(() => {
+      if (wasFavorites) showTab('all')
+      else if (isElsewhere) book.value = ''
+    })
     if (!booksInYear(books.value, year.value).some(({ id }) => id === dogEar.bookId)) year.value = 'all'
-    if (tab.value === 'favorites') showTab('all')
     newId.value = dogEar.id
     clearTimeout(fading)
     fading = window.setTimeout(() => (newId.value = ''), HIGHLIGHT_MS)
@@ -212,7 +242,10 @@ const question = computed(() => {
   const gone = toRemove.value
   if (gone?.kind !== 'character') return texts.confirm
   const isThere = dogEars.value.some(
-    (one) => one.id !== gone.id && one.bookId === gone.bookId && one.characterName === gone.characterName,
+    (one) =>
+      one.id !== gone.id &&
+      one.bookId === gone.bookId &&
+      sameName(one.characterName ?? '') === sameName(gone.characterName ?? ''),
   )
   return isThere ? texts.confirm.person(gone.characterName ?? '') : texts.confirm
 })

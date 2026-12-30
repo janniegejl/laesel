@@ -200,4 +200,34 @@ describe('finding dog-ears', () => {
 
     expect(ears.value.map(({ characterName }) => characterName)).toEqual(['Fru Holm', 'Fru Holm'])
   })
+
+  it('shows the chosen book and not an old search', async () => {
+    await fill(app, texts.search.label, 'Husk')
+    await press(app, texts.openBook('Broen'))
+    await press(app, texts.books.all)
+
+    expect(valueOf(app, texts.search.label)).toBe('')
+  })
+
+  it('shows the new dog-ear after folding from the favorites', async () => {
+    await press(app, texts.tabs.favorites)
+    await press(app, texts.fold)
+    await fill(app, texts.form.book, 'a')
+    await fill(app, texts.form.text.quote, 'Nyt citat.')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await submit(app)
+    vi.advanceTimersByTime(750)
+    vi.useRealTimers()
+
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({}))
+    await settle()
+    expect(bodyOf()).toContain('Nyt citat.')
+  })
+
+  it('takes no book from the address that is not on the shelf', async () => {
+    await router.replace('/dog-ears?book=nope')
+    await settle()
+
+    expect(bodyOf()).toContain('Husk broen.')
+  })
 })
