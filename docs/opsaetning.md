@@ -47,6 +47,7 @@ Repoet er privat på Lars' konto, og der er ingen Firebase-projekter.
    - Det virkede, når begge slutter uden røde linjer.
 2. **Skjul mailadressen i commits.** Slå **Keep my email address private** til under **Settings → Emails** på GitHub, og brug den anonyme adresse i Git. Den gælder kun nye commits. ([GitHub](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference))
    - Se efter med `git log --all --format='%ae%n%ce' | sort -u`. Hver linje skal slutte på `users.noreply.github.com` eller være en `noreply`-adresse.
+   - Står der en rigtig adresse i gamle commits, så beslut **før det første push**, om den må blive offentlig, eller om historikken skal skrives om. Når repoet er offentligt, kan det ikke gøres om.
 3. **Opret repoet som Private,** hvis det ikke findes, og send `main` op. Den lokale spærring tillader det første push til et tomt repo og afviser alle senere. ([GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/quickstart-for-repositories))
    - Det virkede, når der står **Private** ved navnet.
 4. **Se første kørsel under Actions.** Kontrollerne kører. SonarQube skriver "Ikke slået til endnu", og udgivelsen springes over, fordi `FIREBASE_PROJECT_ID` mangler.
@@ -56,7 +57,7 @@ Så længe repoet er privat, gælder dette:
 
 - **Kørsler koster af en kvote.** GitHub Free har kørsler for 12 dollar om måneden med, Pro for 18. En almindelig Linux-maskine koster 0,006 dollar i minuttet, så det er cirka 2.000 og 3.000 minutter. Offentlige repoer kører gratis på standardmaskinerne. ([GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions))
 - **Der er ingen rigtige låse på GitHub Free.** `main` er kun beskyttet af den lokale spærring, som kan omgås.
-- **Udgiv ingen release.** Et workflow, der bruger et miljø, som ikke findes, [opretter det uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
+- **Udgiv ingen release.** Et workflow, der bruger et miljø, som ikke findes, [opretter det uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments). Står `qa` allerede under **Settings → Environments** efter første kørsel, er det derfor. Det rettes i [flytning.md](flytning.md#4-lav-miljøerne).
 
 ## 2. Når Firebase er klar
 
@@ -236,7 +237,7 @@ Emulatoren svarer ikke som Google i alt. Indtil et punkt er prøvet, er det **ik
 
 **Udgivelse**
 
-- [ ] Rul QA eller produktion tilbage til den forrige version med `rollback.yml`, og frem igen.
+- [ ] Rul QA tilbage til en tidligere release med `rollback.yml`, og frem igen. Om `rollback.yml` kan vælge QA, er **ikke bekræftet**. Kan den ikke, så øv det i produktion, før andre lukkes ind.
 
 ## 6. Før andre lukkes ind
 
@@ -246,7 +247,7 @@ Indtil alt her er gjort, er oprettelse lukket i både QA og produktion. **QA for
 - [ ] **Budgetalarm.** Firebase spørger, når du skifter. Sæt et lille beløb og flere trin, for eksempel 50, 90 og 100 %. Alarmen sender en mail, men [stopper ikke forbruget](https://firebase.google.com/docs/projects/billing/avoid-surprise-bills), og Firestore har intet loft, der gør. Sørg for, at begge får mailen.
 - [ ] **Daglig backup.** I Google Cloud-konsollen: Åbn siden **Databases** for Firestore, klik **Edit settings** i kolonnen **Scheduled backups**, derefter **Edit**, og vælg **Daily**. En kopi gemmes i højst 14 uger. Backup er ikke med i det gratis. ([backup](https://firebase.google.com/docs/firestore/backups), [priser](https://cloud.google.com/firestore/pricing))
 - [ ] **Øv en gendannelse uden for produktion.** En backup gendannes altid til en **ny** database, aldrig oven i den gamle. Appen bruger `(default)`, så skriv under øvelsen ned, hvordan data kommer tilbage dertil. Øves det i QA, skal QA også have betalingsplanen imens.
-- [ ] **Øv en tilbagerulning** af appen.
+- [ ] **Øv en tilbagerulning** af appen, helst i QA. Se [prøverne](#5-prøv-i-qa).
 - [ ] **App Check,** så databasen er sværere at bruge uden om appen. ([opsætning](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider), [slå kravet til](https://firebase.google.com/docs/app-check/enable-enforcement))
   - Det kræver en ændring i koden og flere adresser i sikkerhedsheaderne i `firebase.json`: `https://content-firebaseappcheck.googleapis.com` i `connect-src`, `https://www.google.com/recaptcha/` og `https://www.gstatic.com/recaptcha/` i `script-src` og Googles adresse i `frame-src`. Adresserne er fundet i pakkens kode og er **ikke bekræftet** ved forsøg.
   - Slå først kravet til, når tallene viser, at appens egne kald bliver godkendt.

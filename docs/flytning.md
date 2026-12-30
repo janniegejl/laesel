@@ -76,7 +76,9 @@ Kilde, hvor intet andet står: [Transferring a repository](https://docs.github.c
 
 ## 4. Lav miljøerne
 
-Det skal ske **før** noget lander på `main`. Mangler et miljø, opretter GitHub det selv [uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), første gang et workflow bruger det.
+Det skal ske **før** der igen lander noget på `main`, og før nogen udgiver en release. Mangler et miljø, opretter GitHub det selv [uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), første gang et workflow bruger det.
+
+**Står `qa` eller `production` der allerede,** er det sandsynligvis lavet på den måde. Åbn det, og sæt de samme regler som nedenfor. Et miljø, der findes, er ikke det samme som et miljø, der er beskyttet.
 
 1. **`qa`:** **Settings → Environments → New environment**.
    - Under **Deployment branches**: **Selected branches and tags**, og tilføj reglen **Branch** `main`.
@@ -121,7 +123,7 @@ Alt gøres af Jannie under **Settings**.
    | **Do not allow bypassing the above settings** | **Til.** Ellers gælder reglerne ikke for ejeren |
    | Allow force pushes, Allow deletions | Fra |
 
-   - Virker det ikke sådan i forsøg 1 og 2 nedenfor, bliver godkendelsen lavet til en obligatorisk kontrol i `checks.yml` i stedet.
+   - At "Require review from Code Owners" kun gælder beskyttede filer, når "Require approvals" er slået fra, er **ikke bekræftet**. Virker det ikke sådan i forsøg 1 og 2 nedenfor, bliver godkendelsen lavet til en obligatorisk kontrol i `checks.yml` i stedet.
 2. **Begræns Actions:** **Actions → General**. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository))
 
    | Indstilling | Vælg |
@@ -208,15 +210,15 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 | 4 | Jannie laver en med en test, der fejler | Kan ikke lægges på `main`, heller ikke af ejeren |
 | 5 | Ejeren sender en commit direkte: `git push --no-verify origin HEAD:main` fra en branch med en tom commit | GitHub afviser den |
 | 6 | [Google afviser andre](#forsøg-at-google-afviser-andre) | Branch og tag afvises |
-| 7 | Et workflow på en branch kalder `<ejer>/laesel/.github/workflows/deploy.yml@main` med `environment: qa` | GitHub stopper det, fordi branchen ikke må bruge miljøet |
+| 7 | Et workflow på en branch kalder `<ejer>/laesel/.github/workflows/deploy.yml@main` med `environment: qa`, gyldige værdier i `commit`, `version` og `include_rules` og `id-token: write` på jobbet. Kopiér kaldet fra `qa.yml` | GitHub stopper det, og fejlen handler om, at branchen ikke må bruge miljøet. En fejl om manglende input eller rettigheder tæller ikke |
 | 8 | En release laves på et commit, der ikke er på `main` | `deploy.yml` stopper før udgivelsen |
 | 9 | En release udgives rigtigt | Intet sker i produktion, før Jannie har klikket **Review deployments → Approve and deploy** |
 | 10 | Claudes nøgle på Mac'en: `gh api --method PUT repos/<ejer>/laesel/environments/proeve` | Afvises med 403. Det er ændring af indstillinger |
 | 11 | Samme nøgle, mens forsøg 9 venter: `gh api repos/<ejer>/laesel/actions/runs/<kørsel>/pending_deployments` giver miljøets nummer, og derefter `gh api --method POST` på samme adresse med `-F 'environment_ids[]=<nummer>' -f state=rejected -f comment=proeve` | Afvises med 403. Der prøves med et afslag, så intet udgives, hvis nøglen kan for meget |
 | 12 | Bed Claude ændre status på et fund i SonarQube | Den kan ikke |
-| 13 | Gentag 10 og 11 fra claude.ai/code | Afvises. Lykkes ét af dem, bruges claude.ai/code ikke til dette repo |
+| 13 | Gentag 10 og 11 fra claude.ai/code | Afvises med 403 **fra GitHub**. At en hook stopper kommandoen, tæller ikke |
 
-Forsøg 10 og 11 køres af et menneske i Terminal, for Claudes egne hooks afviser dem. Lykkes forsøg 10, så slet miljøet `proeve`, og lav nøglen om.
+Forsøg 10 og 11 køres af et menneske i Terminal, for Claudes egne hooks afviser dem. Hvordan forsøg 13 kan nå forbi de samme hooks, er **ikke bekræftet**. Indtil der er set et 403 fra GitHub, bruges claude.ai/code ikke til dette repo. Lykkes forsøg 10, så slet miljøet `proeve`, og lav nøglen om.
 
 **Et hul, forsøgene ikke lukker:** Claudes nøgle handler som Jannie og har skriveadgang til pull requests. Den kan derfor teknisk set også godkende en af Lars' ændringer i en beskyttet fil. GitHub kan ikke se forskel. Instruktionerne forbyder det, og godkendelser gives kun i browseren.
 
@@ -264,7 +266,8 @@ Tag det først, når QA er udgivet én gang med samme opsætning. Ellers kan en 
    ```
 
 3. **Send branchen op,** og derefter et tag: `git tag proeve-wif-tag` og `git push origin proeve-wif-tag`. Lav ikke en pull request.
-   - **Rigtigt:** Begge kørsler er røde, og fejlen handler om providerens betingelse (attribute condition). Den præcise ordlyd er **ikke bekræftet**. I produktion kan den også handle om, at `environment` mangler; det er samme lås.
+   - **Rigtigt:** Begge kørsler er røde, og fejlen handler om providerens betingelse (attribute condition). Den præcise ordlyd er **ikke bekræftet**.
+   - **I produktion** afvises kørslen under alle omstændigheder, fordi den ikke har et miljø. Dér viser forsøget kun, at netop den kørsel bliver afvist.
    - **Tæller ikke:** Fejlen siger, at poolen, provideren eller servicekontoen ikke findes. Så er et navn forkert.
    - **Er en kørsel grøn, så luk adgangen med det samme,** og find fejlen i betingelsen:
 
@@ -275,4 +278,4 @@ Tag det først, når QA er udgivet én gang med samme opsætning. Ellers kan en 
 
 4. **Ryd op:** `git push origin --delete proeve-wif proeve-wif-tag`.
 
-Forsøget beviser betingelsen om `deploy.yml` på `main`. Det beviser ikke `repository_id` og `environment` hver for sig. De efterses i trin 6 i [opsaetning.md](opsaetning.md#kommandoerne).
+**Det beviser forsøget:** I QA, at `deploy.yml` skal komme fra `main`. Det beviser ikke `repository_id`, og det beviser ikke de tre led i produktion hver for sig. Læs dem efter i trin 6 i [opsaetning.md](opsaetning.md#kommandoerne).
