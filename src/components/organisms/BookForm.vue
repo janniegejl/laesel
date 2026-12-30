@@ -141,12 +141,17 @@ async function changeYear() {
 const startedId = useId()
 const startedYear = computed(() => (isOnlyYear(values.value.started) ? values.value.started : ''))
 
-const cancel = () => {
+/** What would be lost if the form went away now. Changes nothing for her. */
+const readDraft = () => {
   lookAtDates()
-  const kept = draftToKeep(current.value, unfinished.value)
-  emit('cancel', isDraftDirty(kept) || unfinished.value.length > 0, kept)
+  const draft = draftToKeep(current.value, unfinished.value)
+  return { isDirty: isDraftDirty(draft) || unfinished.value.length > 0, draft }
 }
-defineExpose({ cancel })
+const cancel = () => {
+  const { isDirty, draft } = readDraft()
+  emit('cancel', isDirty, draft)
+}
+defineExpose({ cancel, readDraft })
 
 const isAsking = ref(false)
 /** The dialog gives the keyboard back to the button, which a click with the mouse does not put it on here. */

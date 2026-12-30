@@ -29,19 +29,22 @@ const STATUSES = ['all', 'reading', 'read', 'want'] as const
       />
     </div>
 
-    <div class="search">
-      <AppIcon name="search" :size="20" class="magnifier" />
-      <input
-        v-model="query"
-        type="search"
-        autocomplete="off"
-        :aria-label="texts.search.label"
-        :placeholder="texts.search.placeholder"
-      />
-    </div>
+    <!-- Together, so the button is never left alone on a line. -->
+    <div class="find">
+      <div class="search">
+        <AppIcon name="search" :size="20" class="magnifier" />
+        <input
+          v-model="query"
+          type="search"
+          autocomplete="off"
+          :aria-label="texts.search.label"
+          :placeholder="texts.search.placeholder"
+        />
+      </div>
 
-    <!-- The button that adds a book. -->
-    <slot />
+      <!-- The button that adds a book. -->
+      <slot />
+    </div>
   </div>
 </template>
 
@@ -59,10 +62,17 @@ const STATUSES = ['all', 'reading', 'read', 'want'] as const
   gap: var(--space-8);
 }
 
+.find {
+  display: flex;
+  flex: 1 1 510px;
+  flex-wrap: wrap;
+  gap: var(--space-10);
+}
+
+/* On a line with a button there is room for the whole placeholder, except on a phone. There the button fits beside it. */
 .search {
   position: relative;
-  /* Room for the whole placeholder and for the button that clears the field in Chromium. */
-  flex: 1 1 345px;
+  flex: 1 1 140px;
 }
 
 input {
@@ -104,11 +114,6 @@ input::placeholder {
     padding-inline: 1px;
     font-size: clamp(14px, 3.8vw, 16px);
     white-space: nowrap;
-  }
-
-  /* Never room for the whole placeholder here, so the button that adds a book may stand beside the field. */
-  .search {
-    flex-basis: 200px;
   }
 }
 </style>

@@ -6,7 +6,7 @@ import { bookshelf as texts } from '../../texts/bookshelf'
 import AppIcon from '../atoms/AppIcon.vue'
 
 defineProps<{
-  /** The pages that exist, in this order. The one that is open is marked by itself. */
+  /** The pages that exist, in this order. The one that is open is marked by itself. Without any, there is no menu. */
   items: readonly { readonly label: string; readonly to: string }[]
   /** A line under the name, such as how many books have been read. */
   lead?: string
@@ -42,11 +42,12 @@ function closeWithEscape({ key }: KeyboardEvent) {
   menuButton.value?.focus()
 }
 onMounted(() => {
-  document.addEventListener('click', closeFromOutside)
+  // Before the button gets the click: afterwards the icon that was pressed is replaced, and no longer in the header.
+  document.addEventListener('click', closeFromOutside, { capture: true })
   document.addEventListener('keydown', closeWithEscape)
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('click', closeFromOutside)
+  document.removeEventListener('click', closeFromOutside, { capture: true })
   document.removeEventListener('keydown', closeWithEscape)
 })
 </script>
@@ -67,6 +68,7 @@ onBeforeUnmount(() => {
           <p v-if="lead" class="lead">{{ lead }}</p>
         </div>
         <button
+          v-if="items.length > 0"
           ref="menuButton"
           type="button"
           class="toggle"
@@ -77,7 +79,13 @@ onBeforeUnmount(() => {
         >
           <AppIcon :name="isOpen ? 'close' : 'menu'" />
         </button>
-        <nav :id="`${id}-menu`" class="menu" :class="{ open: isOpen }" :aria-label="texts.menu.label">
+        <nav
+          v-if="items.length > 0"
+          :id="`${id}-menu`"
+          class="menu"
+          :class="{ open: isOpen }"
+          :aria-label="texts.menu.label"
+        >
           <div class="links">
             <RouterLink v-for="{ label, to } in items" :key="to" :to="to" class="link" @click="follow($event, to)">{{
               label

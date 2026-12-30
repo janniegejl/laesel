@@ -1,0 +1,30 @@
+import type { LibraryProblem } from '../data/library'
+import { libraryProblems } from './errors'
+
+export interface Notice {
+  kind: LibraryProblem['kind']
+  text: string
+}
+
+/** The most important first. */
+const KINDS = ['unsent', 'not-saved', 'not-loaded', 'unreadable'] as const
+
+const listFormat = new Intl.ListFormat('da-DK', { type: 'conjunction' })
+const quoted = (title: string) => `“${title}”`
+const concerns = (titles: readonly string[]) =>
+  titles.length > 0 ? ` Det gælder ${listFormat.format(titles.map(quoted))}.` : ''
+
+/** What the page tells about the library, with one line for each kind of problem. */
+export function noticesOf(
+  problems: readonly LibraryProblem[] | null,
+  titleOf: (bookId: string) => string | undefined,
+): Notice[] {
+  return KINDS.flatMap((kind): Notice[] => {
+    const found = (problems ?? []).filter((problem) => problem.kind === kind)
+    if (found.length === 0) return []
+    if (kind === 'unreadable') return [{ kind, text: libraryProblems.unreadable(found.length) }]
+    if (kind !== 'not-saved') return [{ kind, text: libraryProblems[kind] }]
+    const titles = found.map((problem) => ('id' in problem ? titleOf(problem.id) : undefined))
+    return [{ kind, text: `${libraryProblems[kind]}${concerns(titles.filter((title) => title !== undefined))}` }]
+  })
+}

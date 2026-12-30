@@ -1,0 +1,29 @@
+/** The texts around every page: what is not saved yet, problems, and signing out. */
+export const layout = {
+  /** The name of the page and the app, in the tab of the browser. */
+  tabTitle: (page: string) => `${page} · Læsel`,
+  skipToContent: 'Gå til indholdet',
+  starting: 'Åbner Læsel…',
+
+  notSaved: 'Ikke gemt endnu. Lad siden være åben så længe.',
+  loadAgain: 'Genindlæs siden',
+  /** Another user was writing in a book here, or she was herself before she was signed out in another tab. */
+  draftWaiting:
+    'Nogen var ved at skrive i en bog her, da der blev logget ud. Log ind igen med samme bruger, så er teksten der stadig. Luk eller genindlæs ikke siden først.',
+
+  signedInAs: (email: string) => `Logget ind som ${email}`,
+  /** While what is not saved yet is waited for. */
+  waiting: 'Gemmer det sidste…',
+  leaving: {
+    title: 'Noget er ikke gemt endnu',
+    message: {
+      'sign-out': 'Logger du ud nu, går det tabt. Bliv på siden, til du er på nettet igen, så bliver det gemt.',
+      reload: 'Genindlæser du nu, går det tabt. Bliv på siden, til du er på nettet igen, så bliver det gemt.',
+    },
+    confirm: { 'sign-out': 'Log ud alligevel', reload: 'Genindlæs alligevel' },
+    stay: 'Bliv her',
+  },
+
+  /** The copy of the app for trying things out. */
+  qa: (version: string) => `QA · ${version}`,
+} as const

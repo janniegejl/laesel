@@ -36,6 +36,16 @@ describe('TopMenu', () => {
     expect(document.activeElement).toBe(button.element)
   })
 
+  it('opens when the icon itself is pressed, although the icon is replaced before the click is over', async () => {
+    const mounted = show()
+    const button = mounted.get<HTMLElement>('[aria-expanded]')
+    const icon = button.get('svg')
+    // A browser lets Vue draw the button again between two listeners.
+    button.element.addEventListener('click', () => icon.element.remove())
+    await icon.trigger('click')
+    expect(button.attributes('aria-expanded')).toBe('true')
+  })
+
   it('says which page a link leads to, also from the name', async () => {
     const mounted = show()
     await mounted.findAll('nav a').at(1)?.trigger('click')

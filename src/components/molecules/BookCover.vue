@@ -50,7 +50,15 @@ const hasHeart = computed(() => props.book.status !== 'want' || props.book.isFav
 <!-- As wide as the element around it. The heart is a button of its own, so it can be given without opening the book. -->
 <template>
   <div class="book-cover">
-    <button type="button" class="cover" :style="colors" :title="book.title" @click="emit('open', book.id)">
+    <!-- The id is for the page, which gives the keyboard back to a book that is restored. -->
+    <button
+      type="button"
+      class="cover"
+      :style="colors"
+      :title="book.title"
+      :data-book="book.id || undefined"
+      @click="emit('open', book.id)"
+    >
       <CoverMotif :name="look.motif" :color="look.motifColor" class="drawing" />
       <!-- Not an aria-label: that would have to repeat what is on the cover word for word. -->
       <span class="read-aloud">{{ readAloud }}</span>

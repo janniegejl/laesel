@@ -19,6 +19,11 @@ export function formatDate(value: string): string {
   return isMonth ? `${Number(day)}. ${monthName(Number(month))} ${year}` : year
 }
 
+const twoDigits = (value: number) => String(value).padStart(2, '0')
+/** The date where she is, and not the one in Greenwich, which is yesterday for the first hours after midnight. */
+export const toDateText = (now: Date): string =>
+  `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`
+
 /** Null when the value holds no year. */
 export function yearOf(value: string): number | null {
   return Number(value.slice(0, 4)) || null

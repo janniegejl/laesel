@@ -1,0 +1,114 @@
+// The two ways of leaving everything in this tab: signing out, and loading the page again. What is not saved yet is
+// only in this tab, so both wait for it first, and she decides if it cannot be saved.
+//
+// Only for what she has chosen here. When she is signed out in another tab, the page must never be loaded again: then
+// what she has written here would be gone.
+import { computed, ref, watch, type ComputedRef } from 'vue'
+import { useAuth } from '../data/auth'
+import { useLibrary } from '../data/library'
+import { HOME } from '../logic/signInPath'
+
+type Purpose = 'sign-out' | 'reload'
+type Step = 'none' | 'waiting' | 'asking' | 'leaving'
+
+/** With a connection it takes a moment. */
+const MS_TO_SAVE = 5000
+
+const step = ref<Step>('none')
+const purpose = ref<Purpose>('sign-out')
+
+const isWaiting = computed(() => step.value === 'waiting')
+const isLeaving = computed(() => step.value === 'leaving')
+const question = computed(() => (step.value === 'asking' ? purpose.value : null))
+
+const stay = () => {
+  step.value = 'none'
+}
+
+/** Ends when it is true, or when there is no more time. */
+function waitFor(isDone: () => boolean): Promise<boolean> {
+  return new Promise((done) => {
+    const finish = () => {
+      clearTimeout(timer)
+      stop()
+      done(isDone())
+    }
+    const timer = setTimeout(finish, MS_TO_SAVE)
+    const stop = watch(isDone, finish, { flush: 'sync' })
+    if (isDone()) finish()
+  })
+}
+
+export interface SafeExit {
+  /** Waits for what is not saved, signs out and loads the page again. Throws an AppError if it cannot sign out. */
+  signOut: () => Promise<void>
+  /** Waits in the same way. Also for AccountSettings, when an account has been deleted. */
+  loadAgain: () => Promise<void>
+  /** True while it waits. Nothing on the page may be changed meanwhile. */
+  isWaiting: ComputedRef<boolean>
+  /** It could not be saved. Ask her, and call `leave` or `stay`. PageLayout does that for every page. */
+  question: ComputedRef<Purpose | null>
+  /** She leaves although something is lost. */
+  leave: () => Promise<void>
+  stay: () => void
+  /** Nothing may stop the browser or show another page from now on. */
+  isLeaving: ComputedRef<boolean>
+}
+
+export function useSafeExit(given: {
+  /** Of useToast. A deletion that could be undone is then finished. */
+  clearMessage: () => void
+  /** Of useKeptDrafts: text that is not saved, from a user who was signed out. */
+  hasDraft: () => boolean
+}): SafeExit {
+  const { user, signOut } = useAuth()
+  const { hasUnsavedChanges, finishWaitingDeletes } = useLibrary()
+
+  async function leave() {
+    if (purpose.value === 'sign-out' && !user.value) {
+      stay()
+      return
+    }
+    step.value = 'leaving'
+    if (purpose.value === 'reload') {
+      location.reload()
+      return
+    }
+    try {
+      await signOut()
+    } catch (error) {
+      stay()
+      throw error
+    }
+    location.assign(HOME)
+  }
+
+  async function prepare(wanted: Purpose) {
+    if (step.value !== 'none') return
+    step.value = 'waiting'
+    purpose.value = wanted
+    const uid = user.value?.uid
+    given.clearMessage()
+    // The deletions are not lost: the books are still there, and show again.
+    const isSent = await finishWaitingDeletes().then(
+      () => true,
+      () => false,
+    )
+    const isSignedOut = () => user.value?.uid !== uid
+    const isSafe = () => !hasUnsavedChanges.value && !given.hasDraft()
+    await waitFor(() => isSignedOut() || isSafe())
+    if (isSignedOut()) stay()
+    else if (isSent && isSafe()) await leave()
+    else step.value = 'asking'
+  }
+
+  return {
+    signOut: () => prepare('sign-out'),
+    loadAgain: () => prepare('reload'),
+    isWaiting,
+    question,
+    leave,
+    stay,
+    isLeaving,
+  }
+}
