@@ -33,6 +33,11 @@ export interface FormValues {
   review: string
 }
 export type FormField = keyof FormValues
+type StringField = { [Field in FormField]: string extends FormValues[Field] ? Field : never }[FormField]
+/** Where she writes freely. A new field with text is one of these, unless it is named here because it has its own rules. */
+export type TextFormField = Exclude<StringField, 'color' | 'pages' | 'currentPage' | 'genre' | DateField>
+/** What is not saved field by field, but together with others. */
+type JointField = 'status' | 'genre' | 'knowsOnlyYear' | DateField
 
 type Dates = Pick<FormValues, DateField>
 export const DATES: readonly DateField[] = ['started', 'finished']
@@ -200,8 +205,8 @@ const TEXT_LIMITS = {
   country: LIMITS.shortText,
   summary: LIMITS.longText,
   review: LIMITS.longText,
-} as const
-const TEXT_FIELDS = Object.keys(TEXT_LIMITS) as (keyof typeof TEXT_LIMITS)[]
+} as const satisfies Record<TextFormField, number>
+const TEXT_FIELDS = Object.keys(TEXT_LIMITS) as TextFormField[]
 
 /** Length counts as the database does, where an emoji is two. */
 function textProblem(value: string, limit: number): FormProblem | undefined {
@@ -288,7 +293,8 @@ export function changesToSave(draft: BookDraft, book: StoredBook | undefined): P
     currentPage: numberOf(values.currentPage),
     summary: textOf(values.summary),
     review: textOf(values.review),
-  } satisfies Partial<StoredBook>
+    // Without this a field that is forgotten here would be written on the page and never saved.
+  } satisfies Partial<StoredBook> & Record<Exclude<FormField, JointField>, unknown>
   const wanted: Partial<StoredBook> = {
     ...Object.fromEntries(Object.entries(fields).filter(([field]) => isTouched(draft, field as keyof typeof fields))),
     ...(isTouched(draft, 'genre') && genreToSave(values.genre)),
