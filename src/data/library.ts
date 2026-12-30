@@ -20,7 +20,7 @@ import { readStoredBook, readStoredDogEar, storableFields } from '../logic/store
 import type { DogEar, StoredBook } from '../logic/types'
 import { useAuth } from './auth'
 import { connect } from './firebase'
-import { allRefused, dropRefused, keepRefused, type RefusedChange } from './refusedChanges'
+import { allRefused, dropOutdated, dropRefused, keepRefused, type RefusedChange } from './refusedChanges'
 import { requireNoDeletion } from './running'
 
 export type { RefusedChange }
@@ -90,6 +90,8 @@ interface Change {
   bookId: string
   /** What was written, and the whole book with it. Not for a deletion. */
   written?: Pick<RefusedChange, 'book' | 'changes'>
+  /** The book was put on the shelf, so nothing in it was written over a refused text. */
+  isNew?: true
 }
 /** Those of a user who is signed out stay here, as Firestore sends them when that user is back. */
 const unanswered = shallowRef<readonly Change[]>([])
@@ -265,7 +267,10 @@ function track(change: Change, answer: Promise<void>) {
     const outdated = isRefused ? refused.value.filter(isSameBook) : toldBefore
     const others = refused.value.filter((other) => !outdated.includes(other))
     refused.value = isRefused ? [...others, change] : others
-    if (isRefused && change.written) keepRefused({ uid: change.uid, bookId: change.bookId, ...change.written })
+    if (!change.written) return
+    const answered = { uid: change.uid, bookId: change.bookId, ...change.written }
+    if (isRefused) keepRefused(answered)
+    else if (!change.isNew) dropOutdated(answered)
   }
   unanswered.value = [...unanswered.value, change]
   answer.then(
@@ -296,7 +301,7 @@ async function addBook(book: StoredBook): Promise<void> {
   const uid = requireOwner()
   const added = toStoredBook(book)
   if (allBooks.value.has(added.id)) throw new AppError('invalid-book')
-  send({ uid, bookId: added.id, written: { book: added, changes: added } }, (batch) =>
+  send({ uid, bookId: added.id, written: { book: added, changes: added }, isNew: true }, (batch) =>
     batch.set(placeOf(uid, 'books', added.id), added),
   )
   showBook(added)

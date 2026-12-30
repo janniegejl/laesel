@@ -29,6 +29,21 @@ export function keepRefused({ uid, bookId, book, changes: refused }: RefusedChan
   allRefused.value = [...allRefused.value.filter((other) => !isSame(other)), kept]
 }
 
+/**
+ * She has saved something newer in these fields, so the old text must not be offered over it. Firestore answers the
+ * changes of a user in the order they were made, so all that has been refused by now is older.
+ */
+export function dropOutdated({ uid, bookId, changes: saved }: Pick<RefusedChange, 'uid' | 'bookId' | 'changes'>) {
+  allRefused.value = allRefused.value.flatMap((kept) => {
+    if (kept.uid !== uid || kept.bookId !== bookId) return [kept]
+    const isOutdated = ([name]: [string, unknown]) => Object.hasOwn(saved, name)
+    const fields = Object.entries<unknown>(kept.changes)
+    const changes: Partial<StoredBook> = Object.fromEntries(fields.filter((field) => !isOutdated(field)))
+    if (Object.keys(changes).length === 0) return []
+    return [{ ...kept, changes, book: without({ ...kept.book, ...saved }) }]
+  })
+}
+
 /** Not if something more has been refused since she saw it. */
 export function dropRefused(seen: RefusedChange) {
   allRefused.value = allRefused.value.filter((kept) => kept !== toRaw(seen))

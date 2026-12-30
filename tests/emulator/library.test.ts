@@ -369,6 +369,26 @@ describe('without a connection', () => {
     ])
   })
 
+  it('never offers a refused text again when she has saved a newer one in its place', async () => {
+    await offline()
+    await updateBook('lighthouse', { customGenre: 'Gys', review: 'Gammel.', summary: 'Handlingen.', blurb: 'Først.' })
+    // Written before anybody knows that the first will be refused.
+    await updateBook('lighthouse', { blurb: 'Bagefter.' })
+    await updateDoc(otherTab(uid).at('books/lighthouse'), { genre: 'novel', customGenre: deleteField() })
+    await online()
+    await isSaved()
+    expect(refusedChanges.value).toMatchObject([{ changes: { review: 'Gammel.', summary: 'Handlingen.' } }])
+    await updateBook('lighthouse', { review: 'Ny og bedre.' })
+    await isSaved()
+    const [kept] = refusedChanges.value
+    expect(kept?.changes).toStrictEqual({ genre: 'other', customGenre: 'Gys', summary: 'Handlingen.' })
+    // If the book is deleted elsewhere, this is what she gets back.
+    expect(kept?.book).toMatchObject({ review: 'Ny og bedre.', blurb: 'Bagefter.' })
+    await updateBook('lighthouse', { genre: 'essays', summary: '' })
+    await isSaved()
+    expect([refusedChanges.value, error.value]).toEqual([[], null])
+  })
+
   it('never shows what was refused to another user, but says that the tab holds something', async () => {
     await offline()
     await updateBook('garden', { review: 'Kun min.' })
