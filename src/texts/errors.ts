@@ -16,6 +16,8 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
   'signed-out': 'Du er ikke logget ind længere. Log ind, og prøv igen.',
   'invalid-book': 'Bogen blev ikke gemt, fordi noget i den ikke kan bruges. Tjek felterne, og prøv igen.',
   'book-not-found': 'Bogen er ikke på reolen længere. Den kan være slettet et andet sted.',
+  'book-unreadable':
+    'Bogen er her stadig, men den kan ikke vises lige nu, så ændringen blev ikke gemt. Genindlæs siden, og prøv igen.',
   'other-account': 'Du valgte en anden konto end den, du er logget ind med. Der er ikke slettet noget. Prøv igen.',
   'unsaved-changes': 'Dine seneste rettelser er ikke gemt endnu. Tjek nettet, vent, til de er gemt, og prøv igen.',
   'not-a-copy': 'Den fil kan vi ikke læse. Vælg en kopi, du har gemt fra Læsel.',

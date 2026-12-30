@@ -59,6 +59,37 @@ describe('toBackup', () => {
     expect(extraOf(html)).toEqual({ laeselUnreadable: broken })
   })
 
+  it('keeps what it does not know with its own book, and tells of a field that will not show', () => {
+    const newer = { ...book, motif: 'volcano', mood: 'glad' }
+    const goals = { currentGoal: 12, perMonth: 2 }
+    const { html, unreadable } = toBackup(
+      [stored('books', 'b1', newer), stored('settings', 'goals', goals)],
+      TODAY,
+      values,
+    )
+    expect(unreadable).toBe(0)
+    const { library, setAside } = read(html)
+    const legacy = '{"laeselNewer":{"motif":"volcano","mood":"glad"}}'
+    expect(library).toMatchObject({ books: [{ ...book, legacy }], goals: { currentGoal: 12 } })
+    expect(setAside).toEqual([{ id: 'b1', title: 'Fyret', field: 'motif' }])
+    expect(extraOf(html)).toEqual({ laeselUnreadable: [stored('settings', 'goals', goals)] })
+    // It is told until she has chosen another, and is kept all the same.
+    const chosen = toBackup([stored('books', 'b1', { ...book, motif: 'sun', legacy })], TODAY, values)
+    expect(read(chosen.html)).toMatchObject({ library: { books: [{ motif: 'sun', legacy }] }, setAside: [] })
+  })
+
+  it('keeps the whole document when there is no room with the book', () => {
+    const large = { ...book, legacy: JSON.stringify({ theme: 'x'.repeat(LIMITS.legacy - 100) }), mood: 'y'.repeat(200) }
+    // It does not fit outside either, and then there is no copy rather than one without it.
+    expect(thrownBy(() => toBackup([stored('books', 'b1', large)], TODAY, values))).toMatchObject({
+      code: 'too-much-unreadable',
+    })
+    const longTitle = { ...book, title: 'x'.repeat(LIMITS.title + 1) }
+    expect(extraOf(toBackup([stored('books', 'b1', longTitle)], TODAY, values).html)).toEqual({
+      laeselUnreadable: [stored('books', 'b1', longTitle)],
+    })
+  })
+
   it('joins them with those from an earlier copy, each only once', () => {
     const [first, second] = ['b2', 'b3'].map((id) => stored('books', id, { id }))
     const legacy = JSON.stringify({ theme: 'dark', laeselUnreadable: [first] })

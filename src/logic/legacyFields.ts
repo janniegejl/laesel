@@ -9,6 +9,10 @@ import type { Book, DogEar, FieldName, LegacyValues } from './types'
  * then a name such as __proto__ in a file is a field like any other.
  */
 export type Fields = Record<string, unknown>
+
+/** The name in `legacy` for what a newer version of the app has written, with our names. */
+export const NEWER = 'laeselNewer'
+
 type Table<Name extends string = string> = Readonly<Record<Name, string>>
 
 export const isFields = (value: unknown): value is Fields =>
@@ -146,6 +150,9 @@ export function translateRecord(old: Fields, { names, shape, special }: Format):
     if (Object.hasOwn(divided, 'kept')) legacy.push([oldName, divided.kept])
     setAside.push(...Array.from({ length: divided.setAside }, () => name as FieldName))
   }
+  const newer = old[NEWER]
+  const isMissing = (name: string) => Object.hasOwn(shape, name) && !fields.some(([ours]) => ours === name)
+  if (isFields(newer)) setAside.push(...(Object.keys(newer).filter(isMissing) as FieldName[]))
   if (legacy.length > 0) fields.push(['legacy', JSON.stringify(Object.fromEntries(legacy))])
   return { fields: Object.fromEntries(fields), setAside }
 }

@@ -41,6 +41,22 @@ describe('createPlan', () => {
     expect(setAside.map(({ id }) => id)).toEqual(['b2'])
   })
 
+  it('knows a record again that a newer version has written, also in a copy made by this one', () => {
+    const newBook = { ...book('b1'), mood: 'glad', motif: 'volcano' }
+    const newDogEar = { id: 'e1', bookId: 'b1', kind: 'note', text: 'Husk.', colour: 'red' }
+    const documents = [
+      { collection: 'books', id: 'b1', data: newBook },
+      { collection: 'dogEars', id: 'e1', data: newDogEar },
+    ]
+    const { html } = toBackup(documents, '2026-12-30', values)
+    const planWith = (mood: string) => {
+      const books = new Map([['b1', { ...newBook, mood }]])
+      return createPlan(html, values, { ...emptyShelf, books, dogEars: new Map([['e1', newDogEar]]) })
+    }
+    expect(planWith('glad')).toMatchObject({ skipped: 2, differing: [] })
+    expect(planWith('trist')).toMatchObject({ skipped: 2, differing: [{ id: 'b1' }] })
+  })
+
   it('names what is on the shelf already but differs in the file, whatever the order of the fields', () => {
     const parts = {
       books: ['b1', 'b2', 'b3', 'b4'].map((id) =>

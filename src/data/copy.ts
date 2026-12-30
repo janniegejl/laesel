@@ -13,7 +13,7 @@ import {
   type RecordName,
   type Shelf,
 } from '../logic/importPlan'
-import { goalsSchema } from '../logic/schemas'
+import { readStoredGoals } from '../logic/storedDocuments'
 import { copyFormatValues } from './copyFormatValues'
 import { booksWaitingToBeDeleted } from './library'
 import { runAlone } from './running'
@@ -74,7 +74,7 @@ function toShelf(documents: StoredDocument[]): Shelf {
   return {
     books: allIn('books'),
     dogEars: allIn('dogEars'),
-    goals: goalsSchema.safeParse(goals).data ?? null,
+    goals: readStoredGoals(goals)?.item ?? null,
     hasGoals: goals !== undefined,
     unknownParts: unknownParts ? String(unknownParts.legacy) : null,
   }

@@ -2,7 +2,7 @@
 import { AppError } from './appError'
 import { NotACopyError, readCopy, toLabel, type CopyContent } from './legacyCopy'
 import { isFields, parseLegacy, writeBook, writeDogEar } from './legacyFields'
-import { bookSchema, dogEarSchema } from './schemas'
+import { toCopiedBook, toCopiedDogEar } from './storedDocuments'
 import type { Book, DogEar, Goals, LegacyValues, Rejection, SetAside } from './types'
 
 /** What the server has already. Nothing of it is ever overwritten. */
@@ -66,17 +66,17 @@ export const hasSameContent = (ours: unknown, theirs: unknown): boolean => isEqu
 
 type InCopy = (stored: unknown) => unknown
 const asJson = (fields: object): unknown => JSON.parse(JSON.stringify(fields))
-/** Undefined when the app cannot read it. */
+/** Null when the app cannot read it. */
 const asBookInCopy =
   (values: LegacyValues): InCopy =>
   (stored) => {
-    const { data } = bookSchema.safeParse(stored)
+    const data = toCopiedBook(stored)
     return data && asJson(writeBook(data, values))
   }
 const asDogEarInCopy =
   (values: LegacyValues): InCopy =>
   (stored) => {
-    const { data } = dogEarSchema.safeParse(stored)
+    const data = toCopiedDogEar(stored)
     return data && asJson(writeDogEar(data, values))
   }
 

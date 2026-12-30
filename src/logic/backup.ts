@@ -3,7 +3,7 @@ import { AppError } from './appError'
 import { readCopy, writeCopy } from './legacyCopy'
 import { parseLegacy } from './legacyFields'
 import { LIMITS } from './limits'
-import { bookSchema, dogEarSchema, goalsSchema } from './schemas'
+import { readStoredGoals, toCopiedBook, toCopiedDogEar } from './storedDocuments'
 import type { Book, DogEar, LegacyValues, Rejection, UserLibrary } from './types'
 
 /** A document as the database has it, not yet looked at. */
@@ -14,7 +14,7 @@ export interface StoredDocument {
 }
 
 /**
- * The outer field of the copy that holds the documents the app cannot show, as they are. Reading a copy
+ * The outer field of the copy that holds the documents the app cannot show, or not all of, as they are. Reading a copy
  * takes it for something unknown, so it is kept and comes along in the next copy too.
  */
 const UNREADABLE = 'laeselUnreadable'
@@ -30,22 +30,29 @@ type Found = Pick<UserLibrary, 'goals'> & {
   books: Book[]
   dogEars: DogEar[]
   unknownParts: string | null
+  /** Shown, but with something in them that has no room of its own in a copy. */
+  incomplete: StoredDocument[]
 }
 
 /** Puts a document where it belongs in the library. False when the app cannot read it, or does not know it. */
-function take({ collection, id, data }: StoredDocument, found: Found): boolean {
+function take(document: StoredDocument, found: Found): boolean {
+  const { collection, id, data } = document
   const place = collection === 'settings' ? `settings/${id}` : collection
   if (place === 'books') {
-    const book = bookSchema.safeParse(data).data
+    const book = toCopiedBook(data)
     return book?.id === id && found.books.push(book) > 0
   }
   if (place === 'dogEars') {
-    const dogEar = dogEarSchema.safeParse(data).data
+    const dogEar = toCopiedDogEar(data)
     return dogEar?.id === id && found.dogEars.push(dogEar) > 0
   }
   if (place === 'settings/goals') {
-    found.goals = goalsSchema.safeParse(data).data ?? null
-    return found.goals !== null
+    const goals = readStoredGoals(data)
+    const isWhole = goals !== null && Object.keys(goals.newer).length === 0
+    if (!goals || (!isWhole && Object.keys(goals.item).length === 0)) return false
+    found.goals = goals.item
+    if (!isWhole) found.incomplete.push(document)
+    return true
   }
   if (place === 'settings/legacy') {
     const { legacy } = data as { legacy?: unknown }
@@ -86,10 +93,10 @@ export interface Backup {
 }
 
 export function toBackup(documents: readonly StoredDocument[], today: string, values: LegacyValues): Backup {
-  const found: Found = { books: [], dogEars: [], goals: null, unknownParts: null }
+  const found: Found = { books: [], dogEars: [], goals: null, unknownParts: null, incomplete: [] }
   const unreadable = documents.filter((document) => !take(document, found))
-  const { unknownParts, ...known } = found
-  const library = { ...known, extra: joinUnreadable(unknownParts, unreadable) }
+  const { unknownParts, incomplete, ...known } = found
+  const library = { ...known, extra: joinUnreadable(unknownParts, [...unreadable, ...incomplete]) }
   const { html } = writeCopy(library, today, values)
   if (!canBeReadAgain(html, library, values)) throw new AppError('copy-failed')
   return { html, unreadable: unreadable.length }

@@ -14,9 +14,9 @@ import {
   type WriteBatch,
 } from 'firebase/firestore'
 import { computed, effectScope, reactive, toRaw, shallowRef, watch, type ComputedRef } from 'vue'
-import type { z } from 'zod'
 import { AppError } from '../logic/appError'
-import { bookSchema, dogEarSchema } from '../logic/schemas'
+import { bookSchema } from '../logic/schemas'
+import { readStoredBook, readStoredDogEar, storableFields } from '../logic/storedDocuments'
 import type { DogEar, StoredBook } from '../logic/types'
 import { useAuth } from './auth'
 import { connect } from './firebase'
@@ -125,18 +125,21 @@ function problemsOf(name: ListName, items: Items<unknown>): LibraryProblem[] {
 const placeOf = (uid: string, name: ListName, id: string): DocumentReference =>
   doc(connect().database, 'users', uid, name, id)
 
+/** Gives what can be shown of a document. */
+type Read<Item> = (data: unknown) => { item: Item } | null
+
 /** Looks only at what has changed. The rest are the same objects as before, so their pages stay as they are. */
 function takeOver<Item extends { id: string }>(
   { docs }: QuerySnapshot,
   changed: ReadonlySet<string>,
-  schema: z.ZodType<Item>,
+  read: Read<Item>,
   items: Items<Item>,
 ): Items<Item> {
   return new Map(
     docs.map((document) => {
       const before = items.get(document.id)
       if (before !== undefined && !changed.has(document.id)) return [document.id, before]
-      const { data: item } = schema.safeParse(document.data())
+      const item = read(document.data())?.item
       return [document.id, item?.id === document.id ? item : null]
     }),
   )
@@ -151,7 +154,7 @@ const PATIENCE_AFTER_CACHE_MS = 2000
 function follow<Item extends { id: string }>(
   uid: string,
   name: ListName,
-  schema: z.ZodType<Item>,
+  read: Read<Item>,
   items: { value: Items<Item> },
 ) {
   const state = lists[name]
@@ -165,7 +168,7 @@ function follow<Item extends { id: string }>(
       state.isHeard = true
       const changed = new Set(snapshot.docChanges().map((change) => change.doc.id))
       // Often it only tells that something is saved. A book added here since then is not in it yet.
-      if (changed.size > 0) items.value = takeOver(snapshot, changed, schema, items.value)
+      if (changed.size > 0) items.value = takeOver(snapshot, changed, read, items.value)
       // Without a connection Firestore says that the list is empty. Only the server knows.
       if (snapshot.metadata.fromCache) {
         if (isFromCache) return
@@ -205,7 +208,10 @@ function open(uid: string | undefined) {
   try {
     stops.forEach((stop) => stop())
     if (!uid) return
-    stopFollowing = [follow(uid, 'books', bookSchema, allBooks), follow(uid, 'dogEars', dogEarSchema, allDogEars)]
+    stopFollowing = [
+      follow(uid, 'books', readStoredBook, allBooks),
+      follow(uid, 'dogEars', readStoredDogEar, allDogEars),
+    ]
   } catch {
     // Firestore has broken down.
     if (!uid) return
@@ -233,7 +239,8 @@ function requireOwner(): string {
 }
 
 function requireBook(id: string): StoredBook {
-  const book = hiddenBooks.value.has(id) ? null : allBooks.value.get(id)
+  const book = hiddenBooks.value.has(id) ? undefined : allBooks.value.get(id)
+  if (book === null) throw new AppError('book-unreadable')
   if (!book) throw new AppError('book-not-found')
   return book
 }
@@ -307,7 +314,9 @@ async function updateBook(id: string, changes: Partial<StoredBook>): Promise<voi
   // The user's own words for a genre only belong to "other".
   const leavesOther = 'genre' in changes && changes.genre !== 'other'
   const fields = leavesOther ? { customGenre: undefined, ...changes } : changes
-  const updated = toStoredBook({ ...book, ...fields })
+  // What a newer version has made longer than this one may write stays as it is, and is shown.
+  const others = Object.fromEntries(Object.entries(book).filter(([name]) => !Object.hasOwn(fields, name)))
+  const updated = { ...others, ...toStoredBook({ ...storableFields(book), ...fields }) }
   if (updated.id !== id) throw new AppError('invalid-book')
   const written = Object.entries<unknown>(fields).map(([name, value]) => [
     name,

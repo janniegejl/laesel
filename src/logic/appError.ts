@@ -12,6 +12,7 @@ export type AppErrorCode =
   | 'signed-out'
   | 'invalid-book'
   | 'book-not-found'
+  | 'book-unreadable'
   | 'other-account'
   | 'unsaved-changes'
   | 'not-a-copy'
