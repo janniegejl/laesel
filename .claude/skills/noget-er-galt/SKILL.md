@@ -49,7 +49,7 @@ First choose with her. Rollback is for something that stops users now. A small e
 1. Find the last version that worked: `gh release list --exclude-drafts --json tagName,publishedAt,isLatest`, and `gh release view <version>` to see what was in it.
 2. Find the link: `gh repo view --json url`, and then `/actions/workflows/rollback.yml` after it.
 3. Tell her exactly what to do. She starts it, for your key cannot: "Åbn linket, tryk **Run workflow**, vælg production, skriv v2026.3, og tryk på den grønne knap. Godkend den bagefter med **Review deployments** og **Approve and deploy**."
-4. Read `https://<projectId>.web.app/version.json`, with the `projectId` of `production` in `src/data/firebaseConfig.ts`. Only when it shows that version is it rolled back.
+4. Read `/version.json` at the address of `production` in `addressOf` in `src/data/firebaseConfig.ts`. Only when it shows that version is it rolled back.
 5. The error is still on `main`. Fix it before the next release.
 
 Are the access rules wrong, or can someone see another person's data? A rollback does not help. Tell her to call Lars at once, and get the fix ready.

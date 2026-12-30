@@ -79,6 +79,7 @@ Trin 1-7 laves to gange: én gang for QA og én gang for produktion. Brug to ads
 7. **Gør Jannie til ejer af projektet:** tandhjulet → **Permissions** → **Add member** → rollen **Owner**. Hun skal sige ja i en mail, og først derefter er hun ejer. ([Firebase](https://support.google.com/firebase/answer/7000272))
    - Hendes Google-konto skal have totrinslogin. Ejeren kan læse alt i databasen.
 8. **Læg de to web-opsætninger i `src/data/firebaseConfig.ts`** gennem en pull request. De står under **Project settings → Your apps**.
+   - Skriv også adresserne i `addressOf` i samme fil: `https://<site-id>.web.app` uden skråstreg til sidst. Dér læser Claude dem, og udgivelsen stopper, hvis de ikke passer.
    - `authDomain` skal være `<projekt-id>.firebaseapp.com`. Sikkerhedsheaderne tillader kun login-vinduet dér.
    - `apiKey` er offentlig og må ligge i koden, men kun i den fil. Det er `firestore.rules`, der beskytter data.
    - Det virkede, når `npm run check` er grøn.
@@ -150,7 +151,8 @@ Kør blokkene i Cloud Shell, først for QA og så for produktion. Kilder: [Googl
    ```
 
    - Alle rettigheder [kan bruges i egne roller](https://docs.cloud.google.com/iam/docs/custom-roles-permissions-support). Listen er udledt af koden i `firebase-tools` 16.0.1. At den er nok, er **ikke bekræftet**, før den første udgivelse til QA er grøn.
-   - Mangler der en rettighed, står dens navn i udgivelsens fejl. Giv kun den ene. Giv aldrig noget, der begynder med `datastore.`: så kunne udgivelsen røre databasen.
+   - Mangler der en rettighed, står dens navn i udgivelsens fejl. Giv kun den ene.
+   - **Ingen `datastore.`-rettigheder:** `firebase-tools` spørger, om databasen findes, men går videre, når den får nej. Det er læst i koden og ikke prøvet. Siger den første udgivelse alligevel nej og nævner databasen, så tilføj kun `datastore.databases.getMetadata`, som viser databasens indstillinger og ikke indholdet. Giv aldrig noget med `datastore.entities`, eller noget, der kan oprette eller slette: så kunne udgivelsen røre brugernes data.
    - Udvej, hvis rollen driller: [`roles/firebasehosting.admin`](https://docs.cloud.google.com/iam/docs/roles-permissions/firebasehosting) og [`roles/firebaserules.admin`](https://docs.cloud.google.com/iam/docs/roles-permissions/firebaserules) sammen med de to `serviceusage`-rettigheder. De kan også slette.
 
 4. **Lav poolen og betingelsen.** Der må kun være én provider i poolen, for adgangen i trin 5 gælder alle providere i den. ([`workload-identity-pools create`](https://docs.cloud.google.com/sdk/gcloud/reference/iam/workload-identity-pools/create), [`providers create-oidc`](https://docs.cloud.google.com/sdk/gcloud/reference/iam/workload-identity-pools/providers/create-oidc))

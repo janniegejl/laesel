@@ -197,16 +197,24 @@ describe('verify-settings', () => {
   }
 
   it('gives the address', () => {
-    expect(readAddress(settings)).toBe('https://laesel-qa.web.app')
+    expect(readAddress(settings, 'https://laesel-qa.web.app')).toBe('https://laesel-qa.web.app')
   })
 
   it('gives none before there is a project', () => {
-    expect(readAddress({ ...settings, FIREBASE_PROJECT_ID: '' })).toBeUndefined()
+    expect(readAddress({ ...settings, FIREBASE_PROJECT_ID: '' }, null)).toBeUndefined()
   })
+
+  // Claude reads the address in the project and would otherwise look at another app, or at none.
+  it.each([null, 'https://laesel.web.app', 'https://laesel-qa.web.app/'])(
+    'stops when the project has %s as the address',
+    (written) => {
+      expect(() => readAddress(settings, written)).toThrow('https://laesel-qa.web.app')
+    },
+  )
 
   it('names what is missing or wrong', () => {
     const wrong = { ...settings, FIREBASE_HOSTING_SITE: 'https://x.web.app', GOOGLE_SERVICE_ACCOUNT: undefined }
-    expect(() => readAddress(wrong)).toThrow('FIREBASE_HOSTING_SITE og GOOGLE_SERVICE_ACCOUNT')
+    expect(() => readAddress(wrong, null)).toThrow('FIREBASE_HOSTING_SITE og GOOGLE_SERVICE_ACCOUNT')
   })
 })
 

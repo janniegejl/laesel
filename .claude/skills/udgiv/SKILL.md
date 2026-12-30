@@ -18,7 +18,7 @@ gh release list --json tagName,isDraft,isLatest,publishedAt
 gh release view <draft> --json tagName,name,body,targetCommitish,url
 ```
 
-3. See that QA has exactly that version: read `https://<projectId>.web.app/version.json`, with the `projectId` of `qa` in the same file, and compare it with the draft.
+3. See that QA has exactly that version: read `/version.json` at the address of `qa` in `addressOf` in the same file, and compare it with the draft.
 4. See that nothing is on its way into QA:
 
 ```sh

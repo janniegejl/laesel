@@ -10,6 +10,15 @@ export const firebaseConfig: Readonly<Record<'qa' | 'production', FirebaseOption
 }
 
 /**
+ * Where each app is, such as https://laesel-qa.web.app. It is not always the name of the project, so this is the one
+ * place to read it. The app does not use it, but a deploy stops if it is not the address that was published to.
+ */
+export const addressOf: Readonly<Record<'qa' | 'production', string | null>> = {
+  qa: null,
+  production: null,
+}
+
+/**
  * The ways to sign in besides e-mail and password, which is always there. Write one here when it is switched on in the
  * Firebase project of that environment, and not before: the page shows a button for each. Apple needs a paid
  * membership of the Apple Developer Program.
