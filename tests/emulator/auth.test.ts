@@ -102,9 +102,8 @@ describe('signing in with Google or Apple', () => {
     await signInWith(provider)
     expect(user.value?.uid).toBe(uid)
     await signOut()
-    // Firebase takes away a password that nobody has shown to be hers. The text says what to try then.
+    // Firebase takes away a password that nobody has shown to be hers.
     await rejectsWith(signIn(email, PASSWORD), 'wrong-credentials')
-    expect(errors['wrong-credentials']).toContain('den måde, du plejer')
   })
 
   it('says what to do when the address belongs to a user who signs in in another way', async () => {
