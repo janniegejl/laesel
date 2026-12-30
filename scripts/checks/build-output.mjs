@@ -10,6 +10,10 @@ export const FORBIDDEN = {
   // tests/components/ComponentGallery.test.ts and tests/texts/gallery.test.ts keep them the same as here.
   'component-gallery': 'ruten til siden med alle komponenter',
   Komponentsiden: 'teksterne på siden med alle komponenter',
+  // Its title in src/texts/sketches.ts, and the password in scripts/seed.mjs. tests/scripts/dev-pages.test.ts finds both
+  // in what the dev server sends.
+  Skitsebordet: 'siden med skitser',
+  'practice-only': 'øvelogin',
 }
 
 // The build only leaves code out when it can see for itself that the condition is false.

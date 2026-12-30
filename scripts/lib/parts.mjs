@@ -5,7 +5,7 @@
 export const PARTS = {
   packages: ['packages'],
   rules: [
-    ...['types', 'ignored-files', 'eslint', 'format', 'harness', 'colors', 'suppressions', 'tests-policy'],
+    ...['types', 'ignored-files', 'sketches', 'eslint', 'format', 'harness', 'colors', 'suppressions', 'tests-policy'],
     ...['public-content', 'licenses', 'no-ai', 'gitleaks-files', 'gitleaks-history', 'osv-scanner', 'actionlint'],
     ...['zizmor', 'workflow-locks', 'settings-files', 'npm-ci'],
   ],

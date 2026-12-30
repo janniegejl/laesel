@@ -29,6 +29,8 @@ const NOT_OURS = [
   '.emulator-data',
   '.superpowers',
   ['pri', 'vat'].join(''),
+  // Free of rules: drawn quickly, never in a build, and refused by scripts/checks/sketches.mjs on the way to main.
+  'src/sketches',
   // Broken on purpose.
   'tests/fixtures/violations',
 ].map((folder) => `${folder}/`)
@@ -43,6 +45,8 @@ const PLAIN_FOLDERS = ['data', 'design', 'logic', 'texts']
 /** What components share in Vue, such as the message at the bottom of the page. Without Firebase. */
 const SHARED_STATE = 'composables'
 const OTHER_FOLDERS = [...PLAIN_FOLDERS, SHARED_STATE]
+/** Only with `npm run dev`. A build stops if one of them comes along: scripts/lib/dev-pages.mjs. */
+const ONLY_IN_DEV = ['dev', 'sketches']
 
 /** App.vue, main.ts and router.ts tie everything together, so they may import all of it. */
 const APP_FILE = { file: { categories: 'app' } }
@@ -62,7 +66,11 @@ const architecture = {
     'boundaries/root-path': root,
     'boundaries/elements': [
       ...LAYERS.map((layer) => ({ type: layer, pattern: `src/components/${layer}`, partialMatch: false })),
-      ...OTHER_FOLDERS.map((folder) => ({ type: folder, pattern: `src/${folder}`, partialMatch: false })),
+      ...[...OTHER_FOLDERS, ...ONLY_IN_DEV].map((folder) => ({
+        type: folder,
+        pattern: `src/${folder}`,
+        partialMatch: false,
+      })),
     ],
     'boundaries/files': [{ pattern: 'src/*', category: 'app' }],
     'import/resolver': { node: { extensions: ['.ts', '.vue', '.js', '.mjs'] } },
@@ -76,6 +84,11 @@ const architecture = {
         checkInternals: true,
         policies: [
           ...layerPolicies,
+          ...[{ element: { type: [...LAYERS, ...OTHER_FOLDERS] } }, APP_FILE].map((from) => ({
+            from,
+            disallow: { to: { element: { type: ONLY_IN_DEV } } },
+            message: 'Skitser og src/dev/ er kun til "npm run dev". Byg den valgte skitse rigtigt i src/components/.',
+          })),
           {
             // Otherwise a file outside the layers could pass a component on to any of them.
             from: { element: { type: OTHER_FOLDERS } },
@@ -301,7 +314,7 @@ const ownRules = [
   },
   {
     files: ['src/**/*.vue'],
-    ignores: ['src/components/**', 'src/App.vue'],
+    ignores: ['src/components/**', 'src/dev/**', 'src/App.vue'],
     rules: { 'laesel/file-place': ['error', { message: VUE_PLACE }] },
   },
   { files: ['src/data/**'], rules: { 'laesel/no-firebase-reexport': 'error' } },
@@ -344,7 +357,7 @@ const switchOff = (names) => Object.fromEntries(names.map((name) => [`@typescrip
 
 /** Only vue-tsc understands what a .vue file exports. Here it counts as unknown. */
 const importsVueFiles = {
-  files: ['**/*.vue', 'src/main.ts', 'src/router.ts', 'tests/**'],
+  files: ['**/*.vue', 'src/main.ts', 'src/router.ts', 'src/dev/**', 'tests/**'],
   rules: switchOff(['no-unsafe-argument', 'no-unsafe-assignment']),
 }
 
@@ -404,6 +417,10 @@ export function createConfig({ typed }) {
       files: ['src/router.ts'],
       rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...firebaseSyntax, ...lazyPages] },
     },
+    // It opens the sketch that stands in the address.
+    { files: ['src/dev/showSketches.ts'], rules: { 'no-restricted-syntax': 'off' } },
+    // The practice login and its books stand in scripts/, where the emulator gets them from.
+    { files: ['src/dev/**'], rules: { 'boundaries/no-unknown-dependencies': 'off' } },
     { files: ['src/data/**'], rules: { 'no-restricted-syntax': ['error', ...appSyntax] } },
     { files: ['src/**/*.vue'], rules: { 'vue/no-restricted-syntax': ['error', ...templateSyntax] } },
     { files: ['**/*.{js,mjs,cjs,jsx}'], rules: plainJavaScript },

@@ -41,6 +41,7 @@ export const STEPS = [
   },
   { name: 'scripts', label: 'Kontrolprogrammets tests', weight: 3, run: scripts },
   { name: 'ignored-files', label: 'Skjulte filer', quick: true, run: module('ignored-files') },
+  { name: 'sketches', label: 'Skitser', run: module('sketches') },
   { name: 'eslint', label: 'Regler for koden', run: lint },
   { name: 'format', label: 'Opsætning af koden', run: format },
   { name: 'build', label: 'Bygning af appen', run: build },

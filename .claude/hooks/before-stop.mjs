@@ -15,6 +15,8 @@ const SECONDS = 20
 const MAX_SHOWN = 10
 const CODE =
   /^(src|tests|scripts|eslint)\/|^(index\.html|package\.json|firestore\.rules|tsconfig[\w.]*\.json|[\w.]+\.config\.[jt]s)$/
+/** Free of rules, so nothing in them can make the check red. */
+const SKETCHES = 'src/sketches/'
 const LAST_LOOK = join(projectRoot, '.cache', 'before-stop.json')
 
 const tryGit = (...args) => git(projectRoot, ...args).catch(() => '')
@@ -27,7 +29,9 @@ async function changedCode() {
     tryGit('diff', '--name-only', '--no-renames', '-z', base || 'HEAD'),
     tryGit('ls-files', '-z', '--others', '--exclude-standard'),
   ])
-  const files = [...new Set(`${changed}${added}`.split('\0'))].filter((file) => CODE.test(file)).toSorted(byCode)
+  const files = [...new Set(`${changed}${added}`.split('\0'))]
+    .filter((file) => CODE.test(file) && !file.startsWith(SKETCHES))
+    .toSorted(byCode)
   return { base, files }
 }
 

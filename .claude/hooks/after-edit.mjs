@@ -63,6 +63,8 @@ await runHook('after-edit', async ({ tool_input: input }) => {
   const file = await realpath(given)
   const name = relative(await realpath(projectRoot), file)
   if (name.startsWith('..') || isAbsolute(name)) return undefined
+  // A sketch is free of rules, and saving it costs nothing.
+  if (/^src[/\\]sketches[/\\]/.test(name)) return undefined
 
   enableCompileCache(join(projectRoot, '.cache', 'hooks'))
   const { isFormatted, problems } = await look(file)

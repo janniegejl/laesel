@@ -3,6 +3,9 @@
 # Text is written by hand.
 *.md
 
+# Drawn quickly and thrown away again
+src/sketches/
+
 # Generated
 package-lock.json
 src/design/tokens.css

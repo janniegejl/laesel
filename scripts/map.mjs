@@ -106,7 +106,12 @@ async function read(root) {
     [...code.keys()]
       .filter((other) => code.get(other).imports.some(({ to, type }) => to === file && (types || !type)))
       .toSorted(byCode)
-  return { code, uses, usedBy, sources: [...code.keys()].filter((file) => file.startsWith('src/')).toSorted(byCode) }
+  return {
+    code,
+    uses,
+    usedBy,
+    sources: [...code.keys()].filter((file) => /^src\/(?!sketches\/)/.test(file)).toSorted(byCode),
+  }
 }
 
 const baseName = (file) => posix.basename(file).replace(CODE, '')
