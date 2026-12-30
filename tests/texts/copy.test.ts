@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Rejection } from '../../src/logic/types'
+import { bookForm } from '../../src/texts/bookForm'
 import { copy } from '../../src/texts/copy'
 
 const rejection = (kind: Rejection['kind'], reason: Rejection['reason'], more: Partial<Rejection> = {}): Rejection => ({
@@ -31,8 +32,10 @@ describe('the texts about a copy', () => {
     expect(row('goal', 'invalid-value', { id: 'goals', title: '' })).toBe(
       'Et læsemål: Tallet eller året kan ikke bruges.',
     )
-    expect(row('book', 'too-large', { field: 'review' })).toBe('“Fyret”: Der står for meget i feltet Anmeldelse.')
-    expect(row('book', 'too-large', { field: 'pages' })).toBe('“Fyret”: Tallet i feltet Antal sider er for højt.')
+    expect(row('book', 'too-large', { field: 'review' })).toBe(
+      `“Fyret”: Der står for meget i feltet ${bookForm.review}.`,
+    )
+    expect(row('book', 'too-large', { field: 'pages' })).toBe(`“Fyret”: Tallet i feltet ${bookForm.pages} er for højt.`)
     expect(row('book', 'too-large', { field: 'legacy' })).toBe(
       '“Fyret”: Der er for meget, som Læsel ikke kender, gemt sammen med den.',
     )
@@ -42,7 +45,7 @@ describe('the texts about a copy', () => {
     const setAside = ['previousReads', 'color', 'previousReads'] as const
     expect(copy.setAsideRows(setAside.map((field) => ({ id: 'b1', title: 'Fyret', field })))).toEqual([
       '“Fyret”: Tidligere læsninger (2 gange)',
-      '“Fyret”: Farve på bogen',
+      `“Fyret”: ${bookForm.color}`,
     ])
   })
 
