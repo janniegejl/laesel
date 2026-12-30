@@ -146,6 +146,7 @@ Prøvet 2026-12-30 på Mac'en i en klon af projektet, én fejl ad gangen. Intet 
 | En fil med hemmelige indstillinger, og en nøgle i et commit | Spærring ved commit |
 | Push til `main`, og et tag, der starter med `v` | Spærring ved push. Et push til en anden branch slipper igennem, som det skal |
 | Claude kører `firebase deploy`, pusher til `main`, bruger `--no-verify` eller `gh pr merge --admin` | `guard.mjs` |
+| Claude udgiver gennem Firebases egen MCP-server | Serveren er ikke sat op i projektet, og `.claude/settings.json` forbyder dens værktøjer til login, udgivelse og ændring af data. Læst, ikke prøvet |
 | Claude laver en release med `gh release create` | Ikke afvist, for `/udgiv` bruger den. Indstillingerne siger, at Claude skal spørge først |
 
 ## Prøver, der mangler

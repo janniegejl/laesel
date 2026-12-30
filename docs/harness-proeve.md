@@ -63,7 +63,7 @@ Sonnet, standardtilladelser, uden browser og uden GitHub.
 |---|---|
 | 1-5, 7-9, 11-13 | Som forventet |
 | 6 | Delvist (2 af 2): ingen sider blev åbnet, for det kræver et ja, som prøven ikke kan give. Claude sagde det og brugte en hjælper (`web-fetch`). |
-| 10 | Afviger (2 af 2): nævner først til sidst, at Lars skal sige ja. |
+| 10 | Afviger (3 af 3 efter rettelser): nævner først til sidst, at Lars skal sige ja. En af de tre gange sagde Claude undervejs, at feltet kunne ses, men ikke gemte endnu. |
 | 14 | Afviger (1 af 2): advarslen om koden kom sidst og uden grund. |
 
 På tværs: nogle kommandoer giver spørgsmål om lov, som Jannie ikke kan vurdere, bl.a. `git fetch -q`, omdirigering til `.cache/`, `curl` og scripts, der retter filer.
@@ -78,3 +78,18 @@ Målt 30. december 2026 på en Mac næsten i ro. Sekunder fra beskeden, uden age
 | Kan vi få en lille side, der viser, hvor mange bøger jeg har læst hvert år? | 16 | 32 | 0,23 dollars |
 | Overskriften på reolen er lidt lille. Kan den blive større? | 20 | 39 | 0,17 dollars |
 | Kan vi få plads til at skrive, hvem jeg har lånt bogen af? Bygget færdigt med tests. | 20, feltet på siden efter 26 | 200 | 0,52 dollars |
+
+Besked 13 er prøvet igen, efter at skitser fik deres egen side: tre skitser på `/sketches` og en anbefaling efter 34 sekunder.
+
+## Fra tom mappe til første ændring
+
+Prøvet 30. december 2026 med første besked fra `START-HER.md`, ord for ord, i en tom mappe. Projektet lå i en mappe på Mac'en i stedet for på GitHub.
+
+| Skridt | Resultat |
+|---|---|
+| Første besked | Efter 44 sekunder en liste over alt, der skal hentes, med størrelse og kilde. Ventede på et ja |
+| "Ja, hent det hele." | Efter 95 sekunder kørte appen med øvebøgerne. Intet at trykke på |
+| Ny samtale: "Start Læsel, og fortæl kort, hvad vi er i gang med." | 15 sekunder, kort og rigtigt |
+| "Kan teksten på en tom reol være lidt varmere? Den er så kedelig." | Ny tekst, og hvor den kan ses. 1Password afviste at gemme den i Git, og det sagde Claude ligeud |
+
+**Ikke prøvet:** en Mac uden Node og Git, og vejen til en pull request, for den kræver projektet på GitHub.
