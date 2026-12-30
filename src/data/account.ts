@@ -67,6 +67,12 @@ async function requireNothingLeft(uid: string) {
   if (left.some((found) => !found.empty)) throw new Error('Something was added while the account was being deleted')
 }
 
+/** Another user can have signed in meanwhile, also in another tab, and stays signed in. */
+async function signOutOnly({ uid }: User) {
+  const { currentUser } = connect().auth
+  if (!currentUser || currentUser.uid === uid) await useAuth().signOut()
+}
+
 async function deleteEverything(credentials: Credentials) {
   const user = connect().auth.currentUser
   if (!user) throw new AppError('signed-out')
@@ -84,17 +90,17 @@ async function deleteEverything(credentials: Credentials) {
   } catch (error) {
     // The answer can be lost, and Firebase says the same of a sign-in that is gone and one with a new password.
     // Only signing in tells. Until then she must not add books that may have no user.
-    await useAuth().signOut()
+    await signOutOnly(user)
     throw new AppError('sign-in-unknown', error)
   }
   // Firebase tells of it a little later, and the library must let go of the books now.
-  await useAuth().signOut()
+  await signOutOnly(user)
 }
 
 /**
  * Deletes everything the user has, and the sign-in last. As long as that exists, an interrupted deletion can
  * be run again. Nothing is deleted before the user has signed in again. Done only when the server has said that
- * the sign-in is gone. After `sign-in-unknown` the user is signed out here.
+ * the sign-in is gone. After `sign-in-unknown` that user is signed out here.
  */
 export const deleteAccount = (credentials: Credentials): Promise<void> =>
   runAlone('deletion', () => deleteEverything(credentials))

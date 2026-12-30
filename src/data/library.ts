@@ -312,9 +312,11 @@ const stopWaitingFor = (deleted: DeletedBook) => {
   waitingDeletes.value = waitingDeletes.value.filter((other) => other !== deleted)
 }
 
-/** Shows the book and its dog-ears again as they are now. Writes nothing. Throws when it is too late. */
+/**
+ * Shows the book and its dog-ears again as they are now. Writes nothing. Throws when it is too late. Also allowed
+ * while the account is being deleted: if that stops, a book she took back must not still be waiting.
+ */
 async function restoreBook(deleted: DeletedBook): Promise<void> {
-  requireNoDeletion()
   if (deleted.uid !== owner.value) throw new AppError('signed-out')
   stopWaitingFor(toRaw(deleted))
   requireBook(deleted.bookId)

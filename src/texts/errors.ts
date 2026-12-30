@@ -34,7 +34,7 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
   'deletion-interrupted':
     'Sletningen blev ikke færdig, og noget kan allerede være slettet. Tjek nettet, og slet kontoen igen.',
   'sign-in-unknown':
-    'Alle dine bøger og noter er slettet, men vi fik ikke svar på, om dit login også er det. Prøv at logge ind igen. Kan du ikke det, er det slettet. Kan du, så slet kontoen igen.',
+    'Alle dine bøger og noter er slettet. Vi fik ikke svar på, om dit login også er slettet. Prøv at logge ind igen, når du har forbindelse. Kan du logge ind, så slet kontoen en gang til.',
   unknown: 'Noget gik galt hos os. Genindlæs siden, og prøv igen.',
 }
 

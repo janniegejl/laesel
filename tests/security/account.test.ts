@@ -14,6 +14,8 @@ import { FirebaseError } from 'firebase/app'
 import * as firebaseAuth from 'firebase/auth'
 import { disableNetwork, doc, enableNetwork, writeBatch } from 'firebase/firestore'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useBookDeletion } from '../../src/composables/useBookDeletion'
+import { useToast } from '../../src/composables/useToast'
 import { deleteAccount, signInMethods } from '../../src/data/account'
 import { useAuth } from '../../src/data/auth'
 import { planImport, runImport } from '../../src/data/copy'
@@ -41,18 +43,8 @@ vi.mock('firebase/auth', async (importOriginal) => ({
 }))
 
 const { user, signIn, signOut } = useAuth()
-const {
-  books,
-  dogEars,
-  loaded,
-  error,
-  hasUnsavedChanges,
-  addBook,
-  updateBook,
-  deleteBook,
-  restoreBook,
-  finishDeleting,
-} = useLibrary()
+const { books, dogEars, loaded, error, hasUnsavedChanges, addBook, updateBook, deleteBook, finishDeleting } =
+  useLibrary()
 const withPassword = { method: 'password', password: PASSWORD } as const
 
 /** One the app can show and one it cannot, in every collection there is, also those that come later. */
@@ -244,6 +236,19 @@ describe('deleteAccount', () => {
       await rejectsWith(signIn(email, 'another-password'), 'wrong-credentials')
     })
 
+    it('and leaves another user who has signed in meanwhile signed in', async () => {
+      const { uid: another, email: address } = await signUpNew()
+      await signIn(email, PASSWORD)
+      watchRequests(async (url) => {
+        if (!isSignInDeletion(url)) return
+        await signIn(address, PASSWORD)
+        throw new TypeError('fetch failed')
+      })
+      await rejectsWith(deleteAccount(withPassword), 'sign-in-unknown')
+      expect([user.value?.uid, connect().auth.currentUser?.uid]).toEqual([another, another])
+      expect(await everything(uid)).toEqual(nothing)
+    })
+
     it('when an earlier attempt came that far, and a book was added since', async () => {
       loseConnectionAt(isSignInDeletion)
       await isUnknown()
@@ -260,12 +265,10 @@ describe('deleteAccount', () => {
   it('lets nothing be changed in this tab until it is over', async () => {
     let lists = 0
     let tries: Promise<unknown[]> | undefined
-    const hidden = await deleteBook('own')
     const change = () => [
       addBook({ id: 'late', title: 'Bjerget', status: 'want' }),
       updateBook('own', { rating: 4 }),
       deleteBook('own'),
-      restoreBook(hidden),
     ]
     watchRequests((url) => {
       if (isList(url)) lists += 1
@@ -274,22 +277,37 @@ describe('deleteAccount', () => {
       tries ??= outcomesOf(change())
     })
     await deleteAccount(withPassword)
-    expect(await tries).toMatchObject(Array.from({ length: 4 }, () => ({ code: 'deletion-running' })))
+    expect(await tries).toMatchObject(Array.from({ length: 3 }, () => ({ code: 'deletion-running' })))
     expect(await everything(uid)).toEqual(nothing)
     expect(hasUnsavedChanges.value).toBe(false)
   })
 
   it('opens the library again when it was stopped', async () => {
-    const hidden = await deleteBook('own')
     const deletion = deleteAccount({ method: 'password', password: 'wrong-password' })
     expect(running.value).toBe('deletion')
-    await rejectsWith(restoreBook(hidden), 'deletion-running')
+    await rejectsWith(updateBook('own', { rating: 4 }), 'deletion-running')
     await rejectsWith(deletion, 'wrong-credentials')
     expect(running.value).toBeNull()
-    await restoreBook(hidden)
     await updateBook('own', { rating: 4 })
     expect(books.value).toMatchObject([{ id: 'own', rating: 4 }])
     await eventually(() => expect(hasUnsavedChanges.value).toBe(false))
+  })
+
+  it('keeps a book that is taken back while it runs, when it stops', async () => {
+    const toast = useToast()
+    const [book] = books.value
+    if (!book) throw new Error('There is no book')
+    const onRestored = vi.fn()
+    await useBookDeletion(toast).remove(book, 0, { onHidden: () => undefined, onRestored })
+    expect(books.value).toEqual([])
+    const deletion = deleteAccount({ method: 'password', password: 'wrong-password' })
+    toast.undo()
+    await rejectsWith(deletion, 'wrong-credentials')
+    expect([books.value, toast.message.value]).toEqual([[book], ''])
+    expect(onRestored).toHaveBeenCalledOnce()
+    // An import first deletes for good what is still waiting for it.
+    await runImport(await planImport(copyOf(1)), () => undefined)
+    expect(await onServer(uid, 'books/own')).toBeDefined()
   })
 
   it('does not blame the choice of account when the sign-in was removed elsewhere', async () => {
