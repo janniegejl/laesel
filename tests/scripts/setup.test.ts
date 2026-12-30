@@ -130,6 +130,12 @@ function useStandIns(emulator: string, download = 'data') {
   return write(join(project, '.tools', 'firebase-emulators', 'emulator.jar'), emulator)
 }
 
+it('setup with --only does not claim that more than the chosen tools is in place', async () => {
+  useTool(pathToFileURL(write(join(root, 'download'), 'a tool')).href, 'a tool')
+  const { status, stdout } = await runSetup(['--yes', '--only=gitleaks'])
+  expect([status, stdout.trim().split('\n').at(-1)]).toEqual([0, 'De valgte værktøjer er på plads.'])
+})
+
 describe('setup of the database emulator', () => {
   it('says what it gets and how large it is, and gets the version of firebase-tools', async () => {
     const file = useStandIns('')
@@ -159,12 +165,17 @@ describe('setup checking the GitHub rights', () => {
   const warning = 'ADVARSEL: "gh" er logget ind med administratorrettigheder'
   const allDone = 'Alt er på plads.'
 
-  // Stands in for gh. The two variables hold what the keys and the repository lookups answer.
+  // Stands in for gh. The variables hold what the keys and the repository lookups answer. It only knows
+  // the repository that origin points to, and only when nothing else is set.
   const fakeGh = `#!/bin/sh
-[ "$1" = "--version" ] && exit 0
-case "$2" in
-  */keys) answer="$FAKE_KEYS" ;;
-  *) answer="$FAKE_REPO" ;;
+if [ "$1" = "--version" ]; then
+  [ -n "$FAKE_HANGS" ] && exec sleep 60
+  exit 0
+fi
+case "$GH_REPO $*" in
+  " api --hostname github.com repos/example/example/keys "*) answer="$FAKE_KEYS" ;;
+  " api --hostname github.com repos/example/example "*) answer="$FAKE_REPO" ;;
+  *) answer="wrong question: $GH_REPO $*" ;;
 esac
 [ "$answer" = "ok" ] && exit 0
 echo "$answer" >&2
@@ -177,12 +188,13 @@ exit 1
     execFileSync('git', ['init', '-q', project])
   })
 
-  function check(keys: string, repository = 'ok', { remote = true } = {}) {
-    if (remote) {
-      execFileSync('git', ['-C', project, 'remote', 'add', 'origin', 'https://github.com/example/example.git'])
-    }
+  const onGitHub = 'https://github.com/example/example.git'
+  const addRemote = (name: string, url: string) => execFileSync('git', ['-C', project, 'remote', 'add', name, url])
+
+  function check(keys: string, repository = 'ok', { origin = onGitHub, env = {} } = {}) {
+    if (origin) addRemote('origin', origin)
     const PATH = `${join(root, 'bin')}${delimiter}${process.env.PATH}`
-    return runSetup([], { env: { PATH, FAKE_KEYS: keys, FAKE_REPO: repository } })
+    return runSetup([], { env: { PATH, FAKE_KEYS: keys, FAKE_REPO: repository, ...env } })
   }
 
   it('warns about an administrator login', async () => {
@@ -215,8 +227,30 @@ exit 1
     expect(run.stdout).not.toContain(allDone)
   })
 
-  it('says the check runs later when the project is not on GitHub yet', async () => {
-    const run = await check('ok', 'ok', { remote: false })
+  it.each([
+    'https://github.com/example/example',
+    'https://git@github.com/example/example.git/',
+    'git@github.com:example/example.git',
+    'ssh://git@github.com/example/example.git',
+  ])('asks about origin at %s, whatever else points to a repository', async (origin) => {
+    addRemote('another', 'https://github.com/other/other.git')
+    const run = await check('ok', 'ok', { origin, env: { GH_REPO: 'other/other' } })
+    expect(run.stdout).toContain(warning)
+  })
+
+  it('does not wait for gh when it never answers', async () => {
+    const run = await check('ok', 'ok', { env: { FAKE_HANGS: 'yes' } })
+    expect(run.status).toBe(0)
+    expect(run.stdout).toContain(unchecked)
+  })
+
+  it.each([
+    ['has no origin', ''],
+    ['is a copy of a folder', '/some/github.com/example/example'],
+    ['is somewhere else', 'https://example.com/github.com/example/example.git'],
+  ])('says the check runs later when the project %s', async (_, origin) => {
+    addRemote('another', onGitHub)
+    const run = await check('ok', 'ok', { origin })
     expect(run.status).toBe(0)
     expect(run.stdout).toContain('kontrolleres, når projektet ligger på GitHub')
     expect(run.stdout).not.toContain(warning)

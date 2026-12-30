@@ -119,38 +119,48 @@ function setHooks() {
   return true
 }
 
-function ask(path) {
-  return spawnSync('gh', ['api', path, '--silent'], {
-    cwd: projectRoot,
-    encoding: 'utf8',
-    env: { ...process.env, GH_PROMPT_DISABLED: '1' },
-    timeout: 10_000,
-  })
+/** "owner/name" of the repository that origin points to, or undefined when it is not on GitHub. */
+function repositoryOnGitHub() {
+  if (!existsSync(join(projectRoot, '.git')) || !git('remote').split('\n').includes('origin')) return undefined
+  const address = git('remote', 'get-url', 'origin')
+  return /^(?:https:\/\/|ssh:\/\/)?(?:[^/@]+@)?github\.com[/:]([^/]+\/[^/]+?)(?:\.git)?\/?$/i.exec(address)?.[1]
 }
+
+// GH_REPO would point gh at another repository.
+const { GH_REPO: _, ...environment } = process.env
+
+function gh(args, timeout) {
+  return spawnSync('gh', args, { encoding: 'utf8', env: { ...environment, GH_PROMPT_DISABLED: '1' }, timeout })
+}
+
+const ask = (path) => gh(['api', '--hostname', 'github.com', path, '--silent'], 10_000)
 
 // Listing deploy keys needs administrator rights. Only answers that prove the login
 // lacks them count as "no"; being offline or logged out proves nothing.
-function administratorRights() {
-  const keys = ask('repos/{owner}/{repo}/keys')
+function administratorRights(repository) {
+  const keys = ask(`repos/${repository}/keys`)
   if (keys.status === 0) return 'yes'
   const answer = keys.stderr ?? ''
   if (/(Resource not accessible by|Must have admin rights).*\(HTTP 403\)/.test(answer)) return 'no'
   // GitHub also says 404 about a repository the login cannot see at all.
-  if (answer.includes('(HTTP 404)') && ask('repos/{owner}/{repo}').status === 0) return 'no'
+  if (answer.includes('(HTTP 404)') && ask(`repos/${repository}`).status === 0) return 'no'
   return 'unknown'
 }
 
 // Only reads. Claude must not have administrator rights.
 function checkGitHub() {
-  if (spawnSync('gh', ['--version']).error) {
+  const { error } = gh(['--version'], 5000)
+  if (error?.code === 'ENOENT') {
     console.log('Bemærk: GitHubs værktøj "gh" mangler. Uden det kan Claude ikke oprette pull requests.')
     return false
   }
-  if (!existsSync(join(projectRoot, '.git')) || git('remote') === '') {
+  const repository = repositoryOnGitHub()
+  if (!repository) {
     console.log('Bemærk: Rettighederne i "gh" kontrolleres, når projektet ligger på GitHub.')
     return false
   }
-  const rights = administratorRights()
+  // Any other error is that it did not answer in time.
+  const rights = error ? 'unknown' : administratorRights(repository)
   if (rights === 'yes') {
     console.log(
       'ADVARSEL: "gh" er logget ind med administratorrettigheder til projektet.\n' +
@@ -184,11 +194,12 @@ async function main() {
     if (emulator) installEmulator()
   }
 
-  let allInPlace = true
-  if (!only) {
-    const hooks = setHooks()
-    allInPlace = checkGitHub() && hooks
+  if (only) {
+    console.log('De valgte værktøjer er på plads.')
+    return
   }
+  const hooks = setHooks()
+  const allInPlace = checkGitHub() && hooks
   console.log(allInPlace ? 'Alt er på plads.' : 'Opsætningen er færdig. Læs bemærkningen ovenfor.')
 }
 
