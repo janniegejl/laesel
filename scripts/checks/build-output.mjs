@@ -7,7 +7,7 @@ export const FORBIDDEN = {
   'laesel-emulator-enabled': 'forbindelsen til emulatorerne',
   ComponentGallery: 'siden med alle komponenter',
   // The name of its route in src/router.ts, and its title in src/texts/gallery.ts. A test in
-  // tests/components/ComponentGallery.test.ts keeps them the same as here.
+  // tests/components/ComponentGallery.test.ts and tests/texts/gallery.test.ts keep them the same as here.
   'component-gallery': 'ruten til siden med alle komponenter',
   Komponentsiden: 'teksterne på siden med alle komponenter',
 }
