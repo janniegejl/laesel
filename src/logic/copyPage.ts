@@ -13,7 +13,9 @@ const ESCAPED: Readonly<Record<string, string>> = {
 /** Every text from the user goes through this. */
 const escape = (text = '') => text.replace(/[&<>"']/g, (sign) => ESCAPED[sign] ?? sign)
 
-const formatNumber = (value: number) => value.toLocaleString('da-DK')
+// Made once: making it is slow, and a page can hold thousands of numbers.
+const danishNumbers = new Intl.NumberFormat('da-DK')
+const formatNumber = (value: number) => danishNumbers.format(value)
 
 function formatDate(date: string, { months }: Words): string {
   const [year = '', month, day] = date.split('-')
@@ -117,8 +119,9 @@ export function writePage(
     `${count('note')} ${words.notes}`,
     `${count('character')} ${words.characterNotes}`,
   ].join(' · ')
-  const dogEarsOf = (book: Book) => dogEars.filter(({ bookId }) => bookId === book.id)
-  const articles = books.toSorted(byRecent).map((book) => writeArticle(book, dogEarsOf(book), words))
+  const dogEarsOf = new Map(books.map(({ id }): [string, DogEar[]] => [id, []]))
+  for (const dogEar of dogEars) dogEarsOf.get(dogEar.bookId)?.push(dogEar)
+  const articles = books.toSorted(byRecent).map((book) => writeArticle(book, dogEarsOf.get(book.id) ?? [], words))
   return [
     '<!DOCTYPE html><html lang="da"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',

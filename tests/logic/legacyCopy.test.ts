@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { copyFormatValues as values } from '../../src/data/copyFormatValues'
 import { NotACopyError, readCopy, writeCopy } from '../../src/logic/legacyCopy'
-import type { UserLibrary } from '../../src/logic/types'
+import { bookSchema } from '../../src/logic/schemas'
+import type { Book, DogEar, UserLibrary } from '../../src/logic/types'
 import sampleHtml from '../fixtures/copy/sample.html?raw'
 import sampleJson from '../fixtures/copy/sample.json?raw'
 
@@ -56,30 +57,101 @@ describe('the sample copy', () => {
     expect(readCopy(sampleHtml, values)).toStrictEqual(sample)
     const { json, html } = write(sample.library)
     expect(readCopy(html, values)).toStrictEqual(readCopy(json, values))
-    expect(readCopy(html, values)).toStrictEqual({ library: sample.library, savedOn: TODAY, rejected: [] })
+    expect(readCopy(html, values)).toStrictEqual({
+      library: sample.library,
+      savedOn: TODAY,
+      rejected: [],
+      setAside: sample.setAside,
+    })
   })
 
-  it('translates names and values', () => {
-    expect(book('b1')).toMatchObject({
-      authorGender: 'woman',
+  it('translates every name', () => {
+    expect(book('b1')).toStrictEqual({
+      id: 'b1',
+      title: 'Haven om natten',
+      author: 'Ida Lund',
+      status: 'read',
+      rating: 5,
+      pages: 312,
       genre: 'novel',
+      authorGender: 'woman',
       motif: 'sun',
+      color: '#1f5c57',
+      started: '2026-03-01',
+      finished: '2026-03-19',
+      isFavorite: true,
+      isAudiobook: false,
+      isBookClub: false,
+      country: 'Danmark',
+      currentPage: 0,
+      summary: 'En have, der kun blomstrer om natten.',
+      review:
+        String.raw`Smuk & stille.` +
+        '\n' +
+        String.raw`Jeg læste <script>alert("hej")</script> og &amp; og \u003c på side 3.`,
+      companionIds: ['b2', 'b3'],
+      excludedCompanionIds: ['b4'],
+      addedAt: 1_772_323_200_000,
       previousReads: [
         { started: '2019-06-01', finished: '2019' },
         { started: '', finished: '2022-08-14' },
       ],
       readBefore: true,
+      coverImage: 'forsider/haven-om-natten.jpg',
       showDrawnCover: false,
       spineColors: { text: '#FDF3E4', stripe: '#f0c987' },
+      size: { w: 135, h: 210, d: 22 },
+      blurb: 'Bagsidens tekst med “citationstegn”.',
+      publisher: 'Forlaget Prøve',
+      published: '2018',
+      isbn: '9780000000002',
       companionNotes: 'Fyret og Åen & øen',
-      companionIds: ['b2', 'b3'],
-      excludedCompanionIds: ['b4'],
       legacy: '{"mood":{"lys":3,"ord":["grøn",null]}}',
     })
+    expect(book('b2')).toMatchObject({ isBookClub: true, isAudiobook: false })
+    expect(book('b3')).toMatchObject({ isBookClub: false, isAudiobook: true })
     expect(book('b12')).toStrictEqual({ id: 'b12', title: 'Kun en titel', status: 'want' })
-    expect(sample.library.dogEars[2]).toMatchObject({ bookId: 'b1', kind: 'character', characterName: 'Alma' })
+    expect(sample.library.dogEars[0]).toStrictEqual({
+      id: 'e1',
+      bookId: 'b1',
+      kind: 'quote',
+      characterName: 'Alma',
+      text: 'Natten er også en slags dag.',
+      page: 12,
+      isFavorite: true,
+      addedAt: 1_772_323_200_001,
+      legacy: '{"mood":"glad"}',
+    })
+    expect(sample.library.dogEars.map(({ kind }) => kind)).toStrictEqual(['quote', 'note', 'character', 'quote'])
     expect(sample.library.goals).toStrictEqual({ currentGoal: 30, goalsByYear: { 2025: 24, 2026: 30 } })
     expect(sample.library.extra).toBe('{"appearance":{"theme":"dark","sizes":[1,2]}}')
+  })
+
+  it('translates every fixed value', () => {
+    const fixed = sample.library.books.map(({ id, genre, authorGender, motif }) => [id, genre, authorGender, motif])
+    expect(fixed).toStrictEqual([
+      ['b1', 'novel', 'woman', 'sun'],
+      ['b2', 'shortStory', 'man', 'rainbow'],
+      ['b3', 'shortStoryCollection', 'both', 'waves'],
+      ['b4', 'graphicNovel', '', 'mountains'],
+      ['b5', 'nonfiction', 'woman', 'dots'],
+      ['b6', 'essays', 'woman', 'sprout'],
+      ['b7', 'other', 'man', 'door'],
+      ['b8', 'memoir', 'woman', 'moon'],
+      ['b9', 'drama', 'man', 'house'],
+      ['b10', 'childrensBook', 'both', 'none'],
+      ['b11', '', undefined, 'auto'],
+      ['b12', undefined, undefined, undefined],
+    ])
+    const withLegacy = sample.library.books.filter(({ legacy }) => legacy !== undefined)
+    expect(withLegacy.map(({ id }) => id)).toStrictEqual(['b1', 'b11'])
+  })
+
+  it('tells which known fields it set aside, but not about unknown ones', () => {
+    const fields = 'author rating pages authorGender color started finished isFavorite size previousReads'
+    expect(sample.setAside).toStrictEqual(
+      fields.split(' ').map((field) => ({ id: 'b11', title: 'Den skæve bog', field })),
+    )
   })
 
   it('keeps an unknown genre as customGenre', () => {
@@ -91,7 +163,7 @@ describe('the sample copy', () => {
       { kind: 'book', id: 'lists', title: 'Navnet er optaget', reason: 'invalid-id' },
       { kind: 'book', id: 'b14', title: '', reason: 'missing-title' },
       { kind: 'book', id: 'b15', title: 'Sat på pause', reason: 'unknown-status' },
-      { kind: 'book', id: 'b16', title: 'Alt for lang forfatter', reason: 'too-large' },
+      { kind: 'book', id: 'b16', title: 'Alt for lang forfatter', reason: 'too-large', field: 'author' },
       { kind: 'dogEar', id: 'e5', title: 'Bogen findes ikke.', reason: 'missing-book' },
       { kind: 'dogEar', id: 'e6', title: '', reason: 'empty' },
       { kind: 'dogEar', id: 'e7', title: 'Bogen kom ikke med.', reason: 'missing-book' },
@@ -111,6 +183,28 @@ describe('the html copy', () => {
     expect(html).toContain('Husk &lt;b&gt;haven&lt;/b&gt; &amp; månen.')
   })
 
+  it('lets no text the page shows become a tag', () => {
+    const page = (text: string) => {
+      const book: Book = { ...plain, status: 'read', title: text, author: text, summary: text, review: text }
+      const dogEars = (['quote', 'note', 'character'] as const).map((kind): DogEar => ({
+        id: kind,
+        bookId: book.id,
+        kind,
+        text,
+        characterName: text,
+      }))
+      return write({ books: [book], dogEars, goals: null, extra: null }).html
+    }
+    const tags = (html: string) => html.match(/<[^>]*>?/g)
+    const evil = `</ScRiPt><img src=x onerror="alert('1')">&amp;`
+    const html = page(evil)
+    expect(tags(html)).toStrictEqual(tags(page('harmless')))
+    // The title, the author, two texts, and the text and name of the dog-ears. A note does not show its name.
+    expect(html.split('&lt;/ScRiPt&gt;&lt;img src=x onerror=&quot;alert(&#39;1&#39;)&quot;&gt;&amp;amp;')).toHaveLength(
+      10,
+    )
+  })
+
   it('shows the books with their readings, texts and dog-ears', () => {
     const { html } = write(sample.library)
     expect(html).toContain('Gemt fra Læsel 30. dec 2026 · 12 bøger · 2 citater · 1 noter · 1 personnoter')
@@ -118,8 +212,30 @@ describe('the html copy', () => {
       '<p class="m">Ida Lund · Genlæst 2019 · Genlæst 14. aug 2022 · Genlæst 19. mar 2026 · 312 sider · ★★★★★ · ♥</p>',
     )
     expect(html).toContain('<li>“Natten er også en slags dag.” – Alma ♥ <small>Side 12</small></li>')
-    // Those being read come first.
-    expect(html.indexOf('<h2>Bjerget</h2>')).toBeLessThan(html.indexOf('<h2>Haven om natten</h2>'))
+  })
+
+  it('shows those being read first, then the latest, then by title, and dog-ears by page', () => {
+    const books: Book[] = [
+      { id: 'b1', title: 'Ø uden dato', status: 'want' },
+      { id: 'b2', title: 'Ældst', status: 'read', finished: '2024' },
+      { id: 'b3', title: 'A uden dato', status: 'want' },
+      { id: 'b4', title: 'Nyest', status: 'read', started: '2020-01-01', finished: '2026-05-05' },
+      { id: 'b5', title: 'Læses', status: 'reading', started: '2019-01-01' },
+      { id: 'b6', title: 'Å uden dato', status: 'want' },
+    ]
+    const dogEars = [undefined, 120, 0, 7].map((page, index): DogEar => ({
+      id: `e${index}`,
+      bookId: 'b5',
+      kind: 'note',
+      text: `n${index}`,
+      ...(page !== undefined && { page }),
+    }))
+    const { html } = write({ books, dogEars, goals: null, extra: null })
+    const shown = [...html.matchAll(/<(?:h2|li)>([^<]*)/g)].map(([, text]) => text)
+    expect(shown).toStrictEqual([
+      ...['Læses', 'n3 ', 'n1 ', 'n0', 'n2'],
+      ...['Nyest', 'Ældst', 'A uden dato', 'Ø uden dato', 'Å uden dato'],
+    ])
   })
 
   it('finds the data however the tag is written', () => {
@@ -139,6 +255,7 @@ describe('a file that is not a copy', () => {
     ['another version of the format', copyOf({ [MARK]: 2 })],
     ['a copy without dog-ears', copyOf({ ears: undefined })],
     ['json cut off halfway', copyOf({ books: [plain] }).slice(0, -5)],
+    ['a page full of unfinished tags', '<script '.repeat(100_000)],
     ['json that is not an object', `<script id="${MARK}">null</script>`],
   ])('throws NotACopyError for %s', (_name, text) => {
     expect(() => readCopy(text, values)).toThrow(NotACopyError)
@@ -154,6 +271,72 @@ describe('data that must not be lost', () => {
 
     const edited = books.map((old) => ({ ...old, authorGender: 'man' as const, pages: 312 }))
     expect(parse(write({ books: edited, ...rest }).json).books).toStrictEqual([{ ...odd, gender: 'Mand', pages: 312 }])
+  })
+
+  it('keeps the good entries of a list in view, and the bad ones through an edit', () => {
+    const wrongDate = { s: '2020-01-01', f: '20222-08-14' }
+    const old = { ...plain, foer: [{ f: '2019' }, wrongDate], mates: ['b2', 'x y', 'b3'], ejMates: [null, 'b4', 7] }
+    const { library, setAside, rejected } = read({ books: [old] })
+    expect(library.books[0]).toMatchObject({
+      previousReads: [{ finished: '2019' }],
+      companionIds: ['b2', 'b3'],
+      excludedCompanionIds: ['b4'],
+    })
+    expect(rejected).toStrictEqual([])
+    const fields = ['previousReads', 'companionIds', 'excludedCompanionIds', 'excludedCompanionIds']
+    expect(setAside).toStrictEqual(fields.map((field) => ({ id: 'b1', title: 'Fyret', field })))
+
+    const edited = library.books.map((book) => ({
+      ...book,
+      previousReads: [...(book.previousReads ?? []), { started: '', finished: '2026' }],
+      companionIds: ['b9'],
+      excludedCompanionIds: [],
+    }))
+    expect(parse(write({ ...library, books: edited }).json).books).toStrictEqual([
+      { ...old, foer: [{ f: '2019' }, { s: '', f: '2026' }, wrongDate], mates: ['b9', 'x y'], ejMates: [null, 7] },
+    ])
+  })
+
+  it('keeps what it does not know inside a size or the colours of a spine through an edit', () => {
+    const old = { ...plain, size: { w: 1, h: 2, d: 3, unit: 'mm' }, ryg: { ink: '#000000', m: '#ffffff', x: 1 } }
+    const { library, setAside } = read({ books: [old] })
+    expect(library.books[0]).toMatchObject({
+      size: { w: 1, h: 2, d: 3 },
+      spineColors: { text: '#000000', stripe: '#ffffff' },
+    })
+    expect(setAside).toStrictEqual([])
+    const books = library.books.map((book) => ({ ...book, size: { w: 4, h: 5, d: 6 } }))
+    expect(parse(write({ ...library, books }).json).books).toStrictEqual([
+      { ...old, size: { w: 4, h: 5, d: 6, unit: 'mm' } },
+    ])
+  })
+
+  it('reads a title or a text that is a number as text', () => {
+    const { library, rejected, setAside } = read({
+      books: [{ ...plain, title: 1984 }],
+      ears: [
+        { id: 'e1', book: 'b1', kind: 'note', text: 0 },
+        { id: 'e2', book: 'b1', kind: 'person', who: 101 },
+      ],
+    })
+    expect(library.books[0]?.title).toBe('1984')
+    expect(library.dogEars).toMatchObject([{ text: '0' }, { characterName: '101' }])
+    expect([...rejected, ...setAside]).toStrictEqual([])
+  })
+
+  it('does not cut a sign in half when it shortens a title in a report', () => {
+    const family = '👩‍👩‍👧'
+    const { rejected } = read({ books: [{ ...plain, title: `${'x'.repeat(97)}${family}y`, status: '' }] })
+    expect(rejected).toMatchObject([{ title: 'x'.repeat(97) }])
+  })
+
+  it('has customGenre exactly when the genre is other', () => {
+    const isValid = (fields: Fields) => bookSchema.safeParse({ ...plain, ...fields }).success
+    expect(isValid({ genre: 'other', customGenre: 'Krimi' })).toBe(true)
+    expect(isValid({ genre: 'other' })).toBe(false)
+    expect(isValid({ genre: 'other', customGenre: '' })).toBe(false)
+    expect(isValid({ genre: 'novel', customGenre: 'Krimi' })).toBe(false)
+    expect(isValid({ customGenre: 'Krimi' })).toBe(false)
   })
 
   it('does not write fields that are undefined, nor lose legacy text it cannot read', () => {
@@ -228,10 +411,16 @@ describe('data that must not be lost', () => {
     ]
     const over = read({ books: tooLarge.map((fields, index) => ({ ...plain, id: `b${index}`, ...fields })) })
     expect(over.library.books).toStrictEqual([])
-    expect(over.rejected.map(({ reason }) => reason)).toStrictEqual(tooLarge.map(() => 'too-large'))
+    expect(over.rejected.every(({ reason }) => reason === 'too-large')).toBe(true)
+    expect(over.rejected.map(({ field }) => field)).toStrictEqual([
+      ...['title', 'author', 'country', 'publisher', 'genre', 'summary', 'review', 'blurb', 'companionNotes'],
+      ...['companionIds', 'previousReads', 'rating', 'pages', 'legacy'],
+    ])
 
     const ear = { id: 'e1', book: 'b1', kind: 'note', text: text(20_001) }
-    expect(read({ books: [plain], ears: [ear] }).rejected).toMatchObject([{ kind: 'dogEar', reason: 'too-large' }])
+    expect(read({ books: [plain], ears: [ear] }).rejected).toMatchObject([
+      { kind: 'dogEar', reason: 'too-large', field: 'text' },
+    ])
     expect(read({ other: text(50_000) })).toMatchObject({
       library: { extra: null },
       rejected: [{ kind: 'extra', id: '', title: '', reason: 'too-large' }],
@@ -287,6 +476,8 @@ describe('a file made to do harm', () => {
   })
 })
 
+const isRecordWith = (value: unknown, name: string) => typeof value === 'object' && value !== null && name in value
+
 /** The same "random" numbers every time, so a failure can be repeated. */
 function createRandom(seed: number) {
   let state = seed
@@ -296,80 +487,138 @@ function createRandom(seed: number) {
   }
 }
 
-it('round-trips many made-up libraries without a single change', () => {
+describe('many made-up libraries', () => {
   const random = createRandom(2026)
-  const pick = (options: unknown[]) => options[random(options.length)]
-  const texts = [
-    '',
-    ' ',
-    'Æ',
-    '</script><!--',
-    '&amp; &lt;',
-    String.raw`\u003c \" \\`,
-    '\n\t\r\u2028',
-    '📚',
-    '"',
-    'null',
+  const pick = <Item>(options: readonly Item[]) => options[random(options.length)] as Item
+  const texts = ['', ' ', 'Æ', '</script><!--', '&amp; &lt;', String.raw`\u003c \" \\`, '\n\t\r\u2028', '📚', '"']
+  const oddities: unknown[] = [null, true, false, [], {}, [[]], { s: 1 }, { toString: 'x' }]
+  const numbers = [0, -3, 1.5]
+  const reads = [{}, { s: '', f: '2020' }, { s: '2020' }, { f: '20222-08-14' }, { s: 1 }, { f: '2021', x: 1 }, null]
+  const ids = ['b1', 'b_2', 'x y', '', null, 7]
+  const some = (options: unknown[]) => Array.from({ length: random(5) }, () => pick(options))
+  const sizes = [
+    { w: 1, h: 2.5, d: 3 },
+    { w: 1, h: 2, d: 3, unit: 'mm' },
+    { w: 1, h: 2 },
   ]
-  const oddities: unknown[] = [null, true, false, 0, -3, 1.5, 'Roman', [], {}, [[]], { s: 1 }, { toString: 'x' }]
-  const proper = new Map<string, unknown[]>(
-    Object.entries({
-      genre: [...Object.values(values.genres), 'Krimi'],
-      gender: Object.values(values.authorGenders),
-      motif: Object.values(values.motifs),
-      started: ['', '2024', '2024-02-29'],
-      finished: ['', '2025', '2025-01-01'],
-      foer: [[], [{}], [{ s: '', f: '2020' }], [{ s: '2020' }, { f: '' }]],
-      size: [{ w: 1, h: 2.5, d: 3 }],
-      ryg: [{ ink: '#000000', m: '#ABCDEF' }],
-      color: ['', '#aBc123'],
-      mates: [[], ['b1', 'b_2']],
-    }),
-  )
-  const numeric = new Set(['rating', 'pages', 'page'])
-  const fieldValue = (name: string) => {
-    // Text in these becomes a number on purpose, which the sample covers.
-    if (numeric.has(name)) return pick([0, 1, 5, 2.5, -1, true, [], { a: 1 }, 'ca. 3'])
-    const usual = proper.get(name) ?? texts
-    return pick([...usual, ...usual, ...texts, ...oddities])
+  const usual = new Map<string, () => unknown>([
+    ['genre', () => pick([...Object.values(values.genres), 'Krimi'])],
+    ['gender', () => pick(Object.values(values.authorGenders))],
+    ['motif', () => pick(Object.values(values.motifs))],
+    ['started', () => pick(['', '2024', '2024-02-29', '2024-02'])],
+    ['finished', () => pick(['', '2025', '2025-01-01', '12025-01-01'])],
+    ['foer', () => some(reads)],
+    ['mates', () => some(ids)],
+    ['ejMates', () => some(ids)],
+    ['size', () => pick(sizes)],
+    ['ryg', () => pick([{ ink: '#000000', m: '#ABCDEF' }, { ink: '#000000', m: '#ABCDEF', x: 1 }, { ink: 'red' }])],
+    ['color', () => pick(['', '#aBc123', 'red'])],
+    // Text with a number in these becomes a number on purpose, which the sample covers.
+    ['rating', () => pick([0, 1, 5, 2.5, -1, 'ca. 3'])],
+    ['pages', () => pick([0, 312, 2.5, -1, 'ca. 300'])],
+    ['page', () => pick([0, 40, 2.5, -1, 'side 3'])],
+    // A number here becomes text on purpose, which has its own test.
+    ['who', () => pick(texts)],
+  ])
+  const createValue = (name: string) => {
+    // In a number, null means 0, as in the old app.
+    if (random(4) === 0) return pick(oddities) ?? (['rating', 'pages', 'page'].includes(name) ? false : null)
+    return usual.get(name)?.() ?? pick([...texts, ...numbers])
   }
-  const createRecord = (names: string[], fixed: Fields) => {
+  const createRecord = (names: string[], fixed: Fields): Fields => {
     const chosen = [...names, 'constructor', 'legacy', 'new field'].filter(() => random(3) > 0)
-    const entries = chosen.map((name): [string, unknown] => [name, fieldValue(name)])
+    const entries = chosen.map((name): [string, unknown] => [name, createValue(name)])
     if (random(4) === 0) entries.push(['__proto__', { polluted: pick(texts) }])
     return Object.fromEntries([...entries, ...Object.entries(fixed)])
   }
-  const status = ['want', 'reading', 'read']
-  const kinds = Object.values(values.dogEarKinds)
-  for (let round = 0; round < 40; round += 1) {
-    const books = Array.from({ length: 5 }, (_, index) =>
+  const createCopy = () => ({
+    [MARK]: 1,
+    gemt: TODAY,
+    books: Array.from({ length: 5 }, (_, index) =>
       createRecord(Object.values(values.bookFields), {
         id: `b${index}`,
-        title: `${String(pick(texts))}.`,
-        status: pick(status),
+        title: `${pick(texts)}.`,
+        status: pick(['want', 'reading', 'read']),
       }),
-    )
-    const ears = Array.from({ length: 5 }, (_, index) =>
+    ),
+    ears: Array.from({ length: 5 }, (_, index) =>
       createRecord(Object.values(values.dogEarFields), {
         id: `e${index}`,
         book: `b${random(5)}`,
-        kind: pick(kinds),
-        text: `${String(pick(texts))}.`,
+        kind: pick(Object.values(values.dogEarKinds)),
+        text: `${pick(texts)}.`,
       }),
+    ),
+    goal: 1 + random(50),
+    goals: { 2026: 1 + random(50) },
+    more: pick(oddities),
+  })
+
+  const LISTS = ['foer', 'mates', 'ejMates']
+  /** As text, since bad entries of a list are written after the good ones. */
+  const entriesOf = (value: unknown) =>
+    Array.isArray(value)
+      ? value.map((entry) => JSON.stringify(comparable(entry))).sort((a, b) => (a < b ? -1 : 1))
+      : value
+  const inAnyOrder = (record: Fields) =>
+    comparable(
+      Object.fromEntries(
+        Object.entries(record).map(([name, value]) => [name, LISTS.includes(name) ? entriesOf(value) : value]),
+      ),
     )
-    const old = {
-      [MARK]: 1,
-      gemt: TODAY,
-      books,
-      ears,
-      goal: 1 + random(50),
-      goals: { 2026: 1 + random(50) },
-      more: pick(oddities),
+  const without = (record: Fields | undefined, names: string[]) =>
+    inAnyOrder(Object.fromEntries(Object.entries(record ?? {}).filter(([name]) => !names.includes(name))))
+
+  it('come back without a single change', () => {
+    for (let round = 0; round < 40; round += 1) {
+      const old = createCopy()
+      const { library, rejected } = readCopy(JSON.stringify(old), values)
+      expect(rejected).toStrictEqual([])
+      const { json, html } = write(library)
+      const written = parse(json)
+      expect(written.books.map(inAnyOrder)).toStrictEqual(old.books.map(inAnyOrder))
+      expect(written.ears.map(inAnyOrder)).toStrictEqual(old.ears.map(inAnyOrder))
+      expect(without(written, ['books', 'ears'])).toStrictEqual(without(old, ['books', 'ears']))
+      expect(readCopy(html, values).library).toStrictEqual(library)
     }
-    const { library, rejected } = readCopy(JSON.stringify(old), values)
-    expect(rejected).toStrictEqual([])
-    const { json, html } = write(library)
-    expect(comparable(JSON.parse(json))).toStrictEqual(comparable(old))
-    expect(readCopy(html, values).library).toStrictEqual(library)
-  }
+  })
+
+  it('lose nothing but what an ordinary edit changes', () => {
+    const newRead = { started: '', finished: '2026-12-24' }
+    const edit = ({ review: _cleared, ...book }: Book): Book => ({
+      ...book,
+      finished: '2026-12-24',
+      companionIds: [...(book.companionIds ?? []), 'new-id'],
+      previousReads: [...(book.previousReads ?? []), newRead],
+      size: { w: 9, h: 9, d: 9 },
+    })
+    const touched = ['review', 'finished', 'mates', 'foer', 'size']
+    for (let round = 0; round < 40; round += 1) {
+      const old = createCopy()
+      const { library, setAside } = readCopy(JSON.stringify(old), values)
+      const written = parse(write({ ...library, books: library.books.map(edit) }).json)
+      const isSetAside = (id: unknown, field: string) =>
+        setAside.some((entry) => entry.id === id && entry.field === field)
+
+      expect(written.ears.map(inAnyOrder)).toStrictEqual(old.ears.map(inAnyOrder))
+      for (const [index, before] of old.books.entries()) {
+        const after = written.books[index]
+        expect(without(after, touched)).toStrictEqual(without(before, touched))
+        // She replaced one date. If the old one could not be used, she was told.
+        expect(after?.finished).toBe('2026-12-24')
+        const couldBeUsed = ['', '2025', '2025-01-01', undefined].includes(before.finished as string | undefined)
+        expect(isSetAside('b' + String(index), 'finished')).toBe(!couldBeUsed)
+        // A list that was not a list at all is replaced, and she was told. Otherwise every entry is still there.
+        const mates = Array.isArray(before.mates) ? (before.mates as unknown[]) : []
+        const foer = Array.isArray(before.foer) ? (before.foer as unknown[]) : []
+        expect(entriesOf(after?.mates)).toStrictEqual(entriesOf([...mates, 'new-id']))
+        expect(entriesOf(after?.foer)).toStrictEqual(entriesOf([...foer, { s: '', f: '2026-12-24' }]))
+        expect(isSetAside(before.id, 'companionIds')).toBe(
+          before.mates !== undefined &&
+            (!Array.isArray(before.mates) || mates.some((id) => id !== 'b1' && id !== 'b_2')),
+        )
+        if (isRecordWith(before.size, 'unit')) expect(after?.size).toMatchObject({ unit: 'mm' })
+      }
+    }
+  })
 })

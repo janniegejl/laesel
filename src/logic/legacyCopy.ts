@@ -1,17 +1,26 @@
 // Reads and writes the copy file of the old app. A user moves a whole library with it, so whatever
-// cannot be translated is kept in `legacy` or reported in `rejected`. Nothing disappears quietly.
-import type { z } from 'zod'
+// cannot be used is kept in `legacy` and told about in `setAside`, or refused and told about in `rejected`.
 import { writePage } from './copyPage'
+import {
+  bookFormat,
+  dogEarFormat,
+  isFields,
+  parseLegacy,
+  rename,
+  toNumber,
+  toOurs,
+  tooLargeField,
+  toText,
+  translateRecord,
+  writeBook,
+  writeDogEar,
+  type Fields,
+  type Format,
+} from './legacyFields'
 import { LIMITS } from './limits'
 import { bookSchema, dogEarSchema, goalsSchema } from './schemas'
-import type { Book, DogEar, Goals, LegacyValues, Rejection, UserLibrary } from './types'
+import type { Book, DogEar, FieldName, Goals, LegacyValues, Rejection, SetAside, UserLibrary } from './types'
 
-/**
- * A parsed JSON object. New ones are only made with fromEntries or spread, never with fields[name] = value:
- * then a name such as __proto__ in a file is a field like any other.
- */
-type Fields = Record<string, unknown>
-type Table = Readonly<Record<string, string>>
 type Reason = Rejection['reason']
 
 export class NotACopyError extends Error {
@@ -23,135 +32,85 @@ export interface CopyContent {
   /** Empty when the copy does not say. */
   savedOn: string
   rejected: Rejection[]
+  setAside: SetAside[]
 }
 
-const isFields = (value: unknown): value is Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** From the old name or value to ours. */
-const toOurs = (table: Table, old: unknown) => Object.keys(table).find((ours) => table[ours] === old)
+type Report = Pick<CopyContent, 'rejected' | 'setAside'>
 
 // ---- Reading ----
 
-/** Turns an old value into ours, or into undefined when it cannot be translated. */
-type Translate = (old: unknown) => unknown
+const LABEL_LENGTH = 100
 
-/** What the old app does with +x || 0. Text without a number in it is left as it is, so it is not lost. */
-function toNumber(old: unknown): unknown {
-  if (typeof old !== 'string' && old !== null) return old
-  const number = Number(old)
-  return Number.isNaN(number) ? old : number
+/** Enough of a text to recognise a record by, without cutting an emoji or a letter with an accent in half. */
+function toLabel(value: unknown): string {
+  const text = toText(value)
+  if (typeof text !== 'string') return ''
+  if (text.length <= LABEL_LENGTH) return text
+  const start = new Intl.Segmenter('da').segment(text.slice(0, 2 * LABEL_LENGTH))
+  return text.slice(0, start.containing(LABEL_LENGTH)?.index ?? LABEL_LENGTH)
 }
-
-/** An object inside a field. One unknown name in it, and the whole field counts as unknown. */
-function renameInside(old: unknown, names: Table): Fields | undefined {
-  if (!isFields(old)) return undefined
-  const entries = Object.entries(old).map(([oldName, value]) => [toOurs(names, oldName), value] as const)
-  return entries.some(([name]) => name === undefined) ? undefined : (Object.fromEntries(entries) as Fields)
-}
-
-function toGenre(old: unknown, genres: Table): string | undefined {
-  return toOurs(genres, old) ?? (typeof old === 'string' ? 'other' : undefined)
-}
-
-function bookTranslations(values: LegacyValues): Map<string, Translate> {
-  return new Map<string, Translate>([
-    ['rating', toNumber],
-    ['pages', toNumber],
-    ['currentPage', toNumber],
-    ['authorGender', (old) => toOurs(values.authorGenders, old)],
-    ['genre', (old) => toGenre(old, values.genres)],
-    ['motif', (old) => toOurs(values.motifs, old)],
-    ['spineColors', (old) => renameInside(old, values.spineColorFields)],
-    [
-      'previousReads',
-      (old) => (Array.isArray(old) ? old.map((entry) => renameInside(entry, values.previousReadFields)) : undefined),
-    ],
-  ])
-}
-
-function dogEarTranslations(values: LegacyValues): Map<string, Translate> {
-  return new Map<string, Translate>([
-    ['page', toNumber],
-    ['kind', (old) => toOurs(values.dogEarKinds, old)],
-  ])
-}
-
-const isTooLarge = (error: z.ZodError) => error.issues.some(({ code }) => code === 'too_big')
-
-interface Format {
-  names: Table
-  translations: Map<string, Translate>
-  shape: Readonly<Record<string, z.ZodType>>
-}
-
-/** Our fields, with everything unknown or unusable as JSON text in `legacy`, under its old name. */
-function translateRecord(old: Fields, { names, translations, shape }: Format): Fields {
-  const translated: [string, unknown][] = []
-  const unknown: [string, unknown][] = []
-  for (const [oldName, value] of Object.entries(old)) {
-    const name = toOurs(names, oldName)
-    const translate = name === undefined ? undefined : translations.get(name)
-    const ours = translate ? translate(value) : value
-    const check = name === undefined ? undefined : shape[name]?.safeParse(ours)
-    // A value over a limit goes on, so that the whole record is refused.
-    const isUsable = check !== undefined && (check.success || isTooLarge(check.error))
-    if (name !== undefined && isUsable) translated.push([name, ours])
-    else unknown.push([oldName, value])
-  }
-  if (unknown.length > 0) translated.push(['legacy', JSON.stringify(Object.fromEntries(unknown))])
-  return Object.fromEntries(translated)
-}
-
-/** Enough of a text to recognise a record by. */
-const toLabel = (value: unknown) => (typeof value === 'string' ? value.slice(0, 100) : '')
 
 const hasValidId = (id: unknown) => bookSchema.shape.id.safeParse(id).success
 
-type Read<Item> = { item: Item } | { reason: Reason }
+type Read<Item> = { item: Item; setAside: FieldName[] } | { reason: Reason; field?: FieldName }
+
+/** Every value has been looked at before this, so only a limit can stop the record. */
+function refuse(field: FieldName | undefined): { reason: Reason; field?: FieldName } {
+  return { reason: 'too-large', ...(field && { field }) }
+}
 
 function readBook(old: Fields, format: Format, values: LegacyValues): Read<Book> {
   const { id, title, status, genre } = values.bookFields
   if (!hasValidId(old[id])) return { reason: 'invalid-id' }
-  if (typeof old[title] !== 'string' || old[title] === '') return { reason: 'missing-title' }
+  const titleText = toText(old[title])
+  if (typeof titleText !== 'string' || titleText === '') return { reason: 'missing-title' }
   if (!bookSchema.shape.status.safeParse(old[status]).success) return { reason: 'unknown-status' }
-  const fields = translateRecord(old, format)
-  const book = bookSchema.safeParse(fields.genre === 'other' ? { ...fields, customGenre: old[genre] } : fields)
-  // Only a limit can stop it here: every field has been looked at.
-  return book.success ? { item: book.data } : { reason: 'too-large' }
+  const { fields, setAside } = translateRecord(old, format)
+  const { data, error } = bookSchema.safeParse(
+    fields.genre === 'other' ? { ...fields, customGenre: old[genre] } : fields,
+  )
+  return data ? { item: data, setAside } : refuse(tooLargeField(error))
 }
 
 function readDogEar(old: Fields, format: Format, values: LegacyValues, bookIds: Set<unknown>): Read<DogEar> {
   const { id, bookId, kind, text, characterName } = values.dogEarFields
   if (!hasValidId(old[id])) return { reason: 'invalid-id' }
   if (toOurs(values.dogEarKinds, old[kind]) === undefined) return { reason: 'unknown-kind' }
-  if (!old[text] && !old[characterName]) return { reason: 'empty' }
+  if (!toText(old[text]) && !toText(old[characterName])) return { reason: 'empty' }
   if (!bookIds.has(old[bookId])) return { reason: 'missing-book' }
-  const dogEar = dogEarSchema.safeParse(translateRecord(old, format))
-  return dogEar.success ? { item: dogEar.data } : { reason: 'too-large' }
+  const { fields, setAside } = translateRecord(old, format)
+  const { data, error } = dogEarSchema.safeParse(fields)
+  return data ? { item: data, setAside } : refuse(tooLargeField(error))
 }
 
 interface Reading<Item> {
+  kind: Rejection['kind']
   records: unknown[]
   read: (old: Fields) => Read<Item>
-  report: (old: Fields, reason: Reason) => void
+  /** What the user can recognise the record by. */
+  labels: (old: Fields) => { id: string; title: string }
 }
 
 /** The old app saves records with the same id on top of each other, so the last one is kept. */
-function readRecords<Item extends { id: string }>({ records, read, report }: Reading<Item>): Item[] {
-  const accepted = new Map<string, { old: Fields; item: Item }>()
+function readRecords<Item extends { id: string }>({ kind, records, read, labels }: Reading<Item>, report: Report) {
+  const accepted = new Map<string, { old: Fields; item: Item; setAside: FieldName[] }>()
   for (const record of records) {
     const old = isFields(record) ? record : {}
     const result = read(old)
     if ('reason' in result) {
-      report(old, result.reason)
+      report.rejected.push({ kind, ...labels(old), ...result })
       continue
     }
-    const earlier = accepted.get(result.item.id)
-    if (earlier && JSON.stringify(earlier.item) !== JSON.stringify(result.item)) report(earlier.old, 'duplicate-id')
-    accepted.set(result.item.id, { old, item: result.item })
+    const { item, setAside } = result
+    const earlier = accepted.get(item.id)
+    if (earlier && JSON.stringify(earlier.item) !== JSON.stringify(item)) {
+      report.rejected.push({ kind, ...labels(earlier.old), reason: 'duplicate-id' })
+    }
+    accepted.set(item.id, { old, item, setAside })
   }
-  return [...accepted.values()].map(({ item }) => item)
+  const kept = [...accepted.values()]
+  report.setAside.push(...kept.flatMap(({ old, setAside }) => setAside.map((field) => ({ ...labels(old), field }))))
+  return kept.map(({ item }) => item)
 }
 
 /** Why a goal cannot be used, or undefined when it can. */
@@ -198,13 +157,20 @@ function readExtra(copy: Fields, { mark, copyFields }: LegacyValues, rejected: R
   return null
 }
 
-/** The html copy is only searched as text and never opened as a page. Its data never contains "<". */
+/**
+ * The html copy is only searched as text and never opened as a page. Neither its tags nor its data
+ * contain "<", so every search stops at the next one. That keeps it fast in any file.
+ */
 function findData(text: string, mark: string): string {
   if (text.startsWith('{')) return text
-  const element = new RegExp(`<script(?=[^>]*\\sid\\s*=\\s*["']?${mark}["'\\s>])[^>]*>([^<]*)</script`, 'i')
-  const data = element.exec(text)?.[1]
-  if (data === undefined) throw new NotACopyError('The file has no copy in it')
-  return data
+  const hasMark = new RegExp(`\\sid\\s*=\\s*["']?${mark}["'\\s>]`, 'i')
+  for (const { 0: tag, index } of text.matchAll(/<script[^<>]*>/gi)) {
+    if (!hasMark.test(tag)) continue
+    const start = index + tag.length
+    const end = text.indexOf('<', start)
+    if (/^<\/script/i.test(text.slice(end, end + 8))) return text.slice(start, end)
+  }
+  throw new NotACopyError('The file has no copy in it')
 }
 
 function parseCopy(text: string, values: LegacyValues) {
@@ -230,79 +196,45 @@ export interface ReadOptions {
 /** Reads a copy, both the html file and its JSON. Throws NotACopyError when the file is something else. */
 export function readCopy(text: string, values: LegacyValues, { knownBookIds }: ReadOptions = {}): CopyContent {
   const { copy, oldBooks, oldDogEars } = parseCopy(text, values)
-  const rejected: Rejection[] = []
+  const report: Report = { rejected: [], setAside: [] }
   const { bookFields, dogEarFields } = values
+  const formatOfBooks = bookFormat(values)
+  const formatOfDogEars = dogEarFormat(values)
 
-  const bookFormat = { names: bookFields, translations: bookTranslations(values), shape: bookSchema.shape }
-  const books = readRecords({
-    records: oldBooks,
-    read: (old) => readBook(old, bookFormat, values),
-    report: (old, reason) =>
-      rejected.push({ kind: 'book', id: toLabel(old[bookFields.id]), title: toLabel(old[bookFields.title]), reason }),
-  })
-
-  const bookIds = new Set<unknown>([...books.map(({ id }) => id), ...(knownBookIds ?? [])])
-  const dogEarFormat = { names: dogEarFields, translations: dogEarTranslations(values), shape: dogEarSchema.shape }
-  const dogEars = readRecords({
-    records: oldDogEars,
-    read: (old) => readDogEar(old, dogEarFormat, values, bookIds),
-    report: (old, reason) => {
-      const title = toLabel(old[dogEarFields.text]) || toLabel(old[dogEarFields.characterName])
-      rejected.push({ kind: 'dogEar', id: toLabel(old[dogEarFields.id]), title, reason })
+  const books = readRecords(
+    {
+      kind: 'book',
+      records: oldBooks,
+      read: (old) => readBook(old, formatOfBooks, values),
+      labels: (old) => ({ id: toLabel(old[bookFields.id]), title: toLabel(old[bookFields.title]) }),
     },
-  })
+    report,
+  )
+  const bookIds = new Set<unknown>([...books.map(({ id }) => id), ...(knownBookIds ?? [])])
+  const dogEars = readRecords(
+    {
+      kind: 'dogEar',
+      records: oldDogEars,
+      read: (old) => readDogEar(old, formatOfDogEars, values, bookIds),
+      labels: (old) => ({
+        id: toLabel(old[dogEarFields.id]),
+        title: toLabel(old[dogEarFields.text]) || toLabel(old[dogEarFields.characterName]),
+      }),
+    },
+    report,
+  )
 
-  const goals = readGoals(copy, values, rejected)
-  const extra = readExtra(copy, values, rejected)
+  const goals = readGoals(copy, values, report.rejected)
+  const extra = readExtra(copy, values, report.rejected)
   const savedOn = copy[values.copyFields.savedOn]
   return {
     library: { books, dogEars, goals, extra },
     savedOn: typeof savedOn === 'string' && /^\d{4}-\d\d-\d\d$/.test(savedOn) ? savedOn : '',
-    rejected,
+    ...report,
   }
 }
 
 // ---- Writing ----
-
-const toOld = <Ours extends string>(table: Readonly<Record<Ours, string>>, ours: Ours | undefined) =>
-  ours === undefined ? undefined : table[ours]
-
-/** With the old names, and without the fields that are not filled in. */
-function rename(ours: Fields, names: Table): Fields {
-  const filled = Object.entries(ours).filter(([, value]) => value !== undefined)
-  return Object.fromEntries(filled.map(([name, value]) => [names[name] ?? name, value]))
-}
-
-/** What we could not translate when the copy was read. */
-function parseLegacy(text: string | null | undefined): Fields {
-  if (!text) return {}
-  try {
-    const fields: unknown = JSON.parse(text)
-    if (isFields(fields)) return fields
-  } catch {
-    // Not written by readCopy. It goes along as it is.
-  }
-  return { legacy: text }
-}
-
-// In both of these our own fields stand last: a value chosen since then replaces the old one.
-function writeBook({ legacy, customGenre, ...book }: Book, values: LegacyValues): Fields {
-  const { genre, previousReads, spineColors } = book
-  const translated = {
-    ...book,
-    authorGender: toOld(values.authorGenders, book.authorGender),
-    genre: genre === 'other' ? (customGenre ?? '') : toOld(values.genres, genre),
-    motif: toOld(values.motifs, book.motif),
-    previousReads: previousReads?.map((reading) => rename(reading, values.previousReadFields)),
-    spineColors: spineColors && rename(spineColors, values.spineColorFields),
-  }
-  return { ...parseLegacy(legacy), ...rename(translated, values.bookFields) }
-}
-
-function writeDogEar({ legacy, ...dogEar }: DogEar, values: LegacyValues): Fields {
-  const translated = { ...dogEar, kind: values.dogEarKinds[dogEar.kind] }
-  return { ...parseLegacy(legacy), ...rename(translated, values.dogEarFields) }
-}
 
 /** Writes a copy in the old format: the data alone, and a page to read with the same data inside. */
 export function writeCopy(library: UserLibrary, today: string, values: LegacyValues): { json: string; html: string } {

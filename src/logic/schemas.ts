@@ -4,10 +4,14 @@ import { z } from 'zod'
 import { LIMITS } from './limits'
 
 /** Firestore reserves names such as __this__, and the old app kept its other data under "lists". */
-const idSchema = z.string().regex(/^(?!lists$)(?!__.*__$)[\w-]{1,80}$/)
+export const idSchema = z.string().regex(/^(?!lists$)(?!__.*__$)[\w-]{1,80}$/)
 /** Empty, only a year, or a whole date. */
 const dateSchema = z.string().regex(/^(\d{4}(-\d\d-\d\d)?)?$/)
 const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i)
+export const previousReadSchema = z.strictObject({
+  started: z.exactOptional(dateSchema),
+  finished: z.exactOptional(dateSchema),
+})
 const shortText = z.string().max(LIMITS.shortText)
 const longText = z.string().max(LIMITS.longText)
 const pageCount = z.number().min(0).max(LIMITS.pages)
@@ -19,7 +23,7 @@ const legacy = z.string().max(LIMITS.legacy)
 
 const optional = z.exactOptional
 
-export const bookSchema = z.strictObject({
+const bookFields = z.strictObject({
   id: idSchema,
   title: z.string().min(1).max(LIMITS.title),
   status: z.enum(['want', 'reading', 'read']),
@@ -41,18 +45,14 @@ export const bookSchema = z.strictObject({
       '',
     ]),
   ),
-  /** The genre in the user's own words, when genre is "other". */
+  /** The genre in the user's own words. Filled in when genre is "other", and only then. */
   customGenre: optional(shortText),
   rating: optional(z.int().min(0).max(LIMITS.rating)),
   pages: optional(pageCount),
   currentPage: optional(pageCount),
   started: optional(dateSchema),
   finished: optional(dateSchema),
-  previousReads: optional(
-    z
-      .array(z.strictObject({ started: optional(dateSchema), finished: optional(dateSchema) }))
-      .max(LIMITS.previousReads),
-  ),
+  previousReads: optional(z.array(previousReadSchema).max(LIMITS.previousReads)),
   /** Also read once before the user began to use Læsel. */
   readBefore: optional(z.boolean()),
   isFavorite: optional(z.boolean()),
@@ -81,6 +81,11 @@ export const bookSchema = z.strictObject({
   addedAt: optional(timestamp),
   legacy: optional(legacy),
 })
+
+export const bookSchema = bookFields.refine(
+  ({ genre, customGenre }) => (genre === 'other' ? Boolean(customGenre) : customGenre === undefined),
+  { path: ['customGenre'], error: 'customGenre belongs to the genre "other"' },
+)
 
 export const dogEarSchema = z.strictObject({
   id: idSchema,

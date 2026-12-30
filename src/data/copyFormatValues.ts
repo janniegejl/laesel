@@ -51,6 +51,7 @@ export const copyFormatValues: LegacyValues = {
     addedAt: 'added',
   },
   previousReadFields: { started: 's', finished: 'f' },
+  sizeFields: { w: 'w', h: 'h', d: 'd' },
   spineColorFields: { text: 'ink', stripe: 'm' },
   authorGenders: { woman: 'Kvinde', man: 'Mand', both: 'Begge', '': '' },
   genres: {

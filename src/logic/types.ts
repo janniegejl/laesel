@@ -5,6 +5,9 @@ export type Book = z.infer<typeof bookSchema>
 export type DogEar = z.infer<typeof dogEarSchema>
 export type Goals = z.infer<typeof goalsSchema>
 
+/** Our name for a field of a book or a dog-ear. */
+export type FieldName = keyof Book | keyof DogEar
+
 export interface UserLibrary {
   books: Book[]
   dogEars: DogEar[]
@@ -31,6 +34,20 @@ export interface Rejection {
     | 'empty'
     | 'invalid-value' // a goal, or the year of a goal
     | 'too-large'
+  /** For 'too-large' the field that is over its limit. */
+  field?: FieldName
+}
+
+/**
+ * A field we know, or one entry of a list in it, whose value cannot be used. It does not show in the app,
+ * but it is kept in `legacy` and comes along in the next copy.
+ */
+export interface SetAside {
+  /** The book or dog-ear, which itself is accepted. */
+  id: string
+  /** As in Rejection. */
+  title: string
+  field: FieldName
 }
 
 type FieldNames<Fields> = Readonly<Record<keyof Fields, string>>
@@ -44,6 +61,7 @@ export interface LegacyValues {
   bookFields: FieldNames<Omit<Book, 'customGenre' | 'legacy'>>
   dogEarFields: FieldNames<Omit<DogEar, 'legacy'>>
   previousReadFields: FieldNames<Record<'started' | 'finished', unknown>>
+  sizeFields: FieldNames<Record<'w' | 'h' | 'd', unknown>>
   spineColorFields: FieldNames<Record<'text' | 'stripe', unknown>>
   authorGenders: Codes<Book['authorGender']>
   genres: Codes<Exclude<Book['genre'], 'other'>>
