@@ -9,6 +9,10 @@ import { installTool, isInstalled, projectRoot, toolInfo, toolNames } from './li
 const playwright = join(projectRoot, 'node_modules', '@playwright', 'test', 'cli.js')
 const chromiumSize = 'ca. 315 MB'
 const emulatorSize = 'ca. 133 MB'
+// Not in tools.json: Playwright and Firebase get these themselves.
+const CHROMIUM = 'chromium'
+const EMULATOR = 'emulator'
+const choices = [...toolNames, CHROMIUM, EMULATOR]
 
 const failures = {
   checksum: 'Filen er ikke den forventede (forkert kontrolsum), så den er slettet. Kør npm run setup igen.',
@@ -26,8 +30,8 @@ function readArguments(args) {
     else if (arg.startsWith('--only=')) only = arg.slice('--only='.length).split(',')
     else throw new Stop(`Ukendt valg: ${arg}. Brug --yes eller --only=navn,navn.`)
   }
-  const unknown = only?.find((name) => !toolNames.includes(name))
-  if (unknown !== undefined) throw new Stop(`Ukendt værktøj: ${unknown}. Vælg mellem ${toolNames.join(', ')}.`)
+  const unknown = only?.find((name) => !choices.includes(name))
+  if (unknown !== undefined) throw new Stop(`Ukendt værktøj: ${unknown}. Vælg mellem ${choices.join(', ')}.`)
   return { yes, only }
 }
 
@@ -180,11 +184,11 @@ async function main() {
   const { yes, only } = readArguments(process.argv.slice(2))
   checkNode()
 
-  const tools = (only ?? toolNames).filter((name) => !isInstalled(name))
-  // --only is for getting single tools, for example on GitHub, so the rest is skipped.
-  const chromium = !only && !isChromiumInstalled()
-
-  const emulator = !only && !isEmulatorInstalled()
+  // --only is for getting single things, for example on GitHub, so the rest is skipped.
+  const wanted = only ?? choices
+  const tools = toolNames.filter((name) => wanted.includes(name) && !isInstalled(name))
+  const chromium = wanted.includes(CHROMIUM) && !isChromiumInstalled()
+  const emulator = wanted.includes(EMULATOR) && !isEmulatorInstalled()
 
   if (tools.length > 0 || chromium || emulator) {
     showDownloads({ tools, chromium, emulator })

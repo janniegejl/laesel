@@ -1,0 +1,40 @@
+# Files that hold the checks and the protection of the users' data. A change needs an approval from the other
+# person, on github.com. The same list is in scripts/protected-files.json, and a test compares them.
+# At the transfer the new owner is added to every line: see docs/flytning.md.
+/.github/                   @larsbaunwall
+/scripts/                   @larsbaunwall
+/.claude/                   @larsbaunwall
+/.mcp.json                  @larsbaunwall
+/CLAUDE.md                  @larsbaunwall
+/.githooks/                 @larsbaunwall
+/eslint/                    @larsbaunwall
+/eslint.config.js           @larsbaunwall
+/eslint.fast.config.js      @larsbaunwall
+/vitest.config.ts           @larsbaunwall
+/playwright.config.ts       @larsbaunwall
+/vite.config.ts             @larsbaunwall
+/tsconfig.json              @larsbaunwall
+/tsconfig.app.json          @larsbaunwall
+/tsconfig.base.json         @larsbaunwall
+/tsconfig.node.json         @larsbaunwall
+/package.json               @larsbaunwall
+/.npmrc                     @larsbaunwall
+/.node-version              @larsbaunwall
+/.gitignore                 @larsbaunwall
+/.gitleaks.toml             @larsbaunwall
+/osv-scanner.toml           @larsbaunwall
+/sonar-project.properties   @larsbaunwall
+/sonar-accepted.json        @larsbaunwall
+/firebase.json              @larsbaunwall
+/firebase.test.json         @larsbaunwall
+/firestore.rules            @larsbaunwall
+/src/data/account.ts        @larsbaunwall
+/src/data/auth.ts           @larsbaunwall
+/src/data/collections.ts    @larsbaunwall
+/src/data/firebase.ts       @larsbaunwall
+/src/data/firebaseConfig.ts @larsbaunwall
+/tests/browser/fixtures.ts  @larsbaunwall
+/tests/fixtures/violations/ @larsbaunwall
+/tests/rules/               @larsbaunwall
+/tests/scripts/             @larsbaunwall
+/tests/security/            @larsbaunwall

@@ -8,6 +8,7 @@
 - **`npm run check -- --all`** springer intet over. Den bruges på GitHub. `.cache/check-full.json` viser under `skipped`, om noget blev sprunget over.
 - **To grænser for tiden:** `npm run check` må tage 90 sekunder, for den venter man på, før arbejde afleveres. `npm run check -- --all` må tage 180, for den er til GitHub og til ændringer af kontrolprogrammet, og de to tunge trin kører med vilje ikke samtidig. Kontrollen skriver, hvilken grænse der gælder.
 - **Delt i to job på GitHub:** `npm run check -- --all --only=scripts` og `npm run check -- --all --except=scripts` dækker tilsammen alt, også trin, der kommer til senere.
+- **På GitHub** kommer CodeQL, nye pakker og SonarQube til. Se [Kontroller på GitHub](#kontroller-på-github).
 - Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
 - **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
 - **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. De kører sammen med de andre tests i den fulde kontrol, så deres dækning tæller med. Alle tests kører i tilstanden `e2e` og rører aldrig øvedatabasen. Andre tests af appen, også af komponenter, får en fejl, hvis de prøver at bruge en emulator (`tests/no-emulators.ts`). Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
@@ -21,6 +22,27 @@
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
 - **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
 - **Kendt fejl uden forklaring:** 2026-12-30 stoppede en test i `tests/scripts/dev.test.ts` én gang med "Emulatorerne kunne ikke starte", mens Mac'en var hårdt belastet. Den er ikke set i over 30 kørsler siden. Sker det igen, viser testens fejl nu de sidste linjer af loggen.
+
+## Kontroller på GitHub
+
+`.github/workflows/checks.yml` kører på hver pull request, når noget lander på `main`, og før hver udgivelse. `main` kræver kun jobbet `all-checks`.
+
+| Job | Ser på |
+|---|---|
+| **Appen** og **Kontrolprogrammet** | De to halvdele af `npm run check -- --all` |
+| **CodeQL** | Farlige mønstre i koden og i workflows. Ethvert fund gør jobbet rødt |
+| **Nye pakker** | Kendte sårbarheder i de pakker, en pull request tilføjer |
+| **SonarQube** | Kravet "Sonar way", og om nogen har accepteret et fund, der ikke står i `sonar-accepted.json` med en grund |
+| **all-checks** | Rød, hvis et af de andre er rødt, afbrudt, væk eller sprunget over uden en kendt grund |
+
+- **"Ikke slået til endnu"** er en kendt grund: CodeQL og nye pakker kræver et offentligt repo, og SonarQube kræver variablen `SONAR_PROJECT_KEY`. En release sammenlignes ikke med `main` og sendes ikke til SonarQube.
+- **`all-checks` kan ikke gøres grøn ved at fjerne et job.** Listen over job står både i workflowet, i `scripts/github/all-checks.mjs` og i `tests/scripts/github.test.ts`.
+- **Et accepteret fund i SonarQube** skrives i `sonar-accepted.json` med regel, fil, besked og grund. Filen er beskyttet. To ens fund skal stå der to gange.
+- **Låsene i workflows** (`workflow-locks`): Kun jobbet, der udgiver, må bede Google om adgang. De tre workflows, der udgiver, kalder `deploy.yml` på `main` hos repoets ejer. `pull_request_target` og `workflow_run` er forbudt, og intet gemmes mellem kørsler.
+- **Beskyttede filer** står i `scripts/protected-files.json` og i `.github/CODEOWNERS`. En test fejler, hvis de er forskellige, eller hvis en ny indstillingsfil i roden mangler.
+- **To undtagelser i `.github/zizmor.yml`:** `deploy.yml` kaldes på `main` og ikke på et fast nummer, for andet afviser Google. Og `./` bruges i stedet for `$/`, til `actionlint` kender `$/`.
+- **Efter en udgivelse** ser `verify-live.mjs` på den rigtige adresse: version, commit, miljø, sikkerhedsheadere, og at siden og dens filer kan hentes.
+- **Ikke prøvet endnu:** Alt er skrevet og testet på en Mac. Intet har kørt på GitHub, på Linux eller mod den rigtige SonarQube.
 
 ## Adgangsreglerne til databasen
 

@@ -1,5 +1,3 @@
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { run as harness } from '../../scripts/checks/harness.mjs'
 import { createCheckedProject, createProject, removeProjects, runSteps, write } from './project'
@@ -137,12 +135,11 @@ describe('the harness check', () => {
 
   it('accepts a place that a later plan creates, but only until it is there', async () => {
     const rule = { '.claude/rules/pipeline.md': front('paths: ".github/**"', 'See `.github/workflows/ci.yml`.\n') }
-    expect(await findings(rule)).toEqual([])
-    const root = createProject({ ...sound, ...rule })
-    mkdirSync(join(root, '.github/workflows'), { recursive: true })
+    const root = createCheckedProject({ ...sound, ...rule }, ['.github/workflows', '.claude/skills', '.claude/agents'])
+    expect((await runSteps(root, 'harness')).step.findings).toEqual([])
     write(root, '.github/workflows/other.yml', 'name: x\n')
-    expect(await findingsIn(root)).toEqual([expect.stringContaining('ci.yml')])
-  })
+    expect((await runSteps(root, 'harness')).messages).toContain('ci.yml')
+  }, 180_000)
 
   it('is a step of the check, green before the harness exists and red for what is wrong in it', async () => {
     const root = createCheckedProject(sound, ['.claude/rules', '.claude/skills', '.claude/agents'])

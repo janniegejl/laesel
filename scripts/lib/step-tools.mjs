@@ -12,10 +12,14 @@ export const root = projectRoot
  * Folders that a later plan creates. Until then their steps are "ikke relevant endnu".
  * The plan that creates a folder removes it here. From then on a missing folder is an error,
  * so the tests in it cannot disappear unnoticed.
+ *
+ * @type {string[]}
  */
-export const NOT_CREATED_YET = ['.github/workflows']
+export const NOT_CREATED_YET = []
 
-export const isNotCreatedYet = (folder) => NOT_CREATED_YET.includes(folder) && !existsSync(join(root, folder))
+// A set, since the list may be empty: the code rules take a look into an empty list for a mistake.
+const notCreated = new Set(NOT_CREATED_YET)
+export const isNotCreatedYet = (folder) => notCreated.has(folder) && !existsSync(join(root, folder))
 
 export const node = (args, options) => runCommand(process.execPath, args, { cwd: root, ...options })
 export const localPath = (path) => relative(root, path).split(sep).join('/')

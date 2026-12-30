@@ -28,7 +28,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/logic/**', 'src/data/**'],
-      reporter: ['text-summary'],
+      // lcov is for SonarQube on GitHub.
+      reporter: ['text-summary', 'lcovonly'],
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },
     // The mode must stand on each project: Vitest does not pass it on, and its own, "test", is unknown to

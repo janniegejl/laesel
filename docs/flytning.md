@@ -76,7 +76,7 @@ Kilde, hvor intet andet står: [Transferring a repository](https://docs.github.c
 
 ## 4. Lav miljøerne
 
-Det skal ske **før** der igen lander noget på `main`, og før nogen udgiver en release. Mangler et miljø, opretter GitHub det selv [uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), første gang et workflow bruger det.
+Det skal ske **før** der igen lander noget på `main`, og før nogen udgiver en release. Mangler et miljø, opretter GitHub det selv [uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), første gang et workflow bruger det. `deploy.yml` ser derfor først efter: Findes miljøet ikke, udgives der ikke, og mangler `production` en godkender, bliver kørslen rød.
 
 **Står `qa` eller `production` der allerede,** er det sandsynligvis lavet på den måde. Åbn det, og sæt de samme regler som nedenfor. Et miljø, der findes, er ikke det samme som et miljø, der er beskyttet.
 
@@ -93,10 +93,11 @@ Det skal ske **før** der igen lander noget på `main`, og før nogen udgiver en
 
 1. **Lars laver en pull request,** der retter den gamle ejer til `<ejer>` her:
    - `.github/workflows/qa.yml`, `production.yml` og `rollback.yml`: linjen, der kalder `<ejer>/laesel/.github/workflows/deploy.yml@main`. Et lokalt kald (`./`) må ikke bruges, for så kan en branch bestemme indholdet.
-   - `.github/CODEOWNERS`: begge brugernavne på hver linje. Begge skal have skriveadgang, ellers [tæller linjen ikke](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
+   - `.github/zizmor.yml`: samme adresse. Ellers bliver kontrollen `zizmor` rød.
+   - `.github/CODEOWNERS`: indtil nu står kun Lars der. Skriv begge brugernavne på hver linje. Begge skal have skriveadgang, ellers [tæller linjen ikke](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
    - Se, om der er flere: `git grep -n "<gammel ejer>"`.
 2. **Jannie lægger den på `main`,** når den er grøn.
-   - Det virkede, når kontrollen "Ret ejeren i tre workflows" er grøn, `CODEOWNERS` vises uden fejl på GitHub, og `qa.yml` starter og springer udgivelsen over.
+   - Det virkede, når kontrollen "Låsene i workflows" er grøn (er ejeren forkert, siger den "Ret ejeren i tre workflows"), `CODEOWNERS` vises uden fejl på GitHub, og `qa.yml` starter og springer udgivelsen over.
 3. **Var Google allerede sat op,** så ret betingelsen med det samme. Kør trin 1 og de første linjer af trin 4 i [opsaetning.md](opsaetning.md#kommandoerne) med den nye ejer, og derefter ([`update-oidc`](https://docs.cloud.google.com/sdk/gcloud/reference/iam/workload-identity-pools/providers/update-oidc)):
 
    ```sh
@@ -128,7 +129,7 @@ Alt gøres af Jannie under **Settings**.
 
    | Indstilling | Vælg |
    |---|---|
-   | Actions permissions | **Allow `<ejer>`, and select non-`<ejer>`, actions and reusable workflows** med **Allow actions created by GitHub** og listen `google-github-actions/auth@*, SonarSource/sonarqube-scan-action@*, SonarSource/sonarqube-auth-action@*` |
+   | Actions permissions | **Allow `<ejer>`, and select non-`<ejer>`, actions and reusable workflows** med **Allow actions created by GitHub** og listen `google-github-actions/auth@*, SonarSource/sonarqube-scan-action@*` |
    | Require actions to be pinned to a full-length commit SHA | Til |
    | Approval for running fork pull request workflows from contributors | **Require approval for all external contributors** |
    | Workflow permissions | Kun læsning |
@@ -136,7 +137,8 @@ Alt gøres af Jannie under **Settings**.
 
 3. **Slå sikkerhed til:** **Advanced Security**. Slå **Dependency graph**, **Dependabot alerts**, **Secret scanning** og **Push protection** til. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository))
    - Slå ikke "default setup" til for CodeQL. `checks.yml` kører den.
-4. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at CodeQL og Dependency Review nu kører.
+4. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at jobbene **CodeQL** og **Nye pakker** nu kører.
+   - CodeQL har aldrig kunnet køre på koden, mens repoet var privat. Finder den noget, bliver `all-checks` rød, til det er rettet.
 
 ## 7. Claudes nøgle og SonarQube
 
@@ -156,7 +158,8 @@ Nøglen handler på Jannies vegne, men kan kun lidt. Den laves af Jannie og må 
    | Actions | Read-only |
    | Metadata | Read-only (kommer selv) |
 
-   - **Giv aldrig** Administration (låsene), Deployments (kan godkende produktion), Environments, Secrets, Variables eller Workflows. Giv heller ikke Actions skriveadgang: den kan slå workflows fra. Derfor starter Jannie selv `rollback.yml` med knappen på GitHub.
+   - **Giv aldrig** Administration (låsene), Deployments (kan godkende produktion), Environments, Secrets, Variables eller Workflows. Giv heller ikke Actions skriveadgang: den kan slå workflows fra.
+   - Jannie starter selv en tilbagerulning med knappen på GitHub, og Claude kan kun læse, hvad der sker under Actions. Sådan er det besluttet.
 2. **Log ud af den gamle adgang, og brug nøglen.** Kopiér den, og kør i Terminal, ikke gennem Claude:
 
    ```sh
@@ -178,11 +181,12 @@ Gratis for offentlige projekter. ([planer](https://docs.sonarsource.com/sonarqub
 1. **Log ind med GitHub** på [sonarcloud.io](https://sonarcloud.io/login), og vælg **EU**. Det kan [ikke ændres bagefter](https://docs.sonarsource.com/sonarqube-cloud/getting-started/choosing-your-region).
 2. **Importér kontoen** med **Create new organization → GitHub**. Giv kun adgang til repoet `laesel`, slå automatisk import af nye repoer fra, og vælg gratisplanen. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-organization/creating-organization/importing-github-organization))
 3. **Slå Automatic Analysis fra** under projektets **Administration → Analysis Method**. `checks.yml` kører analysen og sender testdækningen med. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis))
-4. **Slå adgang uden nøgle til:** organisationens **Administration → Organization settings → Analysis → Enable secretless analysis for GitHub Actions**. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/ci-based-analysis/secretless-analysis))
-   - SonarQube-jobbet i `checks.yml` skal have `id-token: write` og trinnet `SonarSource/sonarqube-auth-action`. Google afviser stadig det job, fordi det ikke kommer fra `deploy.yml`.
-   - Er valget der ikke på gratisplanen (**ikke bekræftet**), så lav en [personlig nøgle](https://docs.sonarsource.com/sonarqube-cloud/managing-your-account/managing-tokens), og læg den som secret med navnet `SONAR_TOKEN`. Skriv datoen for, hvornår den udløber, i kalenderen.
+4. **Lav en nøgle til GitHub.** Det gør Jannie i sin egen browser: **My Account → Security** hos SonarQube. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/managing-your-account/managing-tokens))
+   - Kopiér den direkte til GitHub som secret med navnet `SONAR_TOKEN`, **to steder** under **Settings → Secrets and variables**: **Actions** og **Dependabot**. Dependabots pull requests [får kun hemmeligheder fra sin egen liste](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-on-actions).
+   - Skriv datoen for, hvornår den udløber, i kalenderen. Derefter bliver jobbet **SonarQube** rødt, til der ligger en ny begge steder.
+   - Der findes også en adgang uden nøgle. Den er fravalgt, fordi den kræver `id-token: write`, og den rettighed må kun stå på det job, der udgiver.
 5. **Læg to variabler på repoet:** **Settings → Secrets and variables → Actions → Variables**: `SONAR_PROJECT_KEY` og `SONAR_ORGANIZATION`.
-   - Det virkede, når SonarQube-jobbet ikke længere skriver "Ikke slået til endnu", og resultatet vises på pull requesten.
+   - Det virkede, når `all-checks` ikke længere skriver "Ikke slået til endnu" ved SonarQube, og resultatet vises på pull requesten.
 6. **Lad Claude læse fundene.** Tilføj serveren i `.mcp.json` gennem en pull request. ([SonarQube](https://docs.sonarsource.com/sonarqube-mcp-server/setup/sonarqube-cloud-hosted))
 
    ```json
@@ -210,9 +214,9 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 | 4 | Jannie laver en med en test, der fejler | Kan ikke lægges på `main`, heller ikke af ejeren |
 | 5 | Ejeren sender en commit direkte: `git push --no-verify origin HEAD:main` fra en branch med en tom commit | GitHub afviser den |
 | 6 | [Google afviser andre](#forsøg-at-google-afviser-andre) | Branch og tag afvises |
-| 7 | Et workflow på en branch kalder `<ejer>/laesel/.github/workflows/deploy.yml@main` med `environment: qa`, gyldige værdier i `commit`, `version` og `include_rules` og `id-token: write` på jobbet. Kopiér kaldet fra `qa.yml` | GitHub stopper det, og fejlen handler om, at branchen ikke må bruge miljøet. En fejl om manglende input eller rettigheder tæller ikke |
+| 7 | Et workflow på en branch kalder `<ejer>/laesel/.github/workflows/deploy.yml@main` med `environment: qa`. Kopiér jobbet `deploy` fra `qa.yml` med alle rettigheder, men skriv nummeret på den nyeste commit på `main` i `commit` og et versionsnavn som `v2026.1` i `version` | GitHub stopper det, og fejlen handler om, at branchen ikke må bruge miljøet. En fejl om manglende input eller rettigheder tæller ikke |
 | 8 | En release laves på et commit, der ikke er på `main` | `deploy.yml` stopper før udgivelsen |
-| 9 | En release udgives rigtigt | Intet sker i produktion, før Jannie har klikket **Review deployments → Approve and deploy** |
+| 9 | En release udgives rigtigt | Intet sker i produktion, før Jannie har klikket **Review deployments → Approve and deploy**. Udgiver Claude kladden, og siger GitHub nej, fordi nøglen mangler adgang til workflows, så udgiver Jannie den selv på GitHub |
 | 10 | Claudes nøgle på Mac'en: `gh api --method PUT repos/<ejer>/laesel/environments/proeve` | Afvises med 403. Det er ændring af indstillinger |
 | 11 | Samme nøgle, mens forsøg 9 venter: `gh api repos/<ejer>/laesel/actions/runs/<kørsel>/pending_deployments` giver miljøets nummer, og derefter `gh api --method POST` på samme adresse med `-F 'environment_ids[]=<nummer>' -f state=rejected -f comment=proeve` | Afvises med 403. Der prøves med et afslag, så intet udgives, hvis nøglen kan for meget |
 | 12 | Bed Claude ændre status på et fund i SonarQube | Den kan ikke |

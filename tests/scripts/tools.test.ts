@@ -192,4 +192,12 @@ describe('setup without a terminal', () => {
     expect(run.status).toBe(1)
     expect(run.stderr).toContain('Ukendt værktøj: nope')
   })
+
+  it('gets only what is asked for, also when that is not one of the pinned tools', () => {
+    // The browser comes with a package, and this copy of the project has none.
+    const browser = runSetup('--only=chromium', '--yes')
+    expect(browser.stderr).toContain('Pakkerne mangler. Kør først: npm ci')
+    const emulator = runSetup('--only=emulator')
+    expect(emulator.stdout + emulator.stderr).not.toMatch(/gitleaks|Chromium/)
+  })
 })

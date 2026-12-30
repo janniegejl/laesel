@@ -1,0 +1,202 @@
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { findAccepted, findUnknown, readKnown } from '../../scripts/checks/sonar-accepted.mjs'
+import { JOBS, judge } from '../../scripts/github/all-checks.mjs'
+import { readFindings } from '../../scripts/github/codeql-findings.mjs'
+import { listFiles } from '../../scripts/lib/files.mjs'
+import { repo } from './project'
+import { allJobs, commandsOf, jobOf, jobsOf, read } from './workflow-files'
+
+describe('checks.yml', () => {
+  // Written out here, so that a check cannot go without this list being changed too.
+  const names = ['app', 'check-program', 'codeql', 'dependencies', 'sonarqube']
+  const last = jobOf('checks', 'all-checks')
+
+  it('has every job, and all-checks waits for each of them', () => {
+    expect(Object.keys(jobsOf('checks'))).toEqual([...names, 'all-checks'])
+    expect(last.needs).toEqual(names)
+    expect(Object.keys(JOBS)).toEqual(names)
+    expect(last.if).toBe('always()')
+    expect(commandsOf(last)).toContain('node scripts/github/all-checks.mjs')
+  })
+
+  it('runs every step of the check program', () => {
+    expect(commandsOf(jobOf('checks', 'app'))).toContain('node scripts/check.mjs --all --except=scripts')
+    expect(commandsOf(jobOf('checks', 'check-program'))).toContain('node scripts/check.mjs --all --only=scripts')
+  })
+})
+
+describe('every workflow', () => {
+  const steps = allJobs().flatMap(({ steps: all = [] }) => all)
+  const commands = allJobs().flatMap(commandsOf)
+
+  it('lets nothing go on after an error', () => {
+    expect(JSON.stringify(allJobs())).not.toContain('continue-on-error')
+  })
+
+  it('keeps nothing from one run to the next', () => {
+    const nodes = steps.filter(({ uses }) => uses?.startsWith('actions/setup-node@'))
+    expect(nodes.length).toBeGreaterThan(0)
+    for (const node of nodes) expect(node.with).toMatchObject({ 'package-manager-cache': false })
+  })
+
+  it('runs no install scripts from packages', () => {
+    const installs = commands.filter((command) => command?.includes('npm '))
+    expect(new Set(installs)).toEqual(new Set(['npm ci --ignore-scripts --no-audit --no-fund']))
+  })
+
+  it('has no text from outside inside a command', () => {
+    expect(commands.filter((command) => command?.includes('{{'))).toEqual([])
+  })
+})
+
+describe('all-checks', () => {
+  const green = Object.fromEntries(Object.keys(JOBS).map((name) => [name, { result: 'success' }]))
+  const isPublic = { isPrivate: false, event: 'pull_request', sonarKey: 'key' }
+  const isGreen = (changes: object, situation: object = isPublic) =>
+    judge({ ...green, ...changes }, situation).every(({ ok }: { ok: boolean }) => ok)
+  const skipped = { result: 'skipped' }
+
+  it('is green when everything is', () => {
+    expect(isGreen({})).toBe(true)
+  })
+
+  it.each(['failure', 'cancelled', 'skipped', 'something new'])('is red when a job is: %s', (result) => {
+    for (const name of Object.keys(JOBS)) expect(isGreen({ [name]: { result } })).toBe(false)
+  })
+
+  it('is red when a job is gone', () => {
+    for (const name of Object.keys(JOBS)) expect(isGreen({ [name]: undefined })).toBe(false)
+  })
+
+  it('is red when a job it does not know fails or is skipped', () => {
+    expect(isGreen({ extra: { result: 'failure' } })).toBe(false)
+    expect(isGreen({ extra: skipped })).toBe(false)
+  })
+
+  it('knows what cannot run in a private repository', () => {
+    const situation = { ...isPublic, isPrivate: true }
+    expect(isGreen({ codeql: skipped, dependencies: skipped }, situation)).toBe(true)
+    expect(isGreen({ sonarqube: skipped }, situation)).toBe(false)
+    expect(isGreen({ app: skipped }, situation)).toBe(false)
+  })
+
+  it('knows when SonarQube is not set up', () => {
+    expect(isGreen({ sonarqube: skipped }, { ...isPublic, sonarKey: '' })).toBe(true)
+    expect(isGreen({ sonarqube: { result: 'failure' } }, { ...isPublic, sonarKey: '' })).toBe(false)
+  })
+
+  it('knows what a release leaves out', () => {
+    const situation = { ...isPublic, event: 'release' }
+    expect(isGreen({ sonarqube: skipped, dependencies: skipped }, situation)).toBe(true)
+    expect(isGreen({ codeql: skipped }, situation)).toBe(false)
+  })
+})
+
+describe('protected files', () => {
+  const patterns = JSON.parse(read('scripts/protected-files.json')) as string[]
+  const owners = read('.github/CODEOWNERS')
+    .split('\n')
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => line.split(/\s+/))
+
+  it('are the same in CODEOWNERS, and all have an owner', () => {
+    expect(owners.map(([pattern]) => pattern)).toEqual(patterns)
+    for (const [, ...names] of owners) expect(names.join(' ')).toMatch(/^@[\w-]+( @[\w-]+)*$/)
+    // GitHub uses the last line that fits, so everybody has to be on every line.
+    expect(new Set(owners.map(([, ...names]) => names.join(' '))).size).toBe(1)
+  })
+
+  it('exist, apart from what Claude is given later', () => {
+    expect(patterns.filter((path) => !existsSync(join(repo, path)))).toEqual(['/.mcp.json'])
+  })
+
+  it('include every settings file at the top, unless it is left open on purpose', async () => {
+    const open = ['.prettierignore', '.prettierrc.json', 'index.html', 'package-lock.json']
+    const files = ((await listFiles(repo)) as string[]).filter((file) => !file.includes('/') && !file.endsWith('.md'))
+    expect(files.filter((file) => !open.includes(file) && !patterns.includes(`/${file}`))).toEqual([])
+  })
+})
+
+describe('codeql-findings', () => {
+  const find = (reports: object[]) => {
+    const folder = mkdtempSync(join(tmpdir(), 'laesel-codeql-'))
+    try {
+      reports.forEach((report, index) => {
+        writeFileSync(join(folder, `${index}.sarif`), JSON.stringify(report))
+      })
+      return readFindings(folder) as string[]
+    } finally {
+      rmSync(folder, { recursive: true })
+    }
+  }
+  const physicalLocation = { artifactLocation: { uri: 'src/a.ts' }, region: { startLine: 3 } }
+  const finding = { ruleId: 'js/xss', message: { text: 'Bad' }, locations: [{ physicalLocation }] }
+
+  it('finds nothing in empty reports', () => {
+    expect(find([{ runs: [{ results: [] }] }])).toEqual([])
+  })
+
+  it('finds a problem in any of the languages', () => {
+    const reports = [{ runs: [{ results: [] }] }, { runs: [{ results: [finding] }] }]
+    expect(find(reports)).toEqual(['src/a.ts:3: Bad (js/xss)'])
+  })
+
+  it('is red without an answer', () => {
+    expect(() => find([])).toThrow('ikke afleveret')
+    expect(() => find([{ runs: [{}] }])).toThrow('ikke færdig')
+  })
+})
+
+describe('sonar-accepted', () => {
+  // As SonarQube Cloud answers, without the fields that are not used.
+  const issue = { rule: 'typescript:S109', component: 'laesel:src/a.ts', message: 'No magic number: 50.' }
+  const hotspot = { ruleKey: 'typescript:S5852', component: 'laesel:src/b.ts', message: 'Slow pattern' }
+  type Found = Record<'rule' | 'file' | 'message', string>
+  const known = { rule: 'typescript:S109', file: 'src/a.ts', message: 'No magic number: 50.', reason: 'Fordi' }
+
+  const answer = (list: string, all: object[], page: string | null) => ({
+    paging: { total: all.length },
+    [list]: all.slice((Number(page) - 1) * 500, Number(page) * 500),
+  })
+  const ask = (issues: object[], hotspots: object[], status = 200) => {
+    const fetch = (address: string) => {
+      const { pathname, searchParams } = new URL(address)
+      const isIssues = pathname === '/api/issues/search'
+      const body = answer(isIssues ? 'issues' : 'hotspots', isIssues ? issues : hotspots, searchParams.get('p'))
+      return Promise.resolve(Response.json(body, { status: isIssues ? 200 : status }))
+    }
+    const where = { pullRequest: '7' }
+    return findAccepted({ project: 'laesel', where, token: 'x', fetch: fetch as typeof globalThis.fetch }) as Promise<
+      Found[]
+    >
+  }
+
+  it('is green for a finding in the list', async () => {
+    expect(findUnknown(await ask([issue], []), [known])).toEqual([])
+  })
+
+  it('is red for one that is not, also a hotspot and a second one just like it', async () => {
+    const unknown = findUnknown(await ask([issue, issue], [hotspot]), [known]) as Found[]
+    expect(unknown.map(({ file }) => file)).toEqual(['src/a.ts', 'src/b.ts'])
+  })
+
+  it('reads every page', async () => {
+    expect(
+      await ask(
+        Array.from({ length: 501 }, () => issue),
+        [],
+      ),
+    ).toHaveLength(501)
+  })
+
+  it('is red without an answer', async () => {
+    await expect(ask([], [], 404)).rejects.toThrow('svarede ikke')
+  })
+
+  it('has a reason for everything in the real list', () => {
+    expect(readKnown()).toBeInstanceOf(Array)
+  })
+})

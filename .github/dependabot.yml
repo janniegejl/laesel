@@ -1,0 +1,24 @@
+# New versions of packages and actions, gathered in one pull request a month. Security updates come at once.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Copenhagen
+    # A new version is left alone for a week: a poisoned package is usually found within days.
+    cooldown:
+      default-days: 7
+    groups:
+      packages:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
