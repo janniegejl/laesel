@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useChosenYear } from '../../composables/useChosenYear'
 import { useToast } from '../../composables/useToast'
 import { useLibrary } from '../../data/library'
@@ -18,6 +18,7 @@ import PageLayout from '../templates/PageLayout.vue'
 
 const { books, goals, saveGoal, loaded } = useLibrary()
 const toast = useToast()
+const failed = ref(0)
 const chosen = useChosenYear()
 const today = new Date().toLocaleDateString('sv-SE')
 
@@ -72,6 +73,8 @@ async function setGoal(goal: number) {
   try {
     await saveGoal(year.value, goal)
   } catch (problem) {
+    // A new card, so the field does not keep a number that was not saved.
+    failed.value += 1
     toast.show(errorText(problem))
   }
 }
@@ -86,6 +89,7 @@ async function setGoal(goal: number) {
         <div class="figures" :class="{ 'with-goal': year !== 'all' }">
           <GoalCard
             v-if="year !== 'all'"
+            :key="failed"
             class="goal"
             :year="year"
             :read="stats.read"

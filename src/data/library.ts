@@ -76,7 +76,7 @@ function followGoals(uid: string): () => void {
     return onSnapshot(
       placeOf(uid, 'settings', 'goals'),
       (snapshot) => {
-        if (snapshot.exists()) goals.value = readStoredGoals(snapshot.data())?.item ?? null
+        goals.value = snapshot.exists() ? (readStoredGoals(snapshot.data())?.item ?? null) : null
       },
       () => {
         goals.value = null
