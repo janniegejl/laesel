@@ -38,30 +38,31 @@ export interface ImportPlan {
   setAside: SetAside[]
 }
 
-/** The unknown fields are kept as JSON text, where the order can differ too. */
-function isSame(name: string, ours: unknown, theirs: unknown): boolean {
-  if (ours === theirs) return true
-  if (name === 'legacy' && typeof ours === 'string' && typeof theirs === 'string')
-    return hasSameContent(parseLegacy(ours), parseLegacy(theirs))
-  return hasSameContent(ours, theirs)
-}
-
 /** Whatever the order of the fields. `theirs` can be anything the database has. */
-export function hasSameContent(ours: unknown, theirs: unknown): boolean {
+function isEqual(ours: unknown, theirs: unknown): boolean {
   if (Array.isArray(ours)) {
     return (
       Array.isArray(theirs) &&
       ours.length === theirs.length &&
-      ours.every((item, index) => isSame('', item, theirs[index]))
+      ours.every((item, index) => isEqual(item, theirs[index]))
     )
   }
   if (!isFields(ours) || !isFields(theirs)) return ours === theirs
   const names = Object.keys(ours)
   return (
     names.length === Object.keys(theirs).length &&
-    names.every((name) => Object.hasOwn(theirs, name) && isSame(name, ours[name], theirs[name]))
+    names.every((name) => Object.hasOwn(theirs, name) && isEqual(ours[name], theirs[name]))
   )
 }
+
+/** The unknown fields are kept as JSON text, where the order can differ too. */
+const openLegacy = (document: unknown) =>
+  isFields(document) && typeof document.legacy === 'string'
+    ? { ...document, legacy: parseLegacy(document.legacy) }
+    : document
+
+/** For two documents as they are in the database. */
+export const hasSameContent = (ours: unknown, theirs: unknown): boolean => isEqual(openLegacy(ours), openLegacy(theirs))
 
 type InCopy = (stored: unknown) => unknown
 const asJson = (fields: object): unknown => JSON.parse(JSON.stringify(fields))
@@ -84,7 +85,7 @@ const asDogEarInCopy =
  * replaced since, and that is not in any copy.
  */
 function isDifferent(item: Book | DogEar, stored: ReadonlyMap<string, unknown>, inCopy: InCopy): boolean {
-  return stored.has(item.id) && !hasSameContent(inCopy(item), inCopy(stored.get(item.id)))
+  return stored.has(item.id) && !isEqual(inCopy(item), inCopy(stored.get(item.id)))
 }
 
 const sameGoals = (a: Goals | null, b: Goals | null) =>
@@ -143,7 +144,7 @@ export function createPlan(text: string, values: LegacyValues, shelf: Shelf): Im
   const { extra } = library
   const leftOut: ImportPlan['leftOut'] = []
   if (goals && shelf.hasGoals && !sameGoals(goals, shelf.goals)) leftOut.push('goals')
-  if (extra !== null && shelf.unknownParts !== null && !isSame('legacy', extra, shelf.unknownParts))
+  if (extra !== null && shelf.unknownParts !== null && !isEqual(parseLegacy(extra), parseLegacy(shelf.unknownParts)))
     leftOut.push('unknownParts')
 
   const importsGoals = goals !== null && !shelf.hasGoals

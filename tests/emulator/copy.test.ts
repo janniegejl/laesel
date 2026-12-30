@@ -1,6 +1,7 @@
 // First, as it says there.
 import {
   holdFirstSave,
+  isList,
   isLookup,
   isSave,
   loseAnswer,
@@ -11,19 +12,23 @@ import {
 } from './requests'
 import { disableNetwork, enableNetwork } from 'firebase/firestore'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { exportCopy, isImporting, planImport, runImport, type ImportProgress } from '../../src/data/copy'
+import { deleteAccount } from '../../src/data/account'
+import { exportCopy, planImport, runImport, type ImportProgress } from '../../src/data/copy'
 import { copyFormatValues as values } from '../../src/data/copyFormatValues'
 import { useAuth } from '../../src/data/auth'
 import { useLibrary } from '../../src/data/library'
+import { running } from '../../src/data/running'
 import { readCopy } from '../../src/logic/legacyCopy'
 import sampleHtml from '../fixtures/copy/sample.html?raw'
 import sampleJson from '../fixtures/copy/sample.json?raw'
 import {
+  PASSWORD,
   allOnServer,
   closeClients,
   connect,
   eventually,
   onServer,
+  outcomesOf,
   rejectsWith,
   shortenWaits,
   signUpNew,
@@ -258,20 +263,15 @@ describe('runImport', () => {
     expect(await runImport(plan, ignore)).toEqual({ saved: 17, refused: [], alreadyThere: [] })
   })
 
-  it('runs alone, and tells that it does', async () => {
-    const [plan, other] = [await planImport(createCopy(5)), await planImport(sampleJson)]
-    const release = holdFirstSave()
-    expect(isImporting.value).toBe(false)
-    const first = runImport(plan, ignore)
-    expect(isImporting.value).toBe(true)
-    await rejectsWith(runImport(other, ignore), 'import-running')
-    await rejectsWith(planImport(sampleJson), 'import-running')
-    // It would only have some of the books.
-    await rejectsWith(exportCopy(), 'import-running')
-    expect(isImporting.value).toBe(true)
-    release()
-    await first
-    expect(isImporting.value).toBe(false)
+  it('gives a record that is changed all the time for what it is, and saves its dog-ears', async () => {
+    shortenWaits('pauses')
+    const plan = await planImport(createCopy(5))
+    let version = 0
+    const change = () => writeUnchecked(uid, 'books/b2', { id: 'b2', title: `Min ${++version}`, status: 'want' })
+    await change()
+    watchRequests((url) => (isSave(url) ? change() : undefined))
+    expect(await runImport(plan, ignore)).toMatchObject({ saved: 16, refused: [], alreadyThere: [{ id: 'b2' }] })
+    expect(await onServer(uid, 'books/b2')).toMatchObject({ title: `Min ${version}` })
     expect(await countOnServer()).toEqual([5, 10])
   })
 
@@ -379,10 +379,8 @@ describe('exportCopy', () => {
     shortenWaits('saving')
     await disableNetwork(connect().database)
     await addBook({ id: 'own', title: 'Fyret', status: 'want' })
-    await Promise.all([
-      rejectsWith(exportCopy(), 'unsaved-changes'),
-      rejectsWith(planImport(sampleJson), 'unsaved-changes'),
-    ])
+    await rejectsWith(exportCopy(), 'unsaved-changes')
+    await rejectsWith(planImport(sampleJson), 'unsaved-changes')
     await enableNetwork(connect().database)
     await eventually(async () => expect(await onServer(uid, 'books/own')).toBeDefined())
     expect(books.value).toHaveLength(1)
@@ -397,4 +395,65 @@ it('says at once when there is no connection', async () => {
   await rejectsWith(runImport(plan, ignore), 'offline')
   await rejectsWith(exportCopy(), 'offline')
   expect(performance.now() - started).toBeLessThan(2000)
+})
+
+describe('one at a time', () => {
+  const withPassword = { method: 'password', password: PASSWORD } as const
+
+  it('refuses everything else at once, for the whole time, and tells what is running', async () => {
+    const text = createCopy(5)
+    await importCopy(text)
+    const plan = await planImport(createCopy(6))
+    const jobs = {
+      plan: () => planImport(text),
+      import: () => runImport(plan, ignore),
+      export: () => exportCopy(),
+      deletion: () => deleteAccount(withPassword),
+    }
+    for (const [name, work] of [
+      ['export', jobs.export],
+      ['import', jobs.plan],
+      ['import', jobs.import],
+      ['deletion', jobs.deletion],
+    ] as const) {
+      expect(running.value).toBeNull()
+      let refusals: Promise<unknown[]> | undefined
+      watchRequests(async (url) => {
+        // In the middle of reading everything, or of deleting it.
+        if (!isList(url)) return
+        refusals ??= outcomesOf(Object.values(jobs).map((job) => job()))
+        await refusals
+      })
+      const first = work()
+      expect(running.value).toBe(name)
+      await first
+      expect(await refusals).toMatchObject(Object.keys(jobs).map(() => ({ code: `${name}-running` })))
+    }
+    expect(running.value).toBeNull()
+    expect(await countOnServer()).toEqual([0, 0])
+  })
+
+  it('does not begin while a batch that was given up can still arrive', async () => {
+    const plan = await planImport(createCopy(5))
+    shortenWaits('answers', 'saving')
+    const importNow = holdFirstSave()
+    await rejectsWith(runImport(plan, ignore), 'import-interrupted')
+    // It would be without the books that come a moment later.
+    await rejectsWith(exportCopy(), 'unsaved-changes')
+    vi.unstubAllGlobals()
+    importNow()
+    await exportCopy()
+
+    const next = await planImport(createCopy(6))
+    shortenWaits('answers', 'saving')
+    const deleteNow = holdFirstSave()
+    await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
+    // These would lose their books when the deletion arrives.
+    await rejectsWith(planImport(createCopy(6)), 'unsaved-changes')
+    await rejectsWith(runImport(next, ignore), 'unsaved-changes')
+    vi.unstubAllGlobals()
+    deleteNow()
+    await importCopy(createCopy(6))
+    expect(await countOnServer()).toEqual([6, 12])
+  })
 })

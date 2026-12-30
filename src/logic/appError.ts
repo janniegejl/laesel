@@ -18,10 +18,12 @@ export type AppErrorCode =
   | 'copy-too-large'
   | 'import-interrupted'
   | 'import-running'
+  | 'export-running'
   | 'deletion-running'
   | 'copy-failed'
   | 'too-much-unreadable'
   | 'deletion-interrupted'
+  | 'sign-in-unknown'
   | 'unknown'
 
 export class AppError extends Error {

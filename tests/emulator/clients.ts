@@ -57,6 +57,8 @@ const WAITS = {
   pauses: (ms: number) => ms >= 500 && ms < 5000 && ms % 100 !== 0,
   /** How long the app waits for changes that are not saved. tests/data/server.test.ts has the real limits. */
   saving: (ms: number) => ms === 5000,
+  /** How long Firebase waits for an answer about a sign-in. */
+  signIns: (ms: number) => ms === 30_000 || ms === 60_000,
   /** How long it waits for the answer to a batch. */
   answers: (ms: number) => ms === 120_000,
 }
@@ -72,6 +74,10 @@ export const eventually = (check: () => void | Promise<void>) => vi.waitFor(chec
 
 /** For what must not happen: long enough for an answer that is on its way to arrive. */
 export const aMoment = () => sleep(300)
+
+/** All of them at once, with what each gives or throws. */
+export const outcomesOf = async (works: Promise<unknown>[]): Promise<unknown[]> =>
+  (await Promise.allSettled(works)).map((one) => (one.status === 'fulfilled' ? one.value : one.reason) as unknown)
 
 export const rejectsWith = (work: Promise<unknown>, code: string) =>
   expect(work).rejects.toMatchObject({ name: 'AppError', code })

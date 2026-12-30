@@ -17,7 +17,6 @@ import {
   type DocumentReference,
   type Firestore,
 } from 'firebase/firestore/lite'
-import { computed, ref } from 'vue'
 import { AppError } from '../logic/appError'
 import type { StoredDocument } from '../logic/backup'
 import { USER_COLLECTIONS } from './collections'
@@ -83,27 +82,6 @@ export async function send<Answer>(write: Promise<Answer>): Promise<Answer> {
   return within(write)
 }
 
-type Work = 'import' | 'deletion'
-const running = ref<Work>()
-/** The page should then warn before it is closed. */
-export const isImporting = computed(() => running.value === 'import')
-
-/** What reads or writes a whole library must not meet an import that is half done, or a deletion. */
-export function requireNothingRunning() {
-  if (running.value) throw new AppError(`${running.value}-running`)
-}
-
-/** Refuses at once when something else is running. */
-export async function runAlone<Result>(name: Work, work: () => Promise<Result>): Promise<Result> {
-  requireNothingRunning()
-  running.value = name
-  try {
-    return await work()
-  } finally {
-    running.value = undefined
-  }
-}
-
 export const codeOf = (error: unknown) => (error instanceof FirebaseError ? error.code : '')
 
 /** The lite library says "unknown" when there was no answer at all. */
@@ -144,23 +122,17 @@ export async function readEverything(uid: string): Promise<StoredDocument[]> {
   }
 }
 
-/** Changes made in this tab are sent first. Otherwise they would be missed, or arrive after a deletion. */
+/**
+ * Changes made in this tab arrive first, also what an import or a deletion gave up on. Otherwise they would be
+ * missed, or arrive after what comes now and undo it.
+ */
 export async function waitForSavedChanges(): Promise<void> {
   try {
-    await within(waitForPendingWrites(connect().database), 'saving')
+    await within(Promise.all([waitForPendingWrites(connect().database), Promise.allSettled(unanswered)]), 'saving')
   } catch (error) {
     if (error instanceof AppError) throw new AppError('unsaved-changes')
     // The wait also ends when another user signs in. Otherwise the library has broken down for good.
     throw new AppError(codeOf(error) === 'cancelled' ? 'signed-out' : 'library-stopped', error)
-  }
-}
-
-/** So nothing from an import that was given up can arrive afterwards. */
-export async function waitForAnswers(): Promise<void> {
-  try {
-    await within(Promise.allSettled(unanswered), 'saving')
-  } catch {
-    throw new AppError('unsaved-changes')
   }
 }
 

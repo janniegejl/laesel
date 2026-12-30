@@ -1,5 +1,5 @@
 // Moving a whole library in from a copy, and out into one.
-import { runTransaction, type Transaction } from 'firebase/firestore/lite'
+import { getDoc, runTransaction, type Transaction } from 'firebase/firestore/lite'
 import { AppError } from '../logic/appError'
 import { toBackup, type StoredDocument } from '../logic/backup'
 import {
@@ -15,23 +15,20 @@ import {
 } from '../logic/importPlan'
 import { goalsSchema } from '../logic/schemas'
 import { copyFormatValues } from './copyFormatValues'
+import { runAlone } from './running'
 import {
   codeOf,
   connectToServer,
   finishAllChanges,
   placeOf,
   readEverything,
-  requireNothingRunning,
   requireSame,
   requireUid,
-  runAlone,
   send,
   toServerError,
-  waitForAnswers,
   waitForSavedChanges,
+  within,
 } from './server'
-
-export { isImporting } from './server'
 
 export interface ImportPlan extends PlanOfCopy {
   /** The user it was made for. */
@@ -61,8 +58,8 @@ const BATCH = { count: 200, bytes: 8_000_000 }
 
 /**
  * The database looked at the content and said no. Asking again gives the same answer. The last one is what the
- * lite library makes of INVALID_ARGUMENT from the server. It also stands for a document that was changed
- * meanwhile, but then the transaction has already tried again.
+ * lite library makes of INVALID_ARGUMENT from the server. It also stands for a document that is changed
+ * all the time, so a single record is looked up before it is called refused.
  */
 const REFUSED = ['permission-denied', 'invalid-argument', 'failed-precondition']
 
@@ -82,15 +79,16 @@ function toShelf(documents: StoredDocument[]): Shelf {
   }
 }
 
-/** Reads the file and compares it with what the server has. Saves nothing. */
-export async function planImport(text: string): Promise<ImportPlan> {
+async function compareWithServer(text: string): Promise<ImportPlan> {
   // The wrong file must change nothing, and is wrong without a connection too.
   readFile(text, copyFormatValues)
-  requireNothingRunning()
   const uid = requireUid()
   await finishAllChanges()
   return { uid, ...createPlan(text, copyFormatValues, toShelf(await readEverything(uid))) }
 }
+
+/** Reads the file and compares it with what the server has. Saves nothing. */
+export const planImport = (text: string): Promise<ImportPlan> => runAlone('import', () => compareWithServer(text))
 
 /**
  * Never overwrites: the server only takes the batch if what was missing a moment ago is still missing.
@@ -111,6 +109,16 @@ async function saveBatch(uid: string, records: ImportRecord[]): Promise<ImportRe
   }
   // Without a connection three attempts take a few seconds, and the usual five take ten.
   return send(runTransaction(connectToServer(), save, { maxAttempts: 3 }))
+}
+
+/** Undefined when there is nothing in the record's place, or when there can never be. */
+async function findOnServer(uid: string, { path }: ImportRecord): Promise<object | undefined> {
+  try {
+    return (await within(getDoc(placeOf(uid, path)), 'short')).data()
+  } catch (error) {
+    if (REFUSED.includes(codeOf(error))) return undefined
+    throw error
+  }
 }
 
 class Import {
@@ -143,14 +151,16 @@ class Import {
   /** A refused batch is split in two until the records that are to blame stand alone. */
   private async saveOrSplit(records: ImportRecord[]): Promise<void> {
     requireSame(this.uid)
+    let left: ImportRecord[]
     try {
-      this.alreadyThere.push(...(await saveBatch(this.uid, records)))
+      left = await saveBatch(this.uid, records)
     } catch (error) {
       // Without the user everything is refused, and no record is to blame.
       requireSame(this.uid)
       if (!REFUSED.includes(codeOf(error))) throw error
-      if (records.length === 1) {
-        this.refuse(records)
+      const [first, ...others] = records
+      if (first && others.length === 0) {
+        await this.lookUp(first)
         return
       }
       const middle = Math.ceil(records.length / 2)
@@ -158,7 +168,19 @@ class Import {
       await this.saveOrSplit(records.slice(middle))
       return
     }
+    this.alreadyThere.push(...left)
     this.tell(records.length)
+  }
+
+  private async lookUp(record: ImportRecord) {
+    const found = await findOnServer(this.uid, record)
+    requireSame(this.uid)
+    if (!found) {
+      this.refuse([record])
+      return
+    }
+    if (!hasSameContent(record.data, found)) this.alreadyThere.push(record)
+    this.tell(1)
   }
 
   result(): ImportResult {
@@ -211,15 +233,15 @@ export interface ExportedCopy {
   unreadable: number
 }
 
+async function writeBackup(): Promise<ExportedCopy> {
+  const uid = requireUid()
+  await waitForSavedChanges()
+  const date = today()
+  return { filename: `Mine-boeger-${date}.html`, ...toBackup(await readEverything(uid), date, copyFormatValues) }
+}
+
 /**
  * Everything the server has. Fails when there are changes in this tab that it does not have. A deleted book
  * that can still be brought back is in the copy.
  */
-export async function exportCopy(): Promise<ExportedCopy> {
-  requireNothingRunning()
-  const uid = requireUid()
-  await waitForSavedChanges()
-  await waitForAnswers()
-  const date = today()
-  return { filename: `Mine-boeger-${date}.html`, ...toBackup(await readEverything(uid), date, copyFormatValues) }
-}
+export const exportCopy = (): Promise<ExportedCopy> => runAlone('export', writeBackup)

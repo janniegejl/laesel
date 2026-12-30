@@ -9,6 +9,7 @@ import {
   stopWatching,
   watchRequests,
 } from '../emulator/requests'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { FirebaseError } from 'firebase/app'
 import * as firebaseAuth from 'firebase/auth'
 import { disableNetwork, doc, enableNetwork, writeBatch } from 'firebase/firestore'
@@ -18,6 +19,7 @@ import { useAuth } from '../../src/data/auth'
 import { planImport, runImport } from '../../src/data/copy'
 import { USER_COLLECTIONS } from '../../src/data/collections'
 import { useLibrary } from '../../src/data/library'
+import { running } from '../../src/data/running'
 import {
   PASSWORD,
   allOnServer,
@@ -25,6 +27,7 @@ import {
   connect,
   eventually,
   onServer,
+  outcomesOf,
   rejectsWith,
   shortenWaits,
   signUpNew,
@@ -38,7 +41,18 @@ vi.mock('firebase/auth', async (importOriginal) => ({
 }))
 
 const { user, signIn, signOut } = useAuth()
-const { books, dogEars, loaded, error, hasUnsavedChanges, addBook, deleteBook, finishDeleting } = useLibrary()
+const {
+  books,
+  dogEars,
+  loaded,
+  error,
+  hasUnsavedChanges,
+  addBook,
+  updateBook,
+  deleteBook,
+  restoreBook,
+  finishDeleting,
+} = useLibrary()
 const withPassword = { method: 'password', password: PASSWORD } as const
 
 /** One the app can show and one it cannot, in every collection there is, also those that come later. */
@@ -55,14 +69,14 @@ const copyOf = (count: number) => {
   return JSON.stringify({ eeyorear: 1, gemt: '2026-12-29', books, ears: [] })
 }
 /** As from another device. */
-async function removeSignIn() {
+async function askAboutSignIn(what: 'update' | 'delete', changes = {}) {
   const { auth } = connect()
   const idToken = await auth.currentUser?.getIdToken()
-  const removed = await fetch(
-    `http://127.0.0.1:${auth.emulatorConfig?.port}/identitytoolkit.googleapis.com/v1/accounts:delete?key=x`,
-    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) },
+  const { ok } = await fetch(
+    `http://127.0.0.1:${auth.emulatorConfig?.port}/identitytoolkit.googleapis.com/v1/accounts:${what}?key=x`,
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken, ...changes }) },
   )
-  expect(removed.ok).toBe(true)
+  expect(ok).toBe(true)
 }
 const nothing = Object.fromEntries(USER_COLLECTIONS.map((name) => [name, {}]))
 
@@ -127,11 +141,11 @@ describe('deleteAccount', () => {
   })
 
   it.each([
-    ['in the middle of the data', () => loseConnectionAfter(1)],
-    ['just before the sign-in is deleted', () => loseConnectionAt(isSignInDeletion)],
-  ])('can be run again after an interruption %s', async (_where, interrupt) => {
+    ['in the middle of the data', () => loseConnectionAfter(1), 'deletion-interrupted'],
+    ['just before the sign-in is deleted', () => loseConnectionAt(isSignInDeletion), 'sign-in-unknown'],
+  ])('can be run again after an interruption %s', async (_where, interrupt, code) => {
     interrupt()
-    await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
+    await rejectsWith(deleteAccount(withPassword), code)
     stopWatching()
     expect(await everything(uid)).not.toEqual(before)
     await signOut()
@@ -195,41 +209,91 @@ describe('deleteAccount', () => {
     expect(await everything(uid)).toEqual(nothing)
   })
 
-  it('is done when the sign-in is gone, also when the answer was lost', async () => {
-    loseAnswer(isSignInDeletion)
-    await deleteAccount(withPassword)
-    expect([user.value, connect().auth.currentUser]).toEqual([null, null])
-    expect(await everything(uid)).toEqual(nothing)
-  })
+  describe('never says that it is done on a guess', () => {
+    // The data is gone. She is signed out here, so she can try to sign in as the message says.
+    const isUnknown = async () => {
+      await rejectsWith(deleteAccount(withPassword), 'sign-in-unknown')
+      expect([user.value, books.value]).toEqual([null, []])
+      expect(await everything(uid)).toEqual(nothing)
+      stopWatching()
+    }
 
-  it('finds out the next time when the connection was lost with the last answer', async () => {
-    loseAnswer(isSignInDeletion, { isGoneAfter: true })
-    await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
-    stopWatching()
-    await deleteAccount(withPassword)
-    expect([user.value, connect().auth.currentUser]).toEqual([null, null])
-  })
-
-  it('does not trust an earlier attempt when something was added since', async () => {
-    loseConnectionAt(isSignInDeletion)
-    await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
-    stopWatching()
-    await writeUnchecked(uid, 'books/new', { id: 'new', title: 'Bjerget', status: 'want' })
-    // The sign-in is removed elsewhere before the data can be deleted.
-    let isRemoved = false
-    watchRequests(async (url) => {
-      if (!isList(url) || isRemoved) return
-      isRemoved = true
-      await removeSignIn()
-      throw new TypeError('fetch failed')
+    it('when the answer is lost', async () => {
+      loseAnswer(isSignInDeletion)
+      await isUnknown()
+      await rejectsWith(signIn(email, PASSWORD), 'wrong-credentials')
     })
-    await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
-    expect(await onServer(uid, 'books/new')).toBeDefined()
+
+    it('when there is never an answer', async () => {
+      shortenWaits('signIns')
+      watchRequests((url) => (isSignInDeletion(url) ? new Promise(() => {}) : undefined))
+      await isUnknown()
+      await signIn(email, PASSWORD)
+    })
+
+    it('when the password was changed elsewhere', async () => {
+      watchRequests(async (url) => {
+        if (!isSignInDeletion(url)) return
+        // Firebase looks at whole seconds.
+        await sleep(1100)
+        await askAboutSignIn('update', { password: 'another-password' })
+      })
+      await isUnknown()
+      await signIn(email, 'another-password')
+      await deleteAccount({ method: 'password', password: 'another-password' })
+      await rejectsWith(signIn(email, 'another-password'), 'wrong-credentials')
+    })
+
+    it('when an earlier attempt came that far, and a book was added since', async () => {
+      loseConnectionAt(isSignInDeletion)
+      await isUnknown()
+      await signIn(email, PASSWORD)
+      await addBook({ id: 'new', title: 'Bjerget', status: 'want' })
+      await eventually(async () => expect(await onServer(uid, 'books/new')).toBeDefined())
+      await sleep(1100)
+      await askAboutSignIn('update', { password: 'another-password' })
+      await rejectsWith(deleteAccount(withPassword), 'wrong-credentials')
+      expect(await onServer(uid, 'books/new')).toBeDefined()
+    })
   })
 
-  it('does not say that it is done when the sign-in was removed by others and the data is still there', async () => {
-    await removeSignIn()
-    // And not that she chose another account, which only Google's window lets her do.
+  it('lets nothing be changed in this tab until it is over', async () => {
+    let lists = 0
+    let tries: Promise<unknown[]> | undefined
+    const hidden = await deleteBook('own')
+    const change = () => [
+      addBook({ id: 'late', title: 'Bjerget', status: 'want' }),
+      updateBook('own', { rating: 4 }),
+      deleteBook('own'),
+      restoreBook(hidden),
+    ]
+    watchRequests((url) => {
+      if (isList(url)) lists += 1
+      // The last look at the collections has begun.
+      if (lists <= 2 * USER_COLLECTIONS.length) return
+      tries ??= outcomesOf(change())
+    })
+    await deleteAccount(withPassword)
+    expect(await tries).toMatchObject(Array.from({ length: 4 }, () => ({ code: 'deletion-running' })))
+    expect(await everything(uid)).toEqual(nothing)
+    expect(hasUnsavedChanges.value).toBe(false)
+  })
+
+  it('opens the library again when it was stopped', async () => {
+    const hidden = await deleteBook('own')
+    const deletion = deleteAccount({ method: 'password', password: 'wrong-password' })
+    expect(running.value).toBe('deletion')
+    await rejectsWith(restoreBook(hidden), 'deletion-running')
+    await rejectsWith(deletion, 'wrong-credentials')
+    expect(running.value).toBeNull()
+    await restoreBook(hidden)
+    await updateBook('own', { rating: 4 })
+    expect(books.value).toMatchObject([{ id: 'own', rating: 4 }])
+    await eventually(() => expect(hasUnsavedChanges.value).toBe(false))
+  })
+
+  it('does not blame the choice of account when the sign-in was removed elsewhere', async () => {
+    await askAboutSignIn('delete')
     await rejectsWith(deleteAccount(withPassword), 'wrong-credentials')
   })
 

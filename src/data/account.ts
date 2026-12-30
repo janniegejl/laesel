@@ -12,14 +12,13 @@ import { AppError } from '../logic/appError'
 import { toAppError, useAuth } from './auth'
 import { USER_COLLECTIONS } from './collections'
 import { connect } from './firebase'
+import { runAlone } from './running'
 import {
   codeOf,
   collectionOf,
   connectToServer,
   finishAllChanges,
-  runAlone,
   send,
-  waitForAnswers,
   waitForSavedChanges,
   within,
   type CollectionName,
@@ -68,46 +67,25 @@ async function requireNothingLeft(uid: string) {
   if (left.some((found) => !found.empty)) throw new Error('Something was added while the account was being deleted')
 }
 
-/** The user whose data is all gone, so only the sign-in was left when the server was last asked. */
-let emptied: string | undefined
-
-/** The answer to the last step can be lost. Then only the server knows whether the sign-in is gone. */
-async function isAllGone(user: User): Promise<boolean> {
-  if (emptied !== user.uid) return false
-  try {
-    await within(user.reload(), 'short')
-    return false
-  } catch (error) {
-    return ['auth/user-token-expired', 'auth/user-not-found'].includes(codeOf(error))
-  }
-}
-
-async function deleteData(user: User) {
-  // She can have gone on using the account since an attempt that was interrupted at the end.
-  emptied = undefined
+async function deleteEverything(credentials: Credentials) {
+  const user = connect().auth.currentUser
+  if (!user) throw new AppError('signed-out')
+  await signInAgain(user, credentials)
   // Nothing may be sent after the deletion, and a new book on its way would come back.
   await finishAllChanges()
-  await waitForAnswers()
   try {
     for (const name of USER_COLLECTIONS) await empty(user.uid, name)
     await requireNothingLeft(user.uid)
   } catch (error) {
     throw new AppError('deletion-interrupted', error)
   }
-  emptied = user.uid
-}
-
-async function deleteEverything(credentials: Credentials) {
-  const user = connect().auth.currentUser
-  if (!user) throw new AppError('signed-out')
   try {
-    await signInAgain(user, credentials)
-    await deleteData(user)
-    await deleteUser(user).catch((error: unknown) => {
-      throw new AppError('deletion-interrupted', error)
-    })
+    await deleteUser(user)
   } catch (error) {
-    if (!(await isAllGone(user))) throw error
+    // The answer can be lost, and Firebase says the same of a sign-in that is gone and one with a new password.
+    // Only signing in tells. Until then she must not add books that may have no user.
+    await useAuth().signOut()
+    throw new AppError('sign-in-unknown', error)
   }
   // Firebase tells of it a little later, and the library must let go of the books now.
   await useAuth().signOut()
@@ -115,7 +93,8 @@ async function deleteEverything(credentials: Credentials) {
 
 /**
  * Deletes everything the user has, and the sign-in last. As long as that exists, an interrupted deletion can
- * be run again. Nothing is deleted before the user has signed in again. Refuses at once during an import.
+ * be run again. Nothing is deleted before the user has signed in again. Done only when the server has said that
+ * the sign-in is gone. After `sign-in-unknown` the user is signed out here.
  */
 export const deleteAccount = (credentials: Credentials): Promise<void> =>
   runAlone('deletion', () => deleteEverything(credentials))

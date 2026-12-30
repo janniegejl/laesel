@@ -20,6 +20,7 @@ import { bookSchema, dogEarSchema } from '../logic/schemas'
 import type { DogEar, StoredBook } from '../logic/types'
 import { useAuth } from './auth'
 import { connect } from './firebase'
+import { requireNoDeletion } from './running'
 
 type ListName = 'books' | 'dogEars'
 
@@ -259,6 +260,7 @@ const showBook = (book: StoredBook) => {
 
 /** Done when the book is on the shelf here, not when the server has it. Refuses an id that is on the shelf. */
 async function addBook(book: StoredBook): Promise<void> {
+  requireNoDeletion()
   const uid = requireOwner()
   const added = toStoredBook(book)
   if (allBooks.value.has(added.id)) throw new AppError('invalid-book')
@@ -272,6 +274,7 @@ async function addBook(book: StoredBook): Promise<void> {
  * give only those the user has changed. A field that is undefined is removed.
  */
 async function updateBook(id: string, changes: Partial<StoredBook>): Promise<void> {
+  requireNoDeletion()
   const uid = requireOwner()
   const book = requireBook(id)
   // The user's own words for a genre only belong to "other".
@@ -295,6 +298,7 @@ async function updateBook(id: string, changes: Partial<StoredBook>): Promise<voi
  * old app: it shows nothing, and is right again after restoreBook.
  */
 async function deleteBook(id: string): Promise<DeletedBook> {
+  requireNoDeletion()
   const uid = requireOwner()
   requireBook(id)
   // Otherwise dog-ears that have not arrived would be left behind.
@@ -310,6 +314,7 @@ const stopWaitingFor = (deleted: DeletedBook) => {
 
 /** Shows the book and its dog-ears again as they are now. Writes nothing. Throws when it is too late. */
 async function restoreBook(deleted: DeletedBook): Promise<void> {
+  requireNoDeletion()
   if (deleted.uid !== owner.value) throw new AppError('signed-out')
   stopWaitingFor(toRaw(deleted))
   requireBook(deleted.bookId)
@@ -318,7 +323,8 @@ async function restoreBook(deleted: DeletedBook): Promise<void> {
 
 /**
  * Deletes the book for good, with the dog-ears it has now. Call it when the user can no longer undo. Done
- * when it is on its way, not when the server has done it. Does nothing if it was undone or finished before.
+ * when it is on its way, not when the server has done it. Does nothing if it was undone or finished before. Also
+ * allowed while the account is being deleted: that finishes them all itself before it deletes anything.
  */
 async function finishDeleting(given: DeletedBook): Promise<void> {
   // The same object, not only the same book: it can have been restored and deleted again since.

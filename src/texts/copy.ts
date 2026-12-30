@@ -127,7 +127,7 @@ export const copy = {
   imported: 'Kopien er lagt ind.',
   /** For result.refused. */
   refusedTitle: 'Det her kunne ikke gemmes',
-  refusedHelp: 'Resten af kopien er lagt ind. Behold filen, så det ikke går tabt.',
+  refusedHelp: 'Det er ikke kommet ind i Læsel. Behold filen, så det ikke går tabt.',
   /** For result.alreadyThere. */
   alreadyThereTitle: 'Det her kom til et andet sted fra imens',
   alreadyThereHelp:

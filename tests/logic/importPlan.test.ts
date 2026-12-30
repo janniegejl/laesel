@@ -187,6 +187,19 @@ describe('hasSameContent', () => {
   })
 })
 
+describe('a field that the old app itself called legacy', () => {
+  it('is compared like any other', () => {
+    expect(hasSameContent({ legacy: 'a' }, { legacy: 'b' })).toBe(false)
+    expect(hasSameContent({ legacy: '{"legacy":"a","x":1}' }, { legacy: '{"x":1,"legacy":"b"}' })).toBe(false)
+    expect(hasSameContent({ legacy: '{"legacy":"a","x":1}' }, { legacy: '{"x":1,"legacy":"a"}' })).toBe(true)
+    const [one, other] = ['a', 'b'].map((legacy) => ({ books: [book('b1', { legacy })], legacy }))
+    const { newBooks, unknownParts } = plan(one ?? {})
+    const shelf = { books: new Map([['b1', newBooks[0]]]), unknownParts }
+    expect(plan(other ?? {}, shelf)).toMatchObject({ differing: [{ id: 'b1' }], leftOut: ['unknownParts'] })
+    expect(plan(one ?? {}, shelf)).toMatchObject({ differing: [], leftOut: [] })
+  })
+})
+
 describe('splitIntoBatches', () => {
   const limits = { count: 3, bytes: 20 }
 

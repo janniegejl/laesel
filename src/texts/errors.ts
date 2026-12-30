@@ -12,7 +12,7 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
     'Vinduet fra Google blev lukket, før du var logget ind. Prøv igen, og giv browseren lov til at åbne vinduet.',
   offline: 'Der er ingen forbindelse lige nu. Tjek nettet, og prøv igen.',
   'library-stopped':
-    'Forbindelsen til dine bøger er gået i stå, så ændringen blev ikke gemt. Genindlæs siden, og prøv igen.',
+    'Forbindelsen til dine bøger er gået i stå, så det kunne ikke lade sig gøre. Genindlæs siden, og prøv igen.',
   'signed-out': 'Du er ikke logget ind længere. Log ind, og prøv igen.',
   'invalid-book': 'Bogen blev ikke gemt, fordi noget i den ikke kan bruges. Tjek felterne, og prøv igen.',
   'book-not-found': 'Bogen er ikke på reolen længere. Den kan være slettet et andet sted.',
@@ -23,8 +23,9 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
     'Kopien indeholder mere, som Læsel ikke kender, end der er plads til. Der er ikke gemt noget, for så ville det gå tabt. Gem filen, og få hjælp til den.',
   'import-interrupted':
     'Kopien nåede ikke at komme helt ind. Det, der er gemt, bliver stående. Tjek nettet, og læg den samme fil ind igen, så kommer resten med.',
-  'import-running': 'Vent, til kopien er lagt ind, og prøv så igen.',
-  'deletion-running': 'Vent, til sletningen af kontoen er slut, og prøv så igen.',
+  'import-running': 'En kopi er ved at blive læst eller lagt ind. Vent, til det er slut, og prøv så igen.',
+  'export-running': 'En kopi er ved at blive lavet. Vent, til den er færdig, og prøv så igen.',
+  'deletion-running': 'Kontoen er ved at blive slettet, så det kan ikke lade sig gøre lige nu.',
   'copy-failed':
     'Kopien blev ikke lavet, fordi den ikke kunne læses igen. Dine bøger er urørte. Prøv igen, eller få hjælp.',
   // The page adds the number from TooMuchUnreadableError, with `tooMuchUnreadable` in src/texts/copy.ts.
@@ -32,6 +33,8 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
     'Kopien blev ikke lavet, fordi der ikke er plads i den til alt det, Læsel ikke kan vise. Intet er slettet. Få hjælp, før du stoler på en ældre kopi.',
   'deletion-interrupted':
     'Sletningen blev ikke færdig, og noget kan allerede være slettet. Tjek nettet, og slet kontoen igen.',
+  'sign-in-unknown':
+    'Alle dine bøger og noter er slettet, men vi fik ikke svar på, om dit login også er det. Prøv at logge ind igen. Kan du ikke det, er det slettet. Kan du, så slet kontoen igen.',
   unknown: 'Noget gik galt hos os. Genindlæs siden, og prøv igen.',
 }
 

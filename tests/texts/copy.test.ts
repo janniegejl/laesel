@@ -53,6 +53,8 @@ describe('the texts about a copy', () => {
       { kind: 'extra', id: '', title: '' },
     ] as const
     expect(copy.recordRows(names)).toEqual(['“Fyret” (b1)', 'Læsemålene', 'Det i kopien, som Læsel ikke kender'])
+    // Also when it was all there was.
+    expect(copy.refusedHelp).not.toMatch(/resten|det andet/i)
     // The file is then the only place that has them.
     for (const help of [copy.differingHelp, copy.refusedHelp, copy.alreadyThereHelp])
       expect(help).toContain('Behold filen')
