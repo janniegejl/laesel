@@ -80,6 +80,7 @@ const quote = (text: string) => `“${text}”`
 function nameOf({ kind, id, title }: RecordName): string {
   if (kind === 'book') return title ? quote(title) : 'En bog uden titel'
   if (kind === 'dogEar') return title ? `Æseløret “${title}”` : 'Et æseløre uden tekst'
+  if (kind === 'goal' && id === '') return 'Læsemålene'
   if (kind === 'goal') return /^\d{4}$/.test(id) ? `Læsemålet for ${id}` : 'Et læsemål'
   return 'Det i kopien, som Læsel ikke kender'
 }
@@ -98,6 +99,10 @@ export const copy = {
     [newBooks > 0 && books(newBooks), newDogEars > 0 && dogEars(newDogEars)].filter(Boolean).join(' og ') ||
     'Ingen nye bøger eller æselører',
   skipped: (count: number) => `${number(count)} ting fra kopien er her allerede og bliver ikke rørt.`,
+  /** For plan.differing. They are among the skipped. */
+  differingTitle: 'Det her er anderledes i kopien',
+  differingHelp:
+    'Det er her allerede i en anden udgave, og den bliver ikke rørt. Udgaven i kopien kommer ikke med. Behold filen, hvis du vil have den.',
   importsGoals: 'Dine læsemål kommer med.',
   importsUnknownParts:
     'Kopien indeholder også noget, som Læsel ikke kender. Det bliver gemt og kommer med i din næste kopi.',
@@ -118,10 +123,17 @@ export const copy = {
   setAsideRows: (setAside: readonly SetAside[]) =>
     group(setAside.map(({ title, field }) => `${title ? quote(title) : 'Uden titel'}: ${FIELDS[field]}`)),
 
-  progress: (saved: number, total: number) => `Gemmer ${number(saved)} af ${number(total)}…`,
+  progress: (done: number, total: number) => `Gemmer ${number(done)} af ${number(total)}…`,
   imported: 'Kopien er lagt ind.',
-  /** With errors['records-refused']. The number is for the one who helps. */
-  refusedRows: (records: readonly RecordName[]) =>
+  /** For result.refused. */
+  refusedTitle: 'Det her kunne ikke gemmes',
+  refusedHelp: 'Resten af kopien er lagt ind. Behold filen, så det ikke går tabt.',
+  /** For result.alreadyThere. */
+  alreadyThereTitle: 'Det her kom til et andet sted fra imens',
+  alreadyThereHelp:
+    'Det er anderledes end i kopien, og det bliver ikke rørt. Udgaven i kopien kom ikke med. Behold filen, hvis du vil have den.',
+  /** The names in one of the three lists. The number is for the one who helps. */
+  recordRows: (records: readonly RecordName[]) =>
     records.map((record) => (record.id ? `${nameOf(record)} (${record.id})` : nameOf(record))),
 
   exported: 'Kopien er gemt.',

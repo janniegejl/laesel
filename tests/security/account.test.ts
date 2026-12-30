@@ -1,7 +1,9 @@
 // First, as it says there.
 import {
-  isSave,
+  holdFirstSave,
+  isList,
   isSignInDeletion,
+  loseAnswer,
   loseConnectionAfter,
   loseConnectionAt,
   stopWatching,
@@ -13,6 +15,7 @@ import { disableNetwork, doc, enableNetwork, writeBatch } from 'firebase/firesto
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteAccount, signInMethods } from '../../src/data/account'
 import { useAuth } from '../../src/data/auth'
+import { planImport, runImport } from '../../src/data/copy'
 import { USER_COLLECTIONS } from '../../src/data/collections'
 import { useLibrary } from '../../src/data/library'
 import {
@@ -23,6 +26,7 @@ import {
   eventually,
   onServer,
   rejectsWith,
+  shortenWaits,
   signUpNew,
   writeUnchecked,
 } from '../emulator/clients'
@@ -46,6 +50,10 @@ async function everything(uid: string): Promise<Record<string, unknown>> {
   const found = USER_COLLECTIONS.map(async (name): Promise<[string, unknown]> => [name, await allOnServer(uid, name)])
   return Object.fromEntries<unknown>(await Promise.all(found))
 }
+const copyOf = (count: number) => {
+  const books = Array.from({ length: count }, (_, index) => ({ id: `n${index}`, title: 'Bjerget', status: 'read' }))
+  return JSON.stringify({ eeyorear: 1, gemt: '2026-12-29', books, ears: [] })
+}
 const nothing = Object.fromEntries(USER_COLLECTIONS.map((name) => [name, {}]))
 
 let other = ''
@@ -63,6 +71,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   stopWatching()
+  vi.unstubAllGlobals()
   // Whatever happened to the one, the other still has everything.
   expect(await everything(other)).toEqual(before)
 })
@@ -122,17 +131,85 @@ describe('deleteAccount', () => {
     await rejectsWith(signIn(email, PASSWORD), 'wrong-credentials')
   })
 
-  it('keeps the sign-in when something is added meanwhile', async () => {
-    let saves = 0
+  it.each(USER_COLLECTIONS)('keeps the sign-in when something is added to %s at the last moment', async (name) => {
+    let lists = 0
+    let late: Promise<void> | undefined
     watchRequests(async (url) => {
-      if (isSave(url)) saves += 1
-      // The first collection has been emptied by now.
-      if (isSave(url) && saves === 2) await writeUnchecked(uid, `${USER_COLLECTIONS[0]}/late`, { id: 'late' })
+      if (isList(url)) lists += 1
+      // Each collection has been asked for twice by now, and was empty the second time.
+      if (lists <= 2 * USER_COLLECTIONS.length) return
+      late ??= writeUnchecked(uid, `${name}/late`, { id: 'late' })
+      await late
     })
     await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
     expect(user.value).toEqual({ uid, email })
     await deleteAccount(withPassword)
     expect(await everything(uid)).toEqual(nothing)
+  })
+
+  it('is refused at once while an import is running, and the other way round', async () => {
+    const plan = await planImport(copyOf(5))
+    const release = holdFirstSave()
+    const running = runImport(plan, () => undefined)
+    // Before the password is looked at.
+    await rejectsWith(deleteAccount({ method: 'password', password: 'wrong-password' }), 'import-running')
+    release()
+    expect(await running).toMatchObject({ saved: 5 })
+    expect(user.value).toEqual({ uid, email })
+
+    const next = await planImport(copyOf(6))
+    const deletion = deleteAccount(withPassword)
+    await rejectsWith(
+      runImport(next, () => undefined),
+      'deletion-running',
+    )
+    await rejectsWith(deleteAccount(withPassword), 'deletion-running')
+    await deletion
+    expect(await everything(uid)).toEqual(nothing)
+  })
+
+  it('deletes nothing as long as a batch the import gave up on can still arrive', async () => {
+    const plan = await planImport(copyOf(5))
+    shortenWaits('answers', 'saving')
+    const release = holdFirstSave()
+    await rejectsWith(
+      runImport(plan, () => undefined),
+      'import-interrupted',
+    )
+    await rejectsWith(deleteAccount(withPassword), 'unsaved-changes')
+    expect(await everything(uid)).toEqual(before)
+    vi.unstubAllGlobals()
+    release()
+    await eventually(async () => expect(Object.keys(await allOnServer(uid, 'books'))).toHaveLength(7))
+    await deleteAccount(withPassword)
+    expect(await everything(uid)).toEqual(nothing)
+  })
+
+  it('is done when the sign-in is gone, also when the answer was lost', async () => {
+    loseAnswer(isSignInDeletion)
+    await deleteAccount(withPassword)
+    expect([user.value, connect().auth.currentUser]).toEqual([null, null])
+    expect(await everything(uid)).toEqual(nothing)
+  })
+
+  it('finds out the next time when the connection was lost with the last answer', async () => {
+    loseAnswer(isSignInDeletion, { isGoneAfter: true })
+    await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
+    stopWatching()
+    await deleteAccount(withPassword)
+    expect([user.value, connect().auth.currentUser]).toEqual([null, null])
+  })
+
+  it('does not say that it is done when the sign-in was removed by others and the data is still there', async () => {
+    const { auth } = connect()
+    const idToken = await auth.currentUser?.getIdToken()
+    const removed = await fetch(
+      `http://127.0.0.1:${auth.emulatorConfig?.port}/identitytoolkit.googleapis.com/v1/accounts:delete?key=x`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) },
+    )
+    expect(removed.ok).toBe(true)
+    // And not that she chose another account, which only Google's window lets her do.
+    await rejectsWith(deleteAccount(withPassword), 'wrong-credentials')
   })
 
   it('leaves nothing to send later when a deleted book could still be brought back', async () => {
@@ -148,11 +225,13 @@ describe('deleteAccount', () => {
   })
 
   it('waits for what this tab has not sent, so it cannot come back afterwards', async () => {
+    shortenWaits('saving')
     await disableNetwork(connect().database)
     await addBook({ id: 'unsent', title: 'Bjerget', status: 'want' })
     await rejectsWith(deleteAccount(withPassword), 'unsaved-changes')
     expect(await everything(uid)).toEqual(before)
     await enableNetwork(connect().database)
+    vi.unstubAllGlobals()
     await deleteAccount(withPassword)
     expect(await onServer(uid, 'books/unsent')).toBeUndefined()
     expect(await everything(uid)).toEqual(nothing)

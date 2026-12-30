@@ -1,9 +1,19 @@
 // First, as it says there.
-import { isSave, loseConnectionAfter, loseConnectionAt, stopWatching, watchRequests } from './requests'
+import {
+  holdFirstSave,
+  isLookup,
+  isSave,
+  loseAnswer,
+  loseConnectionAfter,
+  loseConnectionAt,
+  stopWatching,
+  watchRequests,
+} from './requests'
 import { disableNetwork, enableNetwork } from 'firebase/firestore'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { exportCopy, planImport, runImport, type ImportProgress } from '../../src/data/copy'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { exportCopy, isImporting, planImport, runImport, type ImportProgress } from '../../src/data/copy'
 import { copyFormatValues as values } from '../../src/data/copyFormatValues'
+import { useAuth } from '../../src/data/auth'
 import { useLibrary } from '../../src/data/library'
 import { readCopy } from '../../src/logic/legacyCopy'
 import sampleHtml from '../fixtures/copy/sample.html?raw'
@@ -15,6 +25,7 @@ import {
   eventually,
   onServer,
   rejectsWith,
+  shortenWaits,
   signUpNew,
   writeUnchecked,
 } from './clients'
@@ -26,13 +37,16 @@ interface OldCopy extends Fields {
   ears: Fields[]
 }
 
-const { books, loaded, addBook, deleteBook, updateBook } = useLibrary()
+const { books, loaded, addBook, deleteBook, restoreBook, updateBook } = useLibrary()
 
 let uid = ''
 beforeEach(async () => {
   ;({ uid } = await signUpNew())
 })
-afterEach(stopWatching)
+afterEach(() => {
+  stopWatching()
+  vi.unstubAllGlobals()
+})
 afterAll(closeClients)
 
 const copyOf = (parts: object) =>
@@ -72,6 +86,8 @@ function createCopy(count: number, dogEarCount = 2 * count) {
   }
   return copyOf(old)
 }
+
+const ignore = () => undefined
 
 async function importCopy(text: string) {
   const progress: ImportProgress[] = []
@@ -120,8 +136,8 @@ describe('in and out again', () => {
   it('moves 1,000 books with 500 dog-ears', async () => {
     const text = createCopy(1000, 500)
     const progress = await importCopy(text)
-    expect(progress.at(0)).toEqual({ saved: 0, total: 1502 })
-    expect(progress.at(-1)).toEqual({ saved: 1502, total: 1502 })
+    expect(progress.at(0)).toEqual({ done: 0, total: 1502 })
+    expect(progress.at(-1)).toEqual({ done: 1502, total: 1502 })
     expect(contentOf(dataIn((await exportCopy()).html))).toStrictEqual(contentOf(JSON.parse(text) as OldCopy))
   })
 })
@@ -141,7 +157,7 @@ describe('planImport', () => {
     await writeUnchecked(uid, 'books/b1', broken)
     const plan = await planImport(sampleJson)
     expect([plan.newBooks.length, plan.skipped]).toEqual([11, 1])
-    await runImport(plan, () => undefined)
+    await runImport(plan, ignore)
     expect(await onServer(uid, 'books/b1')).toEqual(broken)
   })
 
@@ -152,8 +168,34 @@ describe('planImport', () => {
     const { html } = await exportCopy()
     const plan = await planImport(html)
     expect(plan.newBooks.map(({ id }) => id)).toEqual(['b1'])
-    await runImport(plan, () => undefined)
+    await runImport(plan, ignore)
     expect(await onServer(uid, 'books/b1')).toBeDefined()
+  })
+
+  it('looks at the file first, so the wrong one changes nothing and is told of without a connection', async () => {
+    await addBook({ id: 'b1', title: 'Fyret', status: 'want' })
+    await eventually(() => expect(loaded.value).toBe(true))
+    const deleted = await deleteBook('b1')
+    await rejectsWith(planImport('<html></html>'), 'not-a-copy')
+    await restoreBook(deleted)
+    expect(books.value).toHaveLength(1)
+    loseConnectionAt(() => true)
+    await rejectsWith(planImport('<html></html>'), 'not-a-copy')
+  })
+
+  it('names what a newer file has in another version, and leaves it', async () => {
+    const old = { id: 'b1', title: 'Fyret', status: 'reading', mood: 1, review: 'Begyndt.' }
+    await importCopy(copyOf({ books: [old, { ...old, id: 'b2' }] }))
+    const newer = copyOf({
+      books: [
+        { ...old, review: 'Læst færdig.' },
+        { ...old, id: 'b2' },
+      ],
+    })
+    const plan = await planImport(newer)
+    expect(plan).toMatchObject({ newBooks: [], skipped: 2, differing: [{ kind: 'book', id: 'b1', title: 'Fyret' }] })
+    await runImport(plan, ignore)
+    expect(await onServer(uid, 'books/b1')).toMatchObject({ review: 'Begyndt.' })
   })
 
   it('refuses another file, and a copy with more unknown data than there is room for', async () => {
@@ -172,7 +214,14 @@ describe('runImport', () => {
     const own = { id: 'b2', title: 'Min egen', status: 'want' }
     await writeUnchecked(uid, 'books/b2', own)
     await writeUnchecked(uid, 'settings/goals', { currentGoal: 5 })
-    await runImport(plan, () => undefined)
+    expect(await runImport(plan, ignore)).toEqual({
+      saved: 16,
+      refused: [],
+      alreadyThere: [
+        { kind: 'book', id: 'b2', title: plan.newBooks.find(({ id }) => id === 'b2')?.title },
+        { kind: 'goal', id: '', title: '' },
+      ],
+    })
     await writeUnchecked(uid, 'dogEars/e1', { id: 'e1', bookId: 'b1', kind: 'note', text: 'Rettet.' })
     const before = await Promise.all(['books', 'dogEars', 'settings'].map((name) => allOnServer(uid, name)))
     expect(before[0]?.b2).toEqual(own)
@@ -180,13 +229,54 @@ describe('runImport', () => {
 
     const again = await planImport(sampleJson)
     expect(again).toMatchObject({ newBooks: [], newDogEars: [], skipped: 16, importsGoals: false, leftOut: ['goals'] })
-    await runImport(again, () => undefined)
-    await runImport(plan, () => undefined)
+    expect(again.differing.map(({ id }) => id)).toEqual(['b2', 'e1'])
+    await runImport(again, ignore)
+    await runImport(plan, ignore)
     const after = await Promise.all(['books', 'dogEars', 'settings'].map((name) => allOnServer(uid, name)))
     expect(after).toEqual(before)
   })
 
+  it('never overwrites what arrives while a batch is on its way', async () => {
+    shortenWaits('pauses')
+    const plan = await planImport(createCopy(5))
+    const own = { id: 'b2', title: 'Min egen', status: 'want' }
+    let isWritten = false
+    watchRequests(async (url) => {
+      if (!isSave(url) || isWritten) return
+      isWritten = true
+      await writeUnchecked(uid, 'books/b2', own)
+    })
+    expect(await runImport(plan, ignore)).toMatchObject({ saved: 16, refused: [], alreadyThere: [{ id: 'b2' }] })
+    expect(await onServer(uid, 'books/b2')).toEqual(own)
+    expect(await countOnServer()).toEqual([5, 10])
+  })
+
+  it('knows its own records again when the answer was lost', async () => {
+    shortenWaits('pauses')
+    const plan = await planImport(createCopy(5))
+    loseAnswer(isSave)
+    expect(await runImport(plan, ignore)).toEqual({ saved: 17, refused: [], alreadyThere: [] })
+  })
+
+  it('runs alone, and tells that it does', async () => {
+    const [plan, other] = [await planImport(createCopy(5)), await planImport(sampleJson)]
+    const release = holdFirstSave()
+    expect(isImporting.value).toBe(false)
+    const first = runImport(plan, ignore)
+    expect(isImporting.value).toBe(true)
+    await rejectsWith(runImport(other, ignore), 'import-running')
+    await rejectsWith(planImport(sampleJson), 'import-running')
+    // It would only have some of the books.
+    await rejectsWith(exportCopy(), 'import-running')
+    expect(isImporting.value).toBe(true)
+    release()
+    await first
+    expect(isImporting.value).toBe(false)
+    expect(await countOnServer()).toEqual([5, 10])
+  })
+
   it('goes on where it stopped when the same file is imported again', async () => {
+    shortenWaits('pauses')
     const text = createCopy(250)
     loseConnectionAfter(1)
     await rejectsWith(importCopy(text), 'import-interrupted')
@@ -198,36 +288,43 @@ describe('runImport', () => {
     stopWatching()
     const plan = await planImport(text)
     expect([plan.newBooks.length, plan.newDogEars.length, plan.skipped]).toEqual([0, 300, 450])
-    await runImport(plan, () => undefined)
+    await runImport(plan, ignore)
     expect(contentOf(dataIn((await exportCopy()).html))).toStrictEqual(contentOf(JSON.parse(text) as OldCopy))
   })
 
-  it('names a record that the database refuses, and saves all the others', async () => {
-    const plan = await planImport(createCopy(250))
-    const refused = plan.newBooks[70]
-    if (!refused) throw new Error('There is no such book')
-    // What a mistake in the app could let through. Two dog-ears belong to the book.
-    refused.title = 'x'.repeat(501)
-    const shown = 'x'.repeat(100)
-    await expect(runImport(plan, () => undefined)).rejects.toMatchObject({
-      code: 'records-refused',
-      records: [
-        { kind: 'book', id: 'b70', title: shown },
-        { kind: 'dogEar', id: 'e70', title: 'Sætning 70 📚' },
-        { kind: 'dogEar', id: 'e320', title: 'Sætning 320 📚' },
+  it('names the records that the database refuses, and saves all the others', async () => {
+    shortenWaits('pauses')
+    const plan = await planImport(createCopy(100))
+    const [long, reserved, odd] = plan.newBooks.slice(70, 73)
+    if (!long || !reserved || !odd) throw new Error('There are no such books')
+    // What a mistake in the app could let through. Each gets another code. Each book has two dog-ears.
+    long.title = 'x'.repeat(501)
+    reserved.id = '__b71__'
+    Object.assign(odd, { __odd__: 1 })
+    const progress: ImportProgress[] = []
+    expect(await runImport(plan, (now) => progress.push(now))).toEqual({
+      saved: 293,
+      refused: [
+        { kind: 'book', id: 'b70', title: 'x'.repeat(100) },
+        { kind: 'book', id: '__b71__', title: reserved.title },
+        { kind: 'book', id: 'b72', title: odd.title },
+        ...[70, 71, 72, 170, 171, 172].map((index) => ({
+          kind: 'dogEar',
+          id: `e${index}`,
+          title: `Sætning ${index} 📚`,
+        })),
       ],
+      alreadyThere: [],
     })
-    expect(await countOnServer()).toEqual([249, 498])
+    expect(progress.at(-1)).toEqual({ done: 302, total: 302 })
+    expect(await countOnServer()).toEqual([97, 194])
     expect(await allOnServer(uid, 'settings')).toHaveProperty('goals')
   })
 
   it('does not save the copy of one user with another', async () => {
     const plan = await planImport(sampleJson)
     ;({ uid } = await signUpNew())
-    await rejectsWith(
-      runImport(plan, () => undefined),
-      'signed-out',
-    )
+    await rejectsWith(runImport(plan, ignore), 'signed-out')
     expect(await countOnServer()).toEqual([0, 0])
   })
 
@@ -239,11 +336,26 @@ describe('runImport', () => {
       if (isSave(url)) saves += 1
       if (saves === 1 && isSave(url)) ({ uid } = await signUpNew())
     })
-    await expect(runImport(plan, () => undefined)).rejects.toMatchObject({ code: 'signed-out' })
+    await expect(runImport(plan, ignore)).rejects.toMatchObject({ code: 'signed-out' })
     expect(saves).toBeLessThan(3)
     expect(await countOnServer()).toEqual([0, 0])
     expect(Object.keys(await allOnServer(first, 'dogEars'))).toEqual([])
   })
+})
+
+// The first question of an import is whether there is a connection, and the second is about its first batch.
+it.each([
+  ['while everything is read', 1],
+  ['while the last record is saved', 2],
+])('says that the user is signed out %s, and does not blame the records', async (_when, lookup) => {
+  const plan = await planImport(copyOf({ books: [{ id: 'b1', title: 'Fyret', status: 'read' }] }))
+  let lookups = 0
+  watchRequests(async (url) => {
+    if (isLookup(url)) lookups += 1
+    if (isLookup(url) && lookups === lookup) await useAuth().signOut()
+  })
+  await rejectsWith(runImport(plan, ignore), 'signed-out')
+  expect(await countOnServer()).toEqual([0, 0])
 })
 
 describe('exportCopy', () => {
@@ -264,6 +376,7 @@ describe('exportCopy', () => {
 
   it('refuses while a change is only in this tab, and so does an import', async () => {
     await eventually(() => expect(loaded.value).toBe(true))
+    shortenWaits('saving')
     await disableNetwork(connect().database)
     await addBook({ id: 'own', title: 'Fyret', status: 'want' })
     await Promise.all([
@@ -281,10 +394,7 @@ it('says at once when there is no connection', async () => {
   loseConnectionAt(() => true)
   const started = performance.now()
   await rejectsWith(planImport(sampleJson), 'offline')
-  await rejectsWith(
-    runImport(plan, () => undefined),
-    'offline',
-  )
+  await rejectsWith(runImport(plan, ignore), 'offline')
   await rejectsWith(exportCopy(), 'offline')
   expect(performance.now() - started).toBeLessThan(2000)
 })

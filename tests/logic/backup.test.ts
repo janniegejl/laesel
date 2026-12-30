@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { copyFormatValues as values } from '../../src/data/copyFormatValues'
 import { toBackup } from '../../src/logic/backup'
-import { readCopy } from '../../src/logic/legacyCopy'
+import { readCopy, writeCopy } from '../../src/logic/legacyCopy'
 import { LIMITS } from '../../src/logic/limits'
+
+vi.mock('../../src/logic/legacyCopy', { spy: true })
 
 const TODAY = '2026-12-30'
 const book = { id: 'b1', title: 'Fyret', status: 'read' }
@@ -66,6 +68,26 @@ describe('toBackup', () => {
       values,
     )
     expect(extraOf(html)).toEqual({ theme: 'dark', laeselUnreadable: [first, second] })
+  })
+
+  it('keeps those from an earlier copy that are not in the database any more', () => {
+    const [gone, here] = ['b2', 'b3'].map((id) => stored('books', id, { id }))
+    const legacy = stored('settings', 'legacy', { legacy: JSON.stringify({ laeselUnreadable: [gone] }) })
+    expect(extraOf(toBackup([legacy, ...(here ? [here] : [])], TODAY, values).html)).toEqual({
+      laeselUnreadable: [gone, here],
+    })
+  })
+
+  it.each(['books', 'dogEars'] as const)('does not hand over a copy where some of the %s are missing', (list) => {
+    const html = toBackup(readable, TODAY, values).html
+    const without = toBackup(
+      readable.filter(({ collection }) => collection !== list),
+      TODAY,
+      values,
+    ).html
+    vi.mocked(writeCopy).mockReturnValueOnce({ json: '', html: without })
+    expect(thrownBy(() => toBackup(readable, TODAY, values))).toMatchObject({ code: 'copy-failed' })
+    expect(toBackup(readable, TODAY, values).html).toBe(html)
   })
 
   it('refuses, with the number, when they take up more than a copy can bring back', () => {

@@ -5,12 +5,21 @@ import { AppError } from '../../src/logic/appError'
 
 afterEach(() => vi.useRealTimers())
 
-it('does not wait for ever for an answer', async () => {
+// The emulator tests shorten these.
+it.each([
+  ['saving', 5],
+  ['short', 10],
+  ['long', 120],
+] as const)('waits for an answer (%s) for %i seconds and no longer', async (limit, seconds) => {
   vi.useFakeTimers()
-  const answer = within(new Promise(() => {}), 'short')
-  const outcome = expect(answer).rejects.toMatchObject({ code: 'offline' })
-  await vi.advanceTimersByTimeAsync(10_000)
-  await outcome
+  let code = ''
+  void within(new Promise(() => {}), limit).catch((error: unknown) => {
+    code = toServerError(error).code
+  })
+  await vi.advanceTimersByTimeAsync(seconds * 1000 - 1)
+  expect(code).toBe('')
+  await vi.advanceTimersByTimeAsync(1)
+  expect(code).toBe('offline')
   expect(await within(Promise.resolve('here'))).toBe('here')
   expect(vi.getTimerCount()).toBe(0)
 })

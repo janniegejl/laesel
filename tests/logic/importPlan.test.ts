@@ -1,14 +1,17 @@
+import { inspect } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { copyFormatValues as values } from '../../src/data/copyFormatValues'
-import { createPlan, splitIntoBatches, toRecords, type Shelf } from '../../src/logic/importPlan'
+import { createPlan, hasSameContent, splitIntoBatches, toRecords, type Shelf } from '../../src/logic/importPlan'
 
-const emptyShelf: Shelf = { bookIds: new Set(), dogEarIds: new Set(), goals: null, hasGoals: false, unknownParts: null }
+const emptyShelf: Shelf = { books: new Map(), dogEars: new Map(), goals: null, hasGoals: false, unknownParts: null }
 const book = (id: string, more = {}) => ({ id, title: `Bog ${id}`, status: 'read', ...more })
 const note = (id: string, of: string, more = {}) => ({ id, book: of, kind: 'note', text: `Note ${id}`, ...more })
 const copyOf = (parts: object) =>
   JSON.stringify({ [values.mark]: 1, gemt: '2026-12-29', books: [], ears: [], ...parts })
 const plan = (parts: object, shelf: Partial<Shelf> = {}) =>
   createPlan(copyOf(parts), values, { ...emptyShelf, ...shelf })
+/** What stands in them does not matter. */
+const onShelf = (...ids: string[]) => new Map(ids.map((id) => [id, {}]))
 const thrownBy = (work: () => unknown) => {
   try {
     return work()
@@ -22,7 +25,7 @@ describe('createPlan', () => {
     const ears = [note('e1', 'b1'), note('e2', 'b1'), note('e3', 'b2'), note('e4', 'b9')]
     const { newBooks, newDogEars, skipped, rejected } = plan(
       { books: [book('b1'), book('b2')], ears },
-      { bookIds: new Set(['b1', 'b9']), dogEarIds: new Set(['e1']) },
+      { books: onShelf('b1', 'b9'), dogEars: onShelf('e1') },
     )
     expect(newBooks.map(({ id }) => id)).toEqual(['b2'])
     // e4 belongs to a book that is only on the shelf.
@@ -32,8 +35,63 @@ describe('createPlan', () => {
 
   it('only tells of set-aside fields in records that will be saved', () => {
     const odd = { color: 'grøn' }
-    const { setAside } = plan({ books: [book('b1', odd), book('b2', odd)] }, { bookIds: new Set(['b1']) })
+    const { setAside } = plan({ books: [book('b1', odd), book('b2', odd)] }, { books: onShelf('b1') })
     expect(setAside.map(({ id }) => id)).toEqual(['b2'])
+  })
+
+  it('names what is on the shelf already but differs in the file, whatever the order of the fields', () => {
+    const parts = {
+      books: ['b1', 'b2', 'b3', 'b4'].map((id) =>
+        book(id, { review: 'God.', foer: [{ s: '2019', f: '2020' }], x: 1, y: 2 }),
+      ),
+      ears: [note('e1', 'b1'), note('e2', 'b1')],
+    }
+    const { newBooks, newDogEars } = plan(parts)
+    const turned = (data: object) => Object.fromEntries(Object.entries(data).toReversed())
+    const books = new Map<string, unknown>(newBooks.map((data) => [data.id, turned(data)]))
+    books.set('b1', { ...turned(newBooks[0] ?? {}), legacy: '{"y":2,"x":1}' })
+    const dogEars = new Map<string, unknown>(newDogEars.map((data) => [data.id, turned(data)]))
+    expect(plan(parts, { books, dogEars })).toMatchObject({ skipped: 6, differing: [] })
+
+    books.set('b2', { ...newBooks[1], review: 'Rettet i Læsel.' })
+    books.set('b3', { ...newBooks[2], rating: 4 })
+    // The app cannot read this one.
+    books.set('b4', { id: 'b4' })
+    dogEars.set('e2', { ...newDogEars[1], text: 'Rettet.' })
+    expect(plan(parts, { books, dogEars })).toMatchObject({
+      newBooks: [],
+      skipped: 6,
+      differing: [
+        { kind: 'book', id: 'b2', title: 'Bog b2' },
+        { kind: 'book', id: 'b3', title: 'Bog b3' },
+        { kind: 'book', id: 'b4', title: 'Bog b4' },
+        { kind: 'dogEar', id: 'e2', title: 'Note e2' },
+      ],
+    })
+  })
+
+  it('keeps half an emoji from the server, which would refuse it or change it without a word', () => {
+    const half = '\ud83d'
+    const { newBooks, newDogEars } = plan({
+      books: [book('b1', { review: `Hej ${half} slut`, fellows: '📚' })],
+      ears: [note('e1', 'b1', { text: half })],
+    })
+    expect(newBooks).toMatchObject([{ review: 'Hej \ufffd slut', companionNotes: '📚' }])
+    expect(newDogEars).toMatchObject([{ text: '\ufffd' }])
+  })
+
+  it('never has text from the file in what it throws', () => {
+    const files = [
+      copyOf({ x: 1 }).replace('"x":1', '"x":HEMMELIG'),
+      copyOf({ x: 'HEMMELIG' }).replace('"HEMMELIG"', '"han sagde "HEMMELIG""'),
+      '{"a":"HEMMELIG',
+      'HEMMELIG',
+    ]
+    for (const file of files) {
+      const error = thrownBy(() => createPlan(file, values, emptyShelf))
+      expect(error).toMatchObject({ code: 'not-a-copy' })
+      expect(inspect(error, { depth: null })).not.toContain('HEMMELIG')
+    }
   })
 
   it('takes goals and unknown parts only when the user has none, and tells when they differ', () => {
@@ -43,6 +101,11 @@ describe('createPlan', () => {
     expect(plan(copy)).toMatchObject({ goals, importsGoals: true, unknownParts, leftOut: [] })
     const nothing = { goals: null, importsGoals: false, unknownParts: null }
     expect(plan(copy, { goals, hasGoals: true, unknownParts })).toMatchObject({ ...nothing, leftOut: [] })
+    const two = plan(
+      { ...copy, language: 'da' },
+      { goals, hasGoals: true, unknownParts: '{"language":"da","theme":"dark"}' },
+    )
+    expect(two).toMatchObject({ ...nothing, leftOut: [] })
     // A goals document that cannot be read is hers all the same.
     expect(plan(copy, { hasGoals: true, unknownParts: '{}' })).toMatchObject({
       ...nothing,
@@ -74,6 +137,23 @@ describe('toRecords', () => {
       ['goal', '', 'settings/goals'],
       ['extra', '', 'settings/legacy'],
     ])
+  })
+})
+
+describe('hasSameContent', () => {
+  it('sees every difference, also a field that only one of them has', () => {
+    expect(hasSameContent({ a: [{ b: 1 }] }, { a: [{ b: 1 }] })).toBe(true)
+    for (const other of [
+      {},
+      { a: [] },
+      { a: [{ b: 2 }] },
+      { a: [{ b: 1 }, 2] },
+      { a: [{ b: 1 }], c: 1 },
+      null,
+      undefined,
+    ]) {
+      expect(hasSameContent({ a: [{ b: 1 }] }, other)).toBe(false)
+    }
   })
 })
 

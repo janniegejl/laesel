@@ -3,12 +3,14 @@ import { runTransaction, type Transaction } from 'firebase/firestore/lite'
 import { AppError } from '../logic/appError'
 import { toBackup, type StoredDocument } from '../logic/backup'
 import {
-  RefusedRecordsError,
   createPlan,
+  hasSameContent,
+  readFile,
   splitIntoBatches,
   toRecords,
   type ImportPlan as PlanOfCopy,
   type ImportRecord,
+  type RecordName,
   type Shelf,
 } from '../logic/importPlan'
 import { goalsSchema } from '../logic/schemas'
@@ -19,21 +21,36 @@ import {
   finishAllChanges,
   placeOf,
   readEverything,
+  requireNothingRunning,
+  requireSame,
   requireUid,
+  runAlone,
+  send,
   toServerError,
+  waitForAnswers,
   waitForSavedChanges,
-  within,
 } from './server'
+
+export { isImporting } from './server'
 
 export interface ImportPlan extends PlanOfCopy {
   /** The user it was made for. */
   uid: string
 }
 
-/** How many of the records are saved. */
+/** How many of the records are dealt with: saved, refused or there already. */
 export interface ImportProgress {
-  saved: number
+  done: number
   total: number
+}
+
+export interface ImportResult {
+  /** How many of the records the server has now as they are in the copy. */
+  saved: number
+  /** The database said no to these, or to the book a dog-ear belongs to. */
+  refused: RecordName[]
+  /** Made on another device since the plan, and different from the copy. They are left as they are. */
+  alreadyThere: RecordName[]
 }
 
 /**
@@ -42,18 +59,23 @@ export interface ImportProgress {
  */
 const BATCH = { count: 200, bytes: 8_000_000 }
 
-/** The database looked at the content and said no. Asking again gives the same answer. */
-const REFUSED = ['permission-denied', 'invalid-argument']
+/**
+ * The database looked at the content and said no. Asking again gives the same answer. The last one is what the
+ * lite library makes of INVALID_ARGUMENT from the server. It also stands for a document that was changed
+ * meanwhile, but then the transaction has already tried again.
+ */
+const REFUSED = ['permission-denied', 'invalid-argument', 'failed-precondition']
 
 function toShelf(documents: StoredDocument[]): Shelf {
-  const idsIn = (name: string) => new Set(documents.filter(({ collection }) => collection === name).map(({ id }) => id))
+  const allIn = (name: string) =>
+    new Map(documents.filter(({ collection }) => collection === name).map(({ id, data }) => [id, data]))
   const setting = (name: string) =>
     documents.find(({ collection, id }) => collection === 'settings' && id === name)?.data
   const goals = setting('goals')
   const unknownParts = setting('legacy') as { legacy?: unknown } | undefined
   return {
-    bookIds: idsIn('books'),
-    dogEarIds: idsIn('dogEars'),
+    books: allIn('books'),
+    dogEars: allIn('dogEars'),
     goals: goalsSchema.safeParse(goals).data ?? null,
     hasGoals: goals !== undefined,
     unknownParts: unknownParts ? String(unknownParts.legacy) : null,
@@ -62,87 +84,118 @@ function toShelf(documents: StoredDocument[]): Shelf {
 
 /** Reads the file and compares it with what the server has. Saves nothing. */
 export async function planImport(text: string): Promise<ImportPlan> {
+  // The wrong file must change nothing, and is wrong without a connection too.
+  readFile(text, copyFormatValues)
+  requireNothingRunning()
   const uid = requireUid()
   await finishAllChanges()
   return { uid, ...createPlan(text, copyFormatValues, toShelf(await readEverything(uid))) }
 }
 
-interface Import {
-  uid: string
-  onSaved: (count: number) => void
-}
-
-/** Never overwrites: the server only takes the batch if what was missing a moment ago is still missing. */
-async function saveBatch(uid: string, records: ImportRecord[]) {
-  const places = records.map((record) => ({ record, place: placeOf(uid, record.path) }))
+/**
+ * Never overwrites: the server only takes the batch if what was missing a moment ago is still missing.
+ * Gives back the records that something else stood in the place of.
+ */
+async function saveBatch(uid: string, records: ImportRecord[]): Promise<ImportRecord[]> {
   const save = async (transaction: Transaction) => {
-    const found = await Promise.all(places.map(async ({ place }) => (await transaction.get(place)).exists()))
-    places
-      .filter((_, index) => !found[index])
-      .forEach(({ record, place }) => transaction.set(place, { ...record.data }))
+    const places = await Promise.all(
+      records.map(async (record) => ({ record, found: await transaction.get(placeOf(uid, record.path)) })),
+    )
+    const [there, missing] = [
+      places.filter(({ found }) => found.exists()),
+      places.filter(({ found }) => !found.exists()),
+    ]
+    missing.forEach(({ record, found }) => transaction.set(found.ref, { ...record.data }))
+    // The same one is from this import, when the answer to an earlier attempt was lost.
+    return there.filter(({ record, found }) => !hasSameContent(record.data, found.data())).map(({ record }) => record)
   }
   // Without a connection three attempts take a few seconds, and the usual five take ten.
-  await runTransaction(connectToServer(), save, { maxAttempts: 3 })
+  return send(runTransaction(connectToServer(), save, { maxAttempts: 3 }))
 }
 
-/** A refused batch is split in two until the records that are to blame stand alone. Gives those back. */
-async function saveOrSplit(records: ImportRecord[], { uid, onSaved }: Import): Promise<ImportRecord[]> {
-  // Otherwise everything would be refused, one record at a time.
-  if (requireUid() !== uid) throw new AppError('signed-out')
-  try {
-    await within(saveBatch(uid, records))
-  } catch (error) {
-    if (!REFUSED.includes(codeOf(error))) throw error
-    if (records.length === 1) return records
-    const middle = Math.ceil(records.length / 2)
-    const first = await saveOrSplit(records.slice(0, middle), { uid, onSaved })
-    return [...first, ...(await saveOrSplit(records.slice(middle), { uid, onSaved }))]
+class Import {
+  private done = 0
+  readonly refused: ImportRecord[] = []
+  readonly alreadyThere: ImportRecord[] = []
+
+  constructor(
+    private readonly uid: string,
+    private readonly total: number,
+    private readonly onProgress: (progress: ImportProgress) => void,
+  ) {
+    this.tell(0)
   }
-  onSaved(records.length)
-  return []
+
+  private tell(count: number) {
+    this.done += count
+    this.onProgress({ done: this.done, total: this.total })
+  }
+
+  refuse(records: ImportRecord[]) {
+    this.refused.push(...records)
+    this.tell(records.length)
+  }
+
+  async save(records: ImportRecord[]) {
+    for (const batch of splitIntoBatches(records, BATCH)) await this.saveOrSplit(batch)
+  }
+
+  /** A refused batch is split in two until the records that are to blame stand alone. */
+  private async saveOrSplit(records: ImportRecord[]): Promise<void> {
+    requireSame(this.uid)
+    try {
+      this.alreadyThere.push(...(await saveBatch(this.uid, records)))
+    } catch (error) {
+      // Without the user everything is refused, and no record is to blame.
+      requireSame(this.uid)
+      if (!REFUSED.includes(codeOf(error))) throw error
+      if (records.length === 1) {
+        this.refuse(records)
+        return
+      }
+      const middle = Math.ceil(records.length / 2)
+      await this.saveOrSplit(records.slice(0, middle))
+      await this.saveOrSplit(records.slice(middle))
+      return
+    }
+    this.tell(records.length)
+  }
+
+  result(): ImportResult {
+    const names = (records: ImportRecord[]) => records.map(({ kind, id, title }): RecordName => ({ kind, id, title }))
+    const [refused, alreadyThere] = [names(this.refused), names(this.alreadyThere)]
+    return { saved: this.total - refused.length - alreadyThere.length, refused, alreadyThere }
+  }
 }
 
-async function saveAll(records: ImportRecord[], to: Import): Promise<ImportRecord[]> {
-  const refused: ImportRecord[] = []
-  for (const batch of splitIntoBatches(records, BATCH)) refused.push(...(await saveOrSplit(batch, to)))
-  return refused
-}
-
-/**
- * Done when the server has everything. If it is interrupted, what is saved stays, and the same file can be
- * imported again. Throws RefusedRecordsError at the end when some of the records could not be saved.
- */
-export async function runImport(plan: ImportPlan, onProgress: (progress: ImportProgress) => void): Promise<void> {
+async function saveEverything(plan: ImportPlan, onProgress: (progress: ImportProgress) => void): Promise<ImportResult> {
   const { uid } = plan
-  if (requireUid() !== uid) throw new AppError('signed-out')
+  requireSame(uid)
   const { books, dogEars, settings } = toRecords(plan)
   await finishAllChanges()
-  const { bookIds } = toShelf(await readEverything(uid))
-
-  const progress = { saved: 0, total: books.length + dogEars.length + settings.length }
-  const onSaved = (count: number) => {
-    progress.saved += count
-    onProgress({ ...progress })
-  }
-  onSaved(0)
+  const shelf = toShelf(await readEverything(uid))
+  const work = new Import(uid, books.length + dogEars.length + settings.length, onProgress)
   try {
-    const refusedBooks = await saveAll(books, { uid, onSaved })
+    await work.save(books)
     // A dog-ear is never saved without its book, which can also have been deleted since the plan was made.
-    const missing = new Set(refusedBooks.map(({ id }) => id))
-    const onShelf = new Set([...bookIds, ...books.map(({ id }) => id).filter((id) => !missing.has(id))])
-    const refusedDogEars = await saveAll(
-      dogEars.filter(({ bookId }) => onShelf.has(bookId)),
-      { uid, onSaved },
-    )
-    const homeless = dogEars.filter(({ bookId }) => !onShelf.has(bookId))
-    const refusedSettings = await saveAll(settings, { uid, onSaved })
-    const refused = [...refusedBooks, ...homeless, ...refusedDogEars, ...refusedSettings]
-    if (refused.length > 0) throw new RefusedRecordsError(refused.map(({ kind, id, title }) => ({ kind, id, title })))
+    const refused = new Set(work.refused.map(({ id }) => id))
+    const onShelf = new Set([...shelf.books.keys(), ...books.map(({ id }) => id).filter((id) => !refused.has(id))])
+    work.refuse(dogEars.filter(({ bookId }) => !onShelf.has(bookId)))
+    await work.save(dogEars.filter(({ bookId }) => onShelf.has(bookId)))
+    await work.save(settings)
   } catch (error) {
     const problem = toServerError(error)
     throw ['offline', 'unknown'].includes(problem.code) ? new AppError('import-interrupted', error) : problem
   }
+  return work.result()
 }
+
+/**
+ * Done when every record is dealt with. Look at the result: some of them may not have been saved. Throws when
+ * it is interrupted. What is saved then stays, and the same file can be imported again.
+ */
+export const runImport = (plan: ImportPlan, onProgress: (progress: ImportProgress) => void): Promise<ImportResult> =>
+  runAlone('import', () => saveEverything(plan, onProgress))
 
 /** The date here and now, not the one in Greenwich. */
 function today(): string {
@@ -163,8 +216,10 @@ export interface ExportedCopy {
  * that can still be brought back is in the copy.
  */
 export async function exportCopy(): Promise<ExportedCopy> {
+  requireNothingRunning()
   const uid = requireUid()
   await waitForSavedChanges()
+  await waitForAnswers()
   const date = today()
   return { filename: `Mine-boeger-${date}.html`, ...toBackup(await readEverything(uid), date, copyFormatValues) }
 }

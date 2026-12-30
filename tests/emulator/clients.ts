@@ -51,6 +51,23 @@ export async function allOnServer(uid: string, name: string): Promise<Record<str
   return found
 }
 
+const setRealTimeout = globalThis.setTimeout
+const WAITS = {
+  /** Before the database library tries a transaction again. Chance decides how long. The round ones belong to others. */
+  pauses: (ms: number) => ms >= 500 && ms < 5000 && ms % 100 !== 0,
+  /** How long the app waits for changes that are not saved. tests/data/server.test.ts has the real limits. */
+  saving: (ms: number) => ms === 5000,
+  /** How long it waits for the answer to a batch. */
+  answers: (ms: number) => ms === 120_000,
+}
+
+/** Makes only these waits short. A limit is only for work that is held back: other work could be too slow for it. */
+export function shortenWaits(...names: (keyof typeof WAITS)[]) {
+  vi.stubGlobal('setTimeout', (work: (...args: unknown[]) => void, ms = 0, ...args: unknown[]) =>
+    setRealTimeout(work, names.some((name) => WAITS[name](ms)) ? Math.min(ms / 50, 100) : ms, ...args),
+  )
+}
+
 export const eventually = (check: () => void | Promise<void>) => vi.waitFor(check, { timeout: 15_000, interval: 20 })
 
 /** For what must not happen: long enough for an answer that is on its way to arrive. */

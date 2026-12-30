@@ -23,8 +23,8 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
     'Kopien indeholder mere, som Læsel ikke kender, end der er plads til. Der er ikke gemt noget, for så ville det gå tabt. Gem filen, og få hjælp til den.',
   'import-interrupted':
     'Kopien nåede ikke at komme helt ind. Det, der er gemt, bliver stående. Tjek nettet, og læg den samme fil ind igen, så kommer resten med.',
-  // The page adds the names from RefusedRecordsError, with `refusedRows` in src/texts/copy.ts.
-  'records-refused': 'Noget fra kopien kunne ikke gemmes. Alt det andet er gemt.',
+  'import-running': 'Vent, til kopien er lagt ind, og prøv så igen.',
+  'deletion-running': 'Vent, til sletningen af kontoen er slut, og prøv så igen.',
   'copy-failed':
     'Kopien blev ikke lavet, fordi den ikke kunne læses igen. Dine bøger er urørte. Prøv igen, eller få hjælp.',
   // The page adds the number from TooMuchUnreadableError, with `tooMuchUnreadable` in src/texts/copy.ts.

@@ -178,8 +178,9 @@ function parseCopy(text: string, values: LegacyValues) {
   let copy: unknown
   try {
     copy = JSON.parse(data)
-  } catch (cause) {
-    throw new NotACopyError('The data in the file cannot be read', { cause })
+  } catch {
+    // What JSON.parse threw quotes from the file, so it does not come along.
+    throw new NotACopyError('The data in the file cannot be read')
   }
   const { books, dogEars } = values.copyFields
   if (!isFields(copy) || copy[values.mark] !== 1) throw new NotACopyError('The file is not a copy')

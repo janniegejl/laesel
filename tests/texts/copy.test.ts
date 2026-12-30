@@ -46,11 +46,15 @@ describe('the texts about a copy', () => {
     ])
   })
 
-  it('names what the database refused', () => {
+  it('names records that were not taken', () => {
     const names = [
       { kind: 'book', id: 'b1', title: 'Fyret' },
+      { kind: 'goal', id: '', title: '' },
       { kind: 'extra', id: '', title: '' },
     ] as const
-    expect(copy.refusedRows(names)).toEqual(['“Fyret” (b1)', 'Det i kopien, som Læsel ikke kender'])
+    expect(copy.recordRows(names)).toEqual(['“Fyret” (b1)', 'Læsemålene', 'Det i kopien, som Læsel ikke kender'])
+    // The file is then the only place that has them.
+    for (const help of [copy.differingHelp, copy.refusedHelp, copy.alreadyThereHelp])
+      expect(help).toContain('Behold filen')
   })
 })

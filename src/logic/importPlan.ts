@@ -1,13 +1,14 @@
 // What an import will save, worked out before anything is saved.
 import { AppError } from './appError'
 import { NotACopyError, readCopy, toLabel, type CopyContent } from './legacyCopy'
+import { isFields, parseLegacy } from './legacyFields'
 import type { Book, DogEar, Goals, LegacyValues, Rejection, SetAside } from './types'
 
 /** What the server has already. Nothing of it is ever overwritten. */
 export interface Shelf {
-  /** Also those of records that cannot be read. */
-  bookIds: ReadonlySet<string>
-  dogEarIds: ReadonlySet<string>
+  /** What stands in the database, by id, also what cannot be read. */
+  books: ReadonlyMap<string, unknown>
+  dogEars: ReadonlyMap<string, unknown>
   /** Null also when they cannot be read. */
   goals: Goals | null
   hasGoals: boolean
@@ -22,6 +23,8 @@ export interface ImportPlan {
   newDogEars: DogEar[]
   /** How many books and dog-ears are on the shelf already. They are left as they are. */
   skipped: number
+  /** Those of the skipped that are different in the copy, for example because it is newer. */
+  differing: RecordName[]
   importsGoals: boolean
   goals: Goals | null
   /** What the copy holds that Læsel does not know, as JSON text. */
@@ -34,6 +37,31 @@ export interface ImportPlan {
   setAside: SetAside[]
 }
 
+/** The unknown fields are kept as JSON text, where the order can differ too. */
+function isSame(name: string, ours: unknown, theirs: unknown): boolean {
+  if (ours === theirs) return true
+  if (name === 'legacy' && typeof ours === 'string' && typeof theirs === 'string')
+    return hasSameContent(parseLegacy(ours), parseLegacy(theirs))
+  return hasSameContent(ours, theirs)
+}
+
+/** Whatever the order of the fields. `theirs` can be anything the database has. */
+export function hasSameContent(ours: unknown, theirs: unknown): boolean {
+  if (Array.isArray(ours)) {
+    return (
+      Array.isArray(theirs) &&
+      ours.length === theirs.length &&
+      ours.every((item, index) => isSame('', item, theirs[index]))
+    )
+  }
+  if (!isFields(ours) || !isFields(theirs)) return ours === theirs
+  const names = Object.keys(ours)
+  return (
+    names.length === Object.keys(theirs).length &&
+    names.every((name) => Object.hasOwn(theirs, name) && isSame(name, ours[name], theirs[name]))
+  )
+}
+
 const sameGoals = (a: Goals | null, b: Goals | null) =>
   JSON.stringify([a?.currentGoal, a?.goalsByYear]) === JSON.stringify([b?.currentGoal, b?.goalsByYear])
 
@@ -41,29 +69,59 @@ const sameGoals = (a: Goals | null, b: Goals | null) =>
 const goalsIn = ({ goals }: CopyContent['library']) =>
   goals?.currentGoal !== undefined || Object.keys(goals?.goalsByYear ?? {}).length > 0 ? goals : null
 
-function read(text: string, values: LegacyValues, knownBookIds: ReadonlySet<string>): CopyContent {
+/** Half an emoji becomes the sign for something unknown here, and not when the server gets it. */
+function wellFormed<Value>(value: Value): Value
+function wellFormed(value: unknown): unknown {
+  if (typeof value === 'string') return value.toWellFormed()
+  if (Array.isArray(value)) return value.map((item: unknown) => wellFormed(item))
+  if (!isFields(value)) return value
+  return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, wellFormed(item)]))
+}
+
+/**
+ * Reads the file without looking at what the user has. Throws an AppError when it is not a copy, or when
+ * something in it would be lost without a trace. Nothing from the file is in the error.
+ */
+export function readFile(
+  text: string,
+  values: LegacyValues,
+  knownBookIds: ReadonlySet<string> = new Set(),
+): CopyContent {
+  const content = readOrRefuse(text, values, knownBookIds)
+  if (content.rejected.some(({ kind }) => kind === 'extra')) throw new AppError('copy-too-large')
+  const { books, dogEars } = content.library
+  return { ...content, library: { ...content.library, books: wellFormed(books), dogEars: wellFormed(dogEars) } }
+}
+
+function readOrRefuse(text: string, values: LegacyValues, knownBookIds: ReadonlySet<string>): CopyContent {
   try {
     return readCopy(text, values, { knownBookIds })
   } catch (error) {
-    throw error instanceof NotACopyError ? new AppError('not-a-copy', error) : error
+    throw error instanceof NotACopyError ? new AppError('not-a-copy') : error
   }
 }
 
-/** Throws an AppError when the file is not a copy, or when something in it would be lost without a trace. */
+/** Throws the same as readFile. */
 export function createPlan(text: string, values: LegacyValues, shelf: Shelf): ImportPlan {
-  const { library, savedOn, rejected, setAside } = read(text, values, shelf.bookIds)
-  if (rejected.some(({ kind }) => kind === 'extra')) throw new AppError('copy-too-large')
+  const { library, savedOn, rejected, setAside } = readFile(text, values, new Set(shelf.books.keys()))
 
-  const newBooks = library.books.filter(({ id }) => !shelf.bookIds.has(id))
-  const newDogEars = library.dogEars.filter(({ id }) => !shelf.dogEarIds.has(id))
+  const newBooks = library.books.filter(({ id }) => !shelf.books.has(id))
+  const newDogEars = library.dogEars.filter(({ id }) => !shelf.dogEars.has(id))
   const newIds = new Set([...newBooks, ...newDogEars].map(({ id }) => id))
   const found = library.books.length + library.dogEars.length
+  const isDifferent = (item: Book | DogEar, stored: ReadonlyMap<string, unknown>) =>
+    stored.has(item.id) && !hasSameContent(item, stored.get(item.id))
+  const differing = [
+    ...library.books.filter((book) => isDifferent(book, shelf.books)).map(nameOfBook),
+    ...library.dogEars.filter((dogEar) => isDifferent(dogEar, shelf.dogEars)).map(nameOfDogEar),
+  ]
 
   const goals = goalsIn(library)
   const { extra } = library
   const leftOut: ImportPlan['leftOut'] = []
   if (goals && shelf.hasGoals && !sameGoals(goals, shelf.goals)) leftOut.push('goals')
-  if (extra !== null && shelf.unknownParts !== null && extra !== shelf.unknownParts) leftOut.push('unknownParts')
+  if (extra !== null && shelf.unknownParts !== null && !isSame('legacy', extra, shelf.unknownParts))
+    leftOut.push('unknownParts')
 
   const importsGoals = goals !== null && !shelf.hasGoals
   return {
@@ -71,6 +129,7 @@ export function createPlan(text: string, values: LegacyValues, shelf: Shelf): Im
     newBooks,
     newDogEars,
     skipped: found - newBooks.length - newDogEars.length,
+    differing,
     importsGoals,
     goals: importsGoals ? goals : null,
     unknownParts: shelf.unknownParts === null ? extra : null,
@@ -85,6 +144,13 @@ export function createPlan(text: string, values: LegacyValues, shelf: Shelf): Im
 /** What the user can recognise a record by. */
 export type RecordName = Pick<Rejection, 'kind' | 'id' | 'title'>
 
+const nameOfBook = ({ id, title }: Book): RecordName => ({ kind: 'book', id, title: toLabel(title) })
+const nameOfDogEar = ({ id, text, characterName }: DogEar): RecordName => ({
+  kind: 'dogEar',
+  id,
+  title: toLabel(text) || toLabel(characterName),
+})
+
 /** One document to save. */
 export interface ImportRecord extends RecordName {
   /** Below the user: the collection and the name of the document. */
@@ -94,26 +160,18 @@ export interface ImportRecord extends RecordName {
 
 /** In the order they must be saved: a dog-ear never before its book. */
 export function toRecords({ newBooks, newDogEars, goals, unknownParts }: ImportPlan) {
-  const books = newBooks.map((data): ImportRecord => {
-    const { id, title } = data
-    return { kind: 'book', id, title: toLabel(title), path: `books/${id}`, data }
-  })
-  const dogEars = newDogEars.map((data): ImportRecord & { bookId: string } => {
-    const { id, bookId, text, characterName } = data
-    return { kind: 'dogEar', id, title: toLabel(text) || toLabel(characterName), path: `dogEars/${id}`, data, bookId }
-  })
+  const books = newBooks.map((data): ImportRecord => ({ ...nameOfBook(data), path: `books/${data.id}`, data }))
+  const dogEars = newDogEars.map((data) => ({
+    ...nameOfDogEar(data),
+    path: `dogEars/${data.id}`,
+    data,
+    bookId: data.bookId,
+  }))
   const settings: ImportRecord[] = []
   if (goals) settings.push({ kind: 'goal', id: '', title: '', path: 'settings/goals', data: goals })
   if (unknownParts !== null)
     settings.push({ kind: 'extra', id: '', title: '', path: 'settings/legacy', data: { legacy: unknownParts } })
   return { books, dogEars, settings }
-}
-
-/** Some records were refused by the database. All the others are saved. */
-export class RefusedRecordsError extends AppError {
-  constructor(readonly records: readonly RecordName[]) {
-    super('records-refused')
-  }
 }
 
 const encoder = new TextEncoder()
