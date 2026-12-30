@@ -1,6 +1,9 @@
 // Every browser test uses this `test`. It fails when the browser refuses something because of the security
 // headers, and when there is an error in the console or one that nobody caught, in any tab of the test.
 // tests/scripts/browser-guard.test.ts tries it on pages that must fail. What it cannot see is in docs/kontroller.md.
+//
+// Keep every shelf under 150 books and dog-ears together. The Firestore emulator replays only its last 200 messages
+// when Chromium asks again, so a larger shelf can lose its start and never show.
 import { readFileSync } from 'node:fs'
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
 
