@@ -63,6 +63,7 @@ gh pr merge --merge --match-head-commit "$(git rev-parse HEAD)"
 ```
 
 - `REVIEW_REQUIRED`: a protected file has changed. Stop, and give her a message to send to Lars with the link and what he should look at. Go on when he has approved on GitHub.
+- `BLOCKED`, or a red check, only because an approval is missing: the same. It is not an error in the code.
 - `BEHIND`: someone else came first. Go back to the merge in step 1.
 - Always `--merge`, so each idea can still be undone alone. Never `--admin`.
 - It worked when `gh pr view --json state,mergeCommit` says `MERGED`.

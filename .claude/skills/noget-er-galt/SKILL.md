@@ -19,7 +19,7 @@ If you cannot see an error, ask one question: "Hvor så du det: i appen her på 
 
 **She has regretted something.** Find out which idea, if there are several. Undo only that one:
 
-- Not committed: put it aside, so it can come back: `git stash push --include-untracked -m "<what it was>"`.
+- Not committed: put only the files of that idea aside, so it can come back: `git stash push --include-untracked -m "<what it was>" -- <files>`. If a file also holds something she wants to keep, take the idea out by hand.
 - Committed on the branch: `git revert <commit>`.
 - Already on `main`: a new branch from the newest `main`, `git revert` there (a merge needs `-m 1`), and then `laeg-i-qa`.
 
@@ -36,7 +36,7 @@ It worked when she sees the app as it was. Tell her that the other version is ke
 
 **A check is red.** It is your work, not hers. Read the finding and fix the code.
 
-**Books are missing.** Which app, and which sign-in? Another way of signing in can be another, empty user. Locally there are only practice books. Change nothing in the data. In QA or production: Lars is needed for a backup, and she should not put anything in before that.
+**Books are missing.** On her Mac: load the page again first, for a large shelf may fail to come now and then. Otherwise: which app, and which sign-in? Another way of signing in can be another, empty user. Locally there are only practice books. Change nothing in the data. In QA or production: Lars is needed for a backup, and she should not put anything in before that.
 
 **A password or key got out.** Follow security.md. It is changed first, before anything else.
 

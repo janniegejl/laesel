@@ -2,7 +2,7 @@
 
 - **Find out before you speak.** Read the code, run the command or look it up. For a package or a service, use Context7 or the official documentation for the version in `package.json`, not your memory. If Context7 is down, use the official pages and say so.
 - **Separate what is confirmed, and how, from what is not:** "Jeg har prøvet det i telefonbredde. Jeg har ikke kunnet prøve det på en rigtig iPhone."
-- **Output may be shortened** on its way to you. Only the checks always come whole. If something is missing or strange, run it with the program's full path, which is not shortened: `"$(command -v git)" log -5`.
+- **Output may be shortened** on its way to you. Only the checks always come whole. If something is missing or strange, run a command that only reads with the program's full path, which is not shortened: `"$(command -v git)" log -5`.
 
 ## Checks
 

@@ -20,7 +20,7 @@ No sketches, tests, agents or checks by hand.
 1. **Find the pieces:** `npm run map`, and then only the files that matter. Is it planned in `docs/flytteplan.md`? Use the names and components from there.
 2. **Tell her now, not later,** if it needs AI, a new service, a new package or a protected file. A new field that is saved always touches `firestore.rules`. Ask one question if the answer changes the result.
 3. **Show it before the rest is built.** Tell her where to look.
-   - One obvious way: put it on the page, without tests. A new field goes in the form first, and you go on with saving it while she looks.
+   - One obvious way: put it on the page, without tests. A new field goes in the form first, and you go on with saving it while she looks. Say so, or she thinks that it is broken: "Du kan se feltet nu, men det, du skriver, bliver ikke gemt endnu. Det laver jeg imens." Tell her when it does.
    - More good ways: the skill `designer`, two or three sketches side by side. Wait for her choice.
    - A new page or a new kind of thing to save: the skill `arkitekt` first.
 4. **Build the chosen one.** Now come the tests: for logic, data and forms, written first and seen to fail. Remove what was not chosen.
