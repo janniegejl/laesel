@@ -16,7 +16,7 @@ describe('environment', () => {
   it('is e2e in every test, so none can reach the practice database', () => {
     expect(import.meta.env.MODE).toBe('e2e')
     const modes = config.test?.projects?.map((project) => (project as { mode?: string }).mode)
-    expect(modes).toEqual(['e2e', 'e2e', 'e2e', 'e2e'])
+    expect(new Set(modes)).toEqual(new Set(['e2e']))
   })
 
   it.each(['development', 'e2e', 'qa', 'production'])('follows the Vite mode %s', async (mode) => {

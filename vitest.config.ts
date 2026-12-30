@@ -11,6 +11,14 @@ const components = 'tests/components/**'
 const withoutEmulators = 'tests/no-emulators.ts'
 const allTests = '**/*.{test,spec}.?(c|m)[jt]s?(x)'
 
+/** Two files with emulator tests at a time instead of one. The other way is slower and proven. */
+const EMULATOR_FILES_TOGETHER = false
+// These change the access rules for everybody meanwhile, so they never run beside the others.
+const alone = ['tests/emulator/library-listeners.test.ts', 'tests/emulator/next-version.test.ts']
+const emulatorTests = withEmulators.map((folder) => `${folder}/${allTests}`)
+// The slowest take 5 s on a quiet machine. A test that is given up goes on and disturbs the next.
+const emulatorLimits = { testTimeout: 120_000, hookTimeout: 120_000 }
+
 export default defineConfig({
   plugins: [vue()],
   test: {
@@ -77,14 +85,25 @@ export default defineConfig({
       {
         extends: true,
         mode: 'e2e',
-        // The tests share one database, so they take turns.
+        // The tests share one database. Each has its own user in it, and those in tests/rules/ a project of their own.
         test: {
           name: 'emulator',
-          include: withEmulators.map((folder) => `${folder}/${allTests}`),
+          include: emulatorTests,
+          exclude: [...configDefaults.exclude, ...alone],
+          fileParallelism: EMULATOR_FILES_TOGETHER,
+          ...emulatorLimits,
+        },
+      },
+      {
+        extends: true,
+        mode: 'e2e',
+        test: {
+          name: 'emulator-alone',
+          include: alone,
           fileParallelism: false,
-          // The slowest take 5 s on a quiet machine. A test that is given up goes on and disturbs the next.
-          testTimeout: 120_000,
-          hookTimeout: 120_000,
+          // After all the others.
+          sequence: { groupOrder: 1 },
+          ...emulatorLimits,
         },
       },
     ],

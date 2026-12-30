@@ -25,7 +25,7 @@ let newcomer: Database
 let reader: Database
 
 beforeAll(async () => {
-  environment = await openDatabase()
+  environment = await openDatabase('demo-rules-validation')
   newcomer = environment.authenticatedContext('newcomer').firestore()
   reader = environment.authenticatedContext('reader').firestore()
   await startOver()

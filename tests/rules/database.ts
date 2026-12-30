@@ -7,10 +7,11 @@ import type { Book, DogEar, Goals } from '../../src/logic/types'
 
 export const rules = readFileSync('firestore.rules', 'utf8')
 
-export function openDatabase() {
+/** A file that empties the database needs a `project` of its own, as others may run at the same time. */
+export function openDatabase(project = 'demo-laesel') {
   // The library reports each refusal in the terminal, and here they are what we ask for.
   setLogLevel('silent')
-  return initializeTestEnvironment({ projectId: 'demo-laesel', firestore: { rules } })
+  return initializeTestEnvironment({ projectId: project, firestore: { rules } })
 }
 
 const outcome = (operation: Promise<unknown>) =>

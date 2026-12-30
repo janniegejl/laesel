@@ -20,7 +20,7 @@ let stranger: Database
 let signedOut: Database
 
 beforeAll(async () => {
-  environment = await openDatabase()
+  environment = await openDatabase('demo-rules-access')
   owner = environment.authenticatedContext('anna').firestore()
   stranger = environment.authenticatedContext('bo').firestore()
   signedOut = environment.unauthenticatedContext().firestore()
