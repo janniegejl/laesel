@@ -270,18 +270,18 @@ input::placeholder {
   }
 }
 
-/* On a phone the filters stand on one line and fill it. The text gets a little smaller on the narrowest ones. Only
-   with thousands of books there may be too little room, and then the last filter moves down. */
+/* On a phone the filters stand on one line and fill it, so they only get as close as this when there are thousands of
+   books. On the very narrowest phones that is too much, and the last filter moves down. */
 @media (max-width: 480px) {
   .filters {
-    gap: var(--space-4);
+    gap: 2px;
     width: 100%;
   }
 
   .filters :deep(.chip) {
     flex: 1 1 auto;
-    padding-inline: var(--space-4);
-    font-size: clamp(12px, 3.5vw, 16px);
+    padding-inline: 2px;
+    font-size: clamp(12px, 3.3vw, 16px);
     white-space: nowrap;
   }
 }

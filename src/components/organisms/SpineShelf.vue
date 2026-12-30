@@ -168,9 +168,10 @@ watch(
   display: flex;
   align-items: flex-end;
   gap: 5px;
-  min-height: 230px;
-  margin: 0;
-  padding: 0 var(--space-4);
+  /* Room for the ring around a book, which would be cut off at the edges. The margins take it back again. */
+  min-height: 236px;
+  margin: 0 -2px -6px;
+  padding: 0 calc(var(--space-4) + 2px) 6px;
   list-style: none;
   mask-image: linear-gradient(
     90deg,
