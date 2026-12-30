@@ -137,7 +137,7 @@ describe.concurrent('commit', () => {
 
   it('checks the very first commit for secrets too', async () => {
     const root = createUncommitted()
-    stage(root, 'key.pem', privateKey())
+    stage(root, 'key.txt', privateKey())
     await refuse(root, ['commit', '-m', 'first'], SECRET)
   })
 
@@ -206,12 +206,17 @@ describe.concurrent('commit', () => {
       '.env',
       'src/.env.local',
       'my-service-account.json',
+      // Files made to hold keys, also when the rest of the name looks like an archive.
+      'cert/real.brand.p12',
+      'KEY.PEM',
     ]
     for (const file of files) stage(root, file, 'nothing secret\n')
     const output = await refuse(root, ['commit', '-m', 'private'], /må ikke gemmes i Git.*git rm --cached/s)
     for (const file of files) expect(output).toContain(`${file} må ikke`)
     git(root, 'rm', '-qf', '--cached', '--', ...files)
     stage(root, 'env.md', 'nothing secret\n')
+    stage(root, 'src/keyboard.ts', 'nothing secret\n')
+    stage(root, 'src/book.key.ts', 'nothing secret\n')
     await succeed(root, 'commit', '-qm', 'ordinary')
   })
 
@@ -267,12 +272,21 @@ describe.concurrent('commit of files that gitleaks would skip', () => {
 
   it('refuses archives by name and by content', async () => {
     const root = createGuarded()
-    const archives = { 'backup.zip': 'x', 'src/data.tar.gz': 'x', 'notes.txt': 'PK\u0003\u0004rest' }
+    const before = 'x'.repeat(257)
+    const archives = {
+      'backup.zip': 'x',
+      'src/data.tar.gz': 'x',
+      'notes.txt': 'PK\u0003\u0004rest',
+      // The two ways a tar file is marked.
+      'posix.txt': `${before}ustar\u000000`,
+      'gnu.txt': `${before}ustar  \u0000`,
+    }
     for (const [file, bytes] of Object.entries(archives)) stage(root, file, bytes)
     const output = await refuse(root, ['commit', '-m', 'archives'], /pakket fil/)
     for (const file of Object.keys(archives)) expect(output).toContain(`${file}: `)
-    git(root, 'rm', '-qf', '--cached', '--', 'backup.zip', 'src/data.tar.gz')
+    git(root, 'rm', '-qf', '--cached', '--', 'backup.zip', 'src/data.tar.gz', 'posix.txt', 'gnu.txt')
     stage(root, 'notes.txt', 'PK is short for pakke\n')
+    stage(root, 'wind.txt', `${before.slice(1)}gustar and more\n`)
     await succeed(root, 'commit', '-qm', 'no archives')
   })
 
@@ -318,7 +332,9 @@ describe.concurrent('merge', () => {
     const root = createDiverged('clean\n')
     git(root, 'switch', '-q', 'main')
     const before = head(root)
-    await refuse(root, ['merge', '--no-ff', '-m', 'm', 'work/theirs'], /git merge --abort.*aldrig direkte på main/s)
+    const advice = /git merge --abort.*aldrig direkte på main/s
+    const output = await refuse(root, ['merge', '--no-ff', '-m', 'm', 'work/theirs'], advice)
+    expect(output.match(/--abort/g)).toHaveLength(1)
     expect(head(root)).toBe(before)
     await succeed(root, 'merge', '--abort')
     await succeed(root, 'switch', '-q', 'work/test')
@@ -400,10 +416,10 @@ describe.concurrent('commit when the check cannot run', () => {
 describe.concurrent('commit in other places', () => {
   it('works from a subfolder', async () => {
     const root = createGuarded()
-    stage(root, 'docs/æ ø å/key.pem', privateKey())
+    stage(root, 'docs/æ ø å/key.txt', privateKey())
     const folder = join(root, 'docs', 'æ ø å')
     await refuse(folder, ['commit', '-m', 'key'], SECRET)
-    stage(root, 'docs/æ ø å/key.pem', 'clean\n')
+    stage(root, 'docs/æ ø å/key.txt', 'clean\n')
     await succeed(folder, 'commit', '-qm', 'clean')
   })
 
@@ -412,9 +428,9 @@ describe.concurrent('commit in other places', () => {
     const linked = join(dirname(root), 'Ekstra træ')
     git(root, 'worktree', 'add', '-q', '-b', 'work/linked', linked)
     expect(existsSync(join(linked, '.tools'))).toBe(false)
-    stage(linked, 'key.pem', privateKey())
+    stage(linked, 'key.txt', privateKey())
     await refuse(linked, ['commit', '-m', 'key'], SECRET)
-    stage(linked, 'key.pem', 'clean\n')
+    stage(linked, 'key.txt', 'clean\n')
     await succeed(linked, 'commit', '-qm', 'clean')
   })
 
@@ -436,6 +452,19 @@ describe.concurrent('commit in other places', () => {
     stage(root, 'list.txt', 'both\n')
     await succeed(root, 'commit', '-qm', 'resolved')
     await succeed(root, 'rebase', '--continue')
+  })
+
+  it('on main tells to abort a merge with conflicts, as Git changes no branch before that', async () => {
+    const root = await createConflict()
+    git(root, 'switch', '-q', 'main')
+    stage(root, 'list.txt', 'main\n')
+    git(root, 'commit', '-qm', 'slipped onto main')
+    expect((await attempt(root, ['merge', 'work/theirs'])).status).not.toBe(0)
+    stage(root, 'list.txt', 'both\n')
+    const output = await refuse(root, ['commit', '--no-edit'], /git merge --abort.*aldrig direkte på main/s)
+    expect(output.match(/--abort/g)).toHaveLength(1)
+    await succeed(root, 'merge', '--abort')
+    await succeed(root, 'switch', '-qc', 'work/other')
   })
 
   it.each([['merge'], ['cherry-pick']])('works to finish a %s on a branch', async (command) => {

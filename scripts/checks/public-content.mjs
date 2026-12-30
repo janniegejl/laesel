@@ -1,9 +1,11 @@
 // The repository can be read by everyone. No personal content, private files or keys may be in it.
 import { lstat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
-import { isDocument, listFiles, readContent, searchFiles } from '../lib/files.mjs'
+import { isDocument, listAllFiles, listFiles, readContent, searchFiles } from '../lib/files.mjs'
 
 export const MAX_BYTES = 500_000
+/** Files made to hold keys. They are often encrypted, so searching them for keys would find nothing. */
+export const KEY_FILE = /\.(p12|pfx|jks|keystore|pem|key|p8)$/i
 // In two parts, so this file does not find itself.
 const PRIVATE = ['pri', 'vat'].join('')
 const COPIES = 'tests/fixtures/copy/'
@@ -39,7 +41,8 @@ const addresses = [
 
 const outsideCopies = [
   {
-    pattern: /"eeyorear"\s*:\s*1\b|<[a-z][^<>]*\sid\s*=\s*["']?eeyorear\b/gi,
+    // In a copy a comma or a bracket always follows. A document that only mentions the mark has neither.
+    pattern: /"eeyorear"\s*:\s*1\s*[,}]|<[a-z][^<>]*\sid\s*=\s*["']?eeyorear\b/gi,
     message: `Ligner en rigtig kopi af bøger. Opdigtede kopier til tests ligger i ${COPIES}.`,
   },
 ]
@@ -80,9 +83,16 @@ async function checkFile(root, file) {
   return findings
 }
 
+async function keyFiles(root) {
+  const message = 'Filer af den slags indeholder nøgler og må aldrig komme i Git. Fjern filen med: git rm --cached'
+  // Also among the deliberate violations.
+  return (await listAllFiles(root)).filter((file) => KEY_FILE.test(file)).map((file) => ({ file, message }))
+}
+
 export async function run({ root }) {
   const files = await listFiles(root)
   const findings = await Promise.all([
+    keyFiles(root),
     ...files.map((file) => checkFile(root, file)),
     searchFiles(root, files, inAllFiles),
     searchFiles(

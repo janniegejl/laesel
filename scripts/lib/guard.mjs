@@ -4,7 +4,7 @@
 // saved. Types and tests are left alone, so work in progress can always be saved on a branch.
 // push: never to main, and no version tags. Git lists what is being pushed on standard input.
 import { dirname, join } from 'node:path'
-import { LOCK_FILE, MAX_BYTES } from '../checks/public-content.mjs'
+import { KEY_FILE, LOCK_FILE, MAX_BYTES } from '../checks/public-content.mjs'
 import { runCommand } from './run-command.mjs'
 import { searchContents } from './safety-steps.mjs'
 import { withTemporaryFolder } from './step-tools.mjs'
@@ -13,7 +13,7 @@ import { isInstalled, projectRoot } from './tools.mjs'
 const ON_MAIN =
   'Der gemmes aldrig direkte på main. Lav en branch: git switch -c work/<navn>, og gem der. ' +
   'Dine ændringer følger med.'
-// Git does not switch branch in the middle of a merge, so this has to be done first.
+// Git does not switch to a new branch in the middle of a merge, so this has to be done first.
 const IN_MERGE = 'Start med at fortryde det påbegyndte merge: git merge --abort'
 const PUSH_TO_MAIN =
   'Der pushes aldrig til main. Push din branch: git push -u origin work/<navn>, og lav en pull request.'
@@ -43,7 +43,10 @@ async function branchProblems() {
   // A Mac does not tell upper and lower case apart, so a commit on "Main" moves main.
   if (branch.stdout.trim().toLowerCase() !== 'refs/heads/main') return []
   // The first commit of a new project has to be on main.
-  return (await git(['rev-list', '-n', '1', '--all'])) === '' ? [] : [ON_MAIN]
+  if ((await git(['rev-list', '-n', '1', '--all'])) === '') return []
+  // Exists while a merge with conflicts waits to be finished, but not yet when Git makes the commit itself.
+  const isMerging = (await tryGit(['rev-parse', '-q', '--verify', 'MERGE_HEAD'])).ok
+  return isMerging ? [IN_MERGE, ON_MAIN] : [ON_MAIN]
 }
 
 // The same files as .gitignore keeps out, and the file that would hide keys from gitleaks. A Mac does
@@ -57,7 +60,7 @@ const PRIVATE = new RegExp(
 async function privateFileProblems() {
   // The index holds both the tracked and the staged files.
   return names(await git(['ls-files', '-z', '--cached']))
-    .filter((file) => PRIVATE.test(file))
+    .filter((file) => PRIVATE.test(file) || KEY_FILE.test(file))
     .map((file) =>
       file.toLowerCase().endsWith('.gitleaksignore')
         ? `${file} skjuler fundne nøgler for kontrollen. Slet den.`

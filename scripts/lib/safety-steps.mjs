@@ -68,8 +68,9 @@ const ARCHIVE_STARTS = [
 ].map((hex) => Buffer.from(hex, 'hex'))
 // "BZh", the level, and the mark of the first block. Text that only begins with BZh is not packed.
 const BZIP2 = /^BZh[1-9]1AY&SY/
-// A tar file has its mark a bit further in.
-const TAR_MARK = { at: 257, bytes: Buffer.from('ustar') }
+// A tar file has its mark a bit further in. There are two kinds, and "gustar " in a text is neither.
+const TAR_MARKS = ['ustar\0', 'ustar  \0'].map((mark) => Buffer.from(mark))
+const TAR_MARK_AT = 257
 const ARCHIVE =
   'Det er en pakket fil, som ikke kan kontrolleres for nøgler. Gem indholdet upakket, eller lad filen være ude af Git.'
 // A few of gitleaks' rules only look in files of these kinds.
@@ -83,7 +84,7 @@ const isArchive = (file, content) =>
   ARCHIVE_NAMES.has(extname(file).toLowerCase()) ||
   ARCHIVE_STARTS.some((start) => startsWith(content, start)) ||
   BZIP2.test(content.subarray(0, 10).toString('latin1')) ||
-  startsWith(content, TAR_MARK.bytes, TAR_MARK.at)
+  TAR_MARKS.some((mark) => startsWith(content, mark, TAR_MARK_AT))
 
 /** False when the folder cannot hold the name, as for two names that differ only in case on a Mac. */
 async function writeNew(path, content) {

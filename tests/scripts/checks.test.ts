@@ -158,6 +158,26 @@ describe('public-content, with files made here so they are never stored', () => 
   })
 
   it('rejects a file over 500 KB and accepts one of exactly 500 KB', async () => {
+  it('rejects a file made to hold keys, by its name alone', async () => {
+    const names = ['p12', 'pfx', 'jks', 'keystore', 'pem', 'key', 'p8'].map((ending) => `cert/real.brand.${ending}`)
+    // The deliberate violations are not looked at otherwise.
+    const files = ['KEY.PEM', ...names, 'tests/fixtures/violations/a.p12']
+    const ordinary = ['src/keyboard.ts', 'src/book.key.ts', 'docs/pem.md']
+    const root = createProject(Object.fromEntries([...files, ...ordinary].map((file) => [file, ''])))
+    expect(new Set(filesIn(await publicContent({ root })))).toEqual(new Set(files))
+  })
+
+  it('knows a copy of books from a document that mentions its mark', async () => {
+    const mark = ['"eeyo', 'rear"'].join('')
+    const root = createProject({
+      'docs/plan.md': `The mark \`${mark}:1\` is built from a constant.`,
+      'docs/a.json': `{${mark}:1}`,
+      'docs/b.json': `{\n  ${mark}: 1\n}`,
+      'docs/c.md': `{${mark}:1,"books":[]}`,
+    })
+    expect(filesIn(await publicContent({ root }))).toEqual(['docs/a.json', 'docs/b.json', 'docs/c.md'])
+  })
+
     const root = createProject({ 'src/large.txt': 'x'.repeat(500_001), 'src/fits.txt': 'x'.repeat(500_000) })
     expect(filesIn(await publicContent({ root }))).toEqual(['src/large.txt'])
   })
