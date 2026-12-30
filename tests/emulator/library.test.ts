@@ -389,6 +389,17 @@ describe('without a connection', () => {
     expect([refusedChanges.value, error.value]).toEqual([[], null])
   })
 
+  it('says nothing about a refused change when all of it was replaced while both were waiting', async () => {
+    await offline()
+    await updateBook('lighthouse', { customGenre: 'Gys' })
+    await updateBook('lighthouse', { genre: 'essays' })
+    await updateDoc(otherTab(uid).at('books/lighthouse'), { genre: 'novel', customGenre: deleteField() })
+    await online()
+    await isSaved()
+    expect(await onServer(uid, 'books/lighthouse')).toMatchObject({ genre: 'essays' })
+    expect([refusedChanges.value, error.value]).toEqual([[], null])
+  })
+
   it('never shows what was refused to another user, but says that the tab holds something', async () => {
     await offline()
     await updateBook('garden', { review: 'Kun min.' })

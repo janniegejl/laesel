@@ -269,8 +269,14 @@ function track(change: Change, answer: Promise<void>) {
     refused.value = isRefused ? [...others, change] : others
     if (!change.written) return
     const answered = { uid: change.uid, bookId: change.bookId, ...change.written }
-    if (isRefused) keepRefused(answered)
-    else if (!change.isNew) dropOutdated(answered)
+    if (isRefused) {
+      keepRefused(answered)
+    } else if (!change.isNew) {
+      dropOutdated(answered)
+      // Nothing is left to offer her, and without it the message would say that a deletion was refused.
+      const isOver = (other: Change) => isSameBook(other) && other.written !== undefined
+      if (!allRefused.value.some(isSameBook)) refused.value = refused.value.filter((other) => !isOver(other))
+    }
   }
   unanswered.value = [...unanswered.value, change]
   answer.then(

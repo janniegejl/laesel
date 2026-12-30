@@ -36,7 +36,11 @@ export function keepRefused({ uid, bookId, book, changes: refused }: RefusedChan
 export function dropOutdated({ uid, bookId, changes: saved }: Pick<RefusedChange, 'uid' | 'bookId' | 'changes'>) {
   allRefused.value = allRefused.value.flatMap((kept) => {
     if (kept.uid !== uid || kept.bookId !== bookId) return [kept]
-    const isOutdated = ([name]: [string, unknown]) => Object.hasOwn(saved, name)
+    // The user's own words for a genre mean nothing without it, so the two go together.
+    const isOutdated = ([name]: [string, unknown]) =>
+      Object.hasOwn(saved, name) ||
+      (name === 'genre' && 'customGenre' in saved) ||
+      (name === 'customGenre' && 'genre' in saved)
     const fields = Object.entries<unknown>(kept.changes)
     const changes: Partial<StoredBook> = Object.fromEntries(fields.filter((field) => !isOutdated(field)))
     if (Object.keys(changes).length === 0) return []
