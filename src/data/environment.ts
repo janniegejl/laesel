@@ -23,11 +23,9 @@ export function isOn(featureSwitch: readonly Environment[], where: Environment):
   return featureSwitch.includes(where)
 }
 
-// There are no switches yet. To add one, replace `never` with its name, for example
-// 'importBooks', and give it an entry below: importBooks: UNFINISHED
-export type FeatureName = never
+export type FeatureName = 'dogEars' | 'bookkeeping'
 
-const featureSwitches: Record<FeatureName, readonly Environment[]> = {}
+const featureSwitches: Record<FeatureName, readonly Environment[]> = { dogEars: UNFINISHED, bookkeeping: UNFINISHED }
 
 export function isFeatureOn(name: FeatureName): boolean {
   return isOn(featureSwitches[name], environment)
