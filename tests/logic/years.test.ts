@@ -1,5 +1,5 @@
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { formatDate, validateDates, yearOf } from '../../src/logic/dates'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { formatDate, toDateText, validateDates, yearOf } from '../../src/logic/dates'
 import type { Book, StoredBook } from '../../src/logic/types'
 import { availableYears, booksInYear, oncePerBook, type Reading, shownYear } from '../../src/logic/years'
 
@@ -65,6 +65,12 @@ describe('years', () => {
 })
 
 describe('dates', () => {
+  it('knows that it is a new day half an hour after midnight, when it is still yesterday in Greenwich', () => {
+    vi.stubEnv('TZ', 'Europe/Copenhagen')
+    expect(toDateText(new Date('2026-07-31T22:30:00Z'))).toBe('2026-08-01')
+    vi.unstubAllEnvs()
+  })
+
   it('writes dates in Danish and never shows nonsense', () => {
     expect(['2025-01-03', '2025-05-17', '2025-10-31', '2025', ''].map(formatDate)).toEqual([
       '3. jan 2025',
