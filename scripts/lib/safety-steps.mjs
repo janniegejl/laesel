@@ -1,7 +1,7 @@
 // The steps that use the pinned tools in .tools/: secrets, known security holes and workflows.
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join, sep } from 'node:path'
+import { dirname, extname, join } from 'node:path'
 import { git, listAllFiles, readContent } from './files.mjs'
 import { runCommand } from './run-command.mjs'
 import { failed, root, withTemporaryFolder } from './step-tools.mjs'
@@ -19,10 +19,10 @@ async function runTool(name, args, { toolsFolder, ...options } = {}) {
 const LEAKS_FOUND = 3
 
 /**
- * Runs gitleaks on a folder or a history with the project's rules. The commit hook uses it too, where
- * the project may be a linked worktree that has no tools of its own.
+ * Runs gitleaks on a folder or a history with the project's rules. The Git hooks may run in a linked
+ * worktree, which has no tools of its own.
  */
-export async function searchForSecrets(command, target, reportFolder, { project = root, toolsFolder } = {}) {
+async function searchForSecrets(command, target, reportFolder, { project = root, toolsFolder } = {}) {
   if (existsSync(join(project, '.gitleaksignore'))) {
     return [{ file: '.gitleaksignore', message: 'Filen skjuler fundne nøgler for kontrollen. Slet den.' }]
   }
@@ -43,17 +43,101 @@ export async function searchForSecrets(command, target, reportFolder, { project 
   }))
 }
 
+// gitleaks does not say that it passes over a file. It does so when the name holds the ending of a packed
+// file anywhere (x.browser.ts holds ".br"), when the name is on its own list (images, package-lock.json),
+// and when the content begins like a binary or packed file. So every file is also copied under a number,
+// with an empty line in front: then neither the name nor the first bytes tell what it is.
+// Names of packed files. The content tells most of them too, but not all, such as Brotli.
+const ARCHIVE_NAMES = new Set(
+  'zip jar war ear apk ipa whl nupkg gz tgz tar bz2 tbz tbz2 xz txz 7z rar zst tzst lz4 br sz cab dmg'
+    .split(' ')
+    .map((ending) => `.${ending}`),
+)
+// How packed files begin: zip, gzip, xz, 7-Zip, rar, zstd, lz4 and cab. Nothing can look for keys
+// inside them.
+const ARCHIVE_STARTS = [
+  '504b0304',
+  '504b0506',
+  '1f8b',
+  'fd377a585a00',
+  '377abcaf271c',
+  '526172211a07',
+  '28b52ffd',
+  '04224d18',
+  '4d5343460000',
+].map((hex) => Buffer.from(hex, 'hex'))
+// "BZh", the level, and the mark of the first block. Text that only begins with BZh is not packed.
+const BZIP2 = /^BZh[1-9]1AY&SY/
+// A tar file has its mark a bit further in.
+const TAR_MARK = { at: 257, bytes: Buffer.from('ustar') }
+const ARCHIVE =
+  'Det er en pakket fil, som ikke kan kontrolleres for nøgler. Gem indholdet upakket, eller lad filen være ude af Git.'
+// A few of gitleaks' rules only look in files of these kinds.
+const KINDS_WITH_RULES = new Set(['.yaml', '.yml', '.tf', '.hcl'])
+// The one file where .gitleaks.toml allows a key, which it knows by this path.
+const WEB_KEY_FILE = 'src/data/firebaseConfig.ts'
+
+const startsWith = (content, start, at = 0) => content.subarray(at, at + start.length).equals(start)
+
+const isArchive = (file, content) =>
+  ARCHIVE_NAMES.has(extname(file).toLowerCase()) ||
+  ARCHIVE_STARTS.some((start) => startsWith(content, start)) ||
+  BZIP2.test(content.subarray(0, 10).toString('latin1')) ||
+  startsWith(content, TAR_MARK.bytes, TAR_MARK.at)
+
+/** False when the folder cannot hold the name, as for two names that differ only in case on a Mac. */
+async function writeNew(path, content) {
+  try {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, content, { flag: 'wx' })
+    return true
+  } catch (error) {
+    if (['EEXIST', 'ENOTDIR', 'EISDIR', 'ENAMETOOLONG'].includes(error.code)) return false
+    throw error
+  }
+}
+
+/** Puts both copies of every file in `scan`, and tells which file each copy is of. */
+async function copyForSearch(entries, scan) {
+  const copies = new Map()
+  for (const [index, { file, content }] of entries.entries()) {
+    const named = join(scan, 'files', file)
+    if (await writeNew(named, content)) copies.set(named, { file, added: 0 })
+    const kind = extname(file).toLowerCase()
+    const numbered = `${index}${KINDS_WITH_RULES.has(kind) ? kind : '.txt'}`
+    // The web key's file keeps its path in both places, so that the exception covers both copies.
+    const neutral = join(scan, 'neutral', file === WEB_KEY_FILE ? join('files', file) : numbered)
+    await writeNew(neutral, Buffer.concat([Buffer.from('\n'), content]))
+    copies.set(neutral, { file, added: 1 })
+  }
+  return copies
+}
+
+/**
+ * Looks for keys in these { file, content }, whatever they are called. Used by the full check and by the
+ * Git hooks. `folder` is an empty temporary folder.
+ */
+export async function searchContents(entries, folder, options) {
+  const archives = entries.filter(({ file, content }) => isArchive(file, content))
+  const scan = join(folder, 'scan')
+  await mkdir(scan)
+  const copies = await copyForSearch(entries, scan)
+  const found = await searchForSecrets('dir', scan, folder, options)
+  const findings = found.map((finding) => {
+    const copy = copies.get(finding.file)
+    return copy ? { ...finding, file: copy.file, line: finding.line - copy.added } : finding
+  })
+  // Most keys are found in both copies.
+  const unique = new Map(findings.map((finding) => [`${finding.file}:${finding.line}:${finding.message}`, finding]))
+  return [...archives.map(({ file }) => ({ file, message: ARCHIVE })), ...unique.values()]
+}
+
 /** Looks at copies of the files Git knows, so ignored folders such as privat are left alone. */
 export const secretsInFiles = () =>
   withTemporaryFolder(async (folder) => {
-    const copies = join(folder, 'files')
-    for (const file of await listAllFiles(root)) {
-      await mkdir(dirname(join(copies, file)), { recursive: true })
-      await writeFile(join(copies, file), await readContent(root, file))
-    }
-    const findings = await searchForSecrets('dir', copies, folder)
-    const prefix = `${copies}${sep}`
-    return { findings: findings.map((found) => ({ ...found, file: found.file.replace(prefix, '') })) }
+    const files = await listAllFiles(root)
+    const entries = await Promise.all(files.map(async (file) => ({ file, content: await readContent(root, file) })))
+    return { findings: await searchContents(entries, folder) }
   })
 
 export const secretsInHistory = () =>

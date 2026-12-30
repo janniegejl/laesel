@@ -27,15 +27,16 @@ export function killAll() {
 }
 
 /**
+ * `input` is written to the program's standard input. With `binary` the output is left as bytes.
  * Never throws. `ok` is only true when the program ended by itself with exit code 0;
  * otherwise `problem` says in Danish why it did not finish, if that is what happened.
  */
-export function runCommand(file, args, { cwd, env, timeout = 180_000 } = {}) {
+export function runCommand(file, args, { cwd, env, input, binary = false, timeout = 180_000 } = {}) {
   return new Promise((done) => {
     const child = spawn(file, args, {
       cwd,
       env: cleanEnvironment(env),
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
       detached: true,
     })
     running.add(child)
@@ -56,6 +57,9 @@ export function runCommand(file, args, { cwd, env, timeout = 180_000 } = {}) {
       if (size > MAX_OUTPUT) stop('Programmet skrev alt for meget og blev stoppet.')
       else output[name].push(chunk)
     }
+    // A program that stops before it has read everything says why through its exit code.
+    child.stdin?.on('error', () => {})
+    child.stdin?.end(input)
     child.stdout.on('data', collect('stdout'))
     child.stderr.on('data', collect('stderr'))
     child.on('error', (error) => {
@@ -75,7 +79,7 @@ export function runCommand(file, args, { cwd, env, timeout = 180_000 } = {}) {
         ok: code === 0 && problem === undefined,
         code,
         problem,
-        stdout: Buffer.concat(output.stdout).toString('utf8'),
+        stdout: binary ? Buffer.concat(output.stdout) : Buffer.concat(output.stdout).toString('utf8'),
         stderr: Buffer.concat(output.stderr).toString('utf8'),
       })
     }

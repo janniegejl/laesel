@@ -3,7 +3,7 @@ import { lstat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { isDocument, listFiles, readContent, searchFiles } from '../lib/files.mjs'
 
-const MAX_BYTES = 500_000
+export const MAX_BYTES = 500_000
 // In two parts, so this file does not find itself.
 const PRIVATE = ['pri', 'vat'].join('')
 const COPIES = 'tests/fixtures/copy/'
@@ -26,7 +26,7 @@ const inAllFiles = [
 
 // npm copies messages from the authors of packages into the lock file, addresses included, and it
 // grows with every package.
-const LOCK_FILE = 'package-lock.json'
+export const LOCK_FILE = 'package-lock.json'
 const addresses = [
   {
     // Starting only where a word starts keeps this fast in long texts.

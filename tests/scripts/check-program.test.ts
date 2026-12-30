@@ -120,6 +120,25 @@ describe.concurrent('folders that a later plan creates', () => {
 describe.concurrent('the pinned tools', () => {
   const fakeKey = () => `const token = '${secretKey()}'\n`
 
+  // gitleaks on its own passes over these, by their name or by how they begin.
+  it('gitleaks-files reads files that look like archives or binaries, and refuses real archives', async () => {
+    const skipped = ['src/x.browser.ts', 'styles/x.brand.css', 'backup.zip.json', 'nul.dat', 'report.txt']
+    const content = (file: string, text: string) => {
+      if (file === 'nul.dat') return `\0\0\n${text}`
+      return file === 'report.txt' ? `%PDF-1.7\n${text}` : text
+    }
+    const files = (text: string) => Object.fromEntries(skipped.map((file) => [file, content(file, text)]))
+    const root = createCheckedProject({ ...files(fakeKey()), 'backup.zip': 'x' })
+    const { status, step } = await runSteps(root, 'gitleaks-files')
+    expect(status).toBe(1)
+    const found = step.findings.map(({ file }) => file)
+    expect(new Set(found)).toEqual(new Set([...skipped, 'backup.zip']))
+    expect(found).toHaveLength(skipped.length + 1)
+    expect(step.findings.find(({ file }) => file === 'report.txt')?.line).toBe(2)
+
+    expect((await runSteps(createCheckedProject(files('clean\n')), 'gitleaks-files')).status).toBe(0)
+  })
+
   it('finds a key in a file, also with a comment that asks to allow it', async () => {
     const allow = ['gitleaks', 'allow'].join(':')
     const root = createCheckedProject({ 'src/a b.ts': fakeKey().replace('\n', ` // ${allow}\n`) })
