@@ -22,6 +22,9 @@ import { isOnlyYear, type DateField } from '../../logic/dates'
 import type { StoredBook } from '../../logic/types'
 import { bookForm as texts, genreNames } from '../../texts/bookForm'
 import { bookshelf } from '../../texts/bookshelf'
+import { useSuggestions } from '../../composables/useSuggestions'
+import { formatDate } from '../../logic/dates'
+import { bookWithTitle, detailsOf, spelledOnShelf, suggestionsFor } from '../../logic/suggestions'
 import AppButton from '../atoms/AppButton.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import IconButton from '../atoms/IconButton.vue'
@@ -32,6 +35,7 @@ import TextField from '../atoms/TextField.vue'
 import BookCover from '../molecules/BookCover.vue'
 import ColorPicker from '../molecules/ColorPicker.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
+import PaperList from '../molecules/PaperList.vue'
 import MotifPicker from '../molecules/MotifPicker.vue'
 
 // One form is for one book from beginning to end. Give it a new key for another book.
@@ -44,6 +48,8 @@ const props = defineProps<{
   dogEarCount: number
   /** From `cancel`, to open the form again with everything she wrote. */
   draft?: BookDraft
+  /** The books on the shelf, for suggestions and for seeing that a book is there already. */
+  books?: readonly StoredBook[]
 }>()
 const emit = defineEmits<{
   /** Only the fields that are different from the stored book. One she has emptied is undefined. */
@@ -52,6 +58,8 @@ const emit = defineEmits<{
   remove: []
   /** Read it again. Only when nothing waits to be saved. */
   readAgain: []
+  /** The book she is adding is on the shelf, and she would rather go on with that one. */
+  useExisting: [id: string, how: 'readAgain' | 'show' | 'begin']
   /** Dirty when there is something that would be lost. */
   cancel: [isDirty: boolean, draft: BookDraft]
 }>()
@@ -143,6 +151,41 @@ async function changeYear() {
 const canReadAgain = computed(
   () => stored.value?.status === 'read' && !isDraftDirty(draftToKeep(current.value, unfinished.value)),
 )
+const onShelf = () => props.books ?? []
+const toItems = (field: 'author' | 'country') =>
+  suggestionsFor(onShelf(), field, values.value[field]).map(({ value, count }) => ({
+    value,
+    label: value,
+    note: texts.help.onShelf(count),
+  }))
+const authorItems = computed(() => toItems('author'))
+const countryItems = computed(() => toItems('country'))
+/** Fills in what is known of the author and not written yet. */
+function chooseAuthor(author: string) {
+  const known = detailsOf(onShelf(), author)
+  values.value.author = author
+  values.value.country ||= known.country ?? ''
+  values.value.authorGender ||= known.authorGender ?? ''
+}
+const authors = useSuggestions(() => authorItems.value.map(({ value }) => value), chooseAuthor)
+const countries = useSuggestions(
+  () => countryItems.value.map(({ value }) => value),
+  (country) => (values.value.country = country),
+)
+const spelling = computed(() => (authors.isOpen.value ? null : spelledOnShelf(onShelf(), values.value.author)))
+
+/** The title she has answered "another book" to. */
+const otherBook = ref('')
+const existing = computed(() => {
+  if (stored.value || !current.value.isNew || values.value.title === otherBook.value) return undefined
+  return bookWithTitle(onShelf(), values.value.title)
+})
+const EXISTING = {
+  read: { how: 'readAgain', label: texts.help.readAgain },
+  reading: { how: 'show', label: texts.help.show },
+  want: { how: 'begin', label: texts.help.begin },
+} as const
+
 const startedId = useId()
 const startedYear = computed(() => (isOnlyYear(values.value.started) ? values.value.started : ''))
 
@@ -211,23 +254,62 @@ const look = computed(() => coverLook(preview.value))
       autocomplete="off"
       required
     />
-    <TextField
-      v-model="values.author"
-      name="author"
-      :label="texts.author"
-      :error="errorOf('author')"
-      autocomplete="off"
-      @blur="check('author')"
-    />
-    <div class="two">
+    <div v-if="existing" class="notice" role="status">
+      <p>
+        {{ texts.help.exists(existing.title, existing.status === 'read' ? formatDate(existing.finished ?? '') : '') }}
+      </p>
+      <div class="replies">
+        <AppButton variant="primary" @click="emit('useExisting', existing.id, EXISTING[existing.status].how)">
+          {{ EXISTING[existing.status].label }}
+        </AppButton>
+        <AppButton variant="ghost" @click="otherBook = values.title">{{ texts.help.other }}</AppButton>
+      </div>
+    </div>
+    <div class="suggest" v-on="authors.events">
       <TextField
-        v-model="values.country"
-        name="country"
-        :label="texts.country"
-        :error="errorOf('country')"
+        v-model="values.author"
+        name="author"
+        :label="texts.author"
+        :error="errorOf('author')"
         autocomplete="off"
-        @blur="check('country')"
+        v-bind="authors.attributes.value"
+        @blur="check('author')"
       />
+      <PaperList
+        v-if="authors.isOpen.value"
+        :id="authors.id"
+        :label="texts.help.authors"
+        :items="authorItems"
+        :active="authors.active.value"
+        @choose="authors.pick"
+      />
+    </div>
+    <div v-if="spelling" class="notice">
+      <p>{{ texts.help.spelling(spelling) }}</p>
+      <div class="replies">
+        <AppButton variant="ghost" @click="chooseAuthor(spelling)">{{ texts.help.useSpelling }}</AppButton>
+      </div>
+    </div>
+    <div class="two">
+      <div class="suggest" v-on="countries.events">
+        <TextField
+          v-model="values.country"
+          name="country"
+          :label="texts.country"
+          :error="errorOf('country')"
+          autocomplete="off"
+          v-bind="countries.attributes.value"
+          @blur="check('country')"
+        />
+        <PaperList
+          v-if="countries.isOpen.value"
+          :id="countries.id"
+          :label="texts.help.countries"
+          :items="countryItems"
+          :active="countries.active.value"
+          @choose="countries.pick"
+        />
+      </div>
       <SelectField v-model="values.authorGender" :label="texts.authorGender" :options="genders" />
     </div>
 
@@ -374,6 +456,26 @@ const look = computed(() => coverLook(preview.value))
 </template>
 
 <style scoped>
+.suggest {
+  position: relative;
+}
+
+.notice {
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-card);
+  background: var(--selected-surface);
+}
+
+.notice p {
+  margin: 0 0 var(--space-8);
+}
+
+.replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
 .book-form {
   display: grid;
   gap: var(--space-14);
