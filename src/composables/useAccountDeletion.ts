@@ -1,5 +1,6 @@
-import { ref, shallowReactive, watch, type Ref } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue'
 import { deleteAccount, type Credentials } from '../data/account'
+import { useAuth } from '../data/auth'
 import { running } from '../data/running'
 import { AppError } from '../logic/appError'
 import { account } from '../texts/account'
@@ -8,6 +9,51 @@ import { errorText } from '../texts/errorText'
 
 /** The users who may have lost some of it, so they are told until it is done, also after signing in again. */
 const interrupted = shallowReactive(new Set<string>())
+
+export interface AccountEnding {
+  message: string
+  /** The server has said that everything is gone. Otherwise the sign-in may still be there. */
+  isCertain: boolean
+}
+/** How it went, to be told on the page for signing in until someone does. */
+const ending = shallowRef<AccountEnding | null>(null)
+
+const isWithGoogle = ref(false)
+/** Nobody tells when Google's window is closed, so with that the text is true both before and after. */
+const runningText = computed(() => {
+  if (running.value !== 'deletion') return ''
+  return isWithGoogle.value ? account.deletion.runningWithGoogle : account.deletion.running
+})
+
+/** For every page. */
+export const useAccountEnding = (): {
+  ending: ShallowRef<AccountEnding | null>
+  /** While an account is being deleted. Otherwise empty. */
+  runningText: ComputedRef<string>
+} => ({ ending, runningText })
+
+/** Whether another user has been signed in here since. Firebase can have signed them out again. */
+function watchForOthers(uid: string) {
+  const { user } = useAuth()
+  let wasAlone = true
+  const stop = watch(
+    () => user.value?.uid,
+    (now) => {
+      if (now && now !== uid) wasAlone = false
+    },
+    { flush: 'sync', immediate: true },
+  )
+  return () => {
+    stop()
+    return wasAlone
+  }
+}
+
+/** On this page some of it has to be said in another way than where she signs in. */
+function problemText(problem: unknown): string {
+  const problems: Partial<Record<string, string>> = account.deletion.problems
+  return (problem instanceof AppError && problems[problem.code]) || errorText(problem)
+}
 
 export interface UseAccountDeletion {
   /** Call it straight from a click: Google's window is opened at once. Runs again after an interruption. */
@@ -18,8 +64,11 @@ export interface UseAccountDeletion {
 
 export function useAccountDeletion(given: {
   uid: string
-  /** The books are gone and she is signed out. `isCertain` when the sign-in is known to be gone too. */
-  onEnded: (ending: { message: string; isCertain: boolean }) => void
+  /**
+   * The books are gone and she is signed out. `isCertain` when the sign-in is known to be gone too. `wasAlone` when
+   * nobody else has been signed in here meanwhile: only then is it told, with `ending`.
+   */
+  onEnded: (how: { isCertain: boolean; wasAlone: boolean }) => void
 }): UseAccountDeletion {
   const { uid } = given
   const error = ref(interrupted.has(uid) ? errors['deletion-interrupted'] : '')
@@ -34,15 +83,24 @@ export function useAccountDeletion(given: {
   async function remove(credentials: Credentials) {
     if (running.value === 'deletion') return
     error.value = ''
+    isWithGoogle.value = credentials.method === 'google'
+    const seen = watchForOthers(uid)
+    const end = (told: AccountEnding) => {
+      const wasAlone = seen()
+      if (wasAlone) ending.value = told
+      given.onEnded({ isCertain: told.isCertain, wasAlone })
+    }
     try {
       await deleteAccount(credentials)
       interrupted.delete(uid)
-      given.onEnded({ message: account.deletion.done, isCertain: true })
+      end({ message: account.deletion.done, isCertain: true })
     } catch (problem) {
       const code = problem instanceof AppError ? problem.code : 'unknown'
       if (code === 'deletion-interrupted') interrupted.add(uid)
-      if (code === 'sign-in-unknown') given.onEnded({ message: errorText(problem), isCertain: false })
-      else error.value = errorText(problem)
+      if (code === 'sign-in-unknown') end({ message: errorText(problem), isCertain: false })
+      else error.value = problemText(problem)
+    } finally {
+      seen()
     }
   }
   return { remove, error }

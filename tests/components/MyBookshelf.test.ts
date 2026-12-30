@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 import type { LibraryProblem } from '../../src/data/library'
 import { newDraft } from '../../src/logic/bookForm'
 import type { StoredBook } from '../../src/logic/types'
+import { afterReading } from './clock'
 
 vi.mock('../../src/data/auth', async () => {
   const { ref } = await import('vue')
@@ -103,11 +104,15 @@ afterEach(async () => {
   await settle()
 })
 
-const button = (name: string) => app.findAll('button').find((one) => one.text() === name)
-const press = async (name: string) => {
-  const found = button(name)
+const hasButton = (name: string) => app.findAll('button').some((one) => one.text() === name)
+function button(name: string) {
+  const found = app.findAll('button').find((one) => one.text() === name)
   if (!found) throw new Error(`There is no button "${name}"`)
-  await found.trigger('click')
+  return found
+}
+const press = async (name: string) => {
+  afterReading()
+  await button(name).trigger('click')
   await settle()
 }
 const fieldOf = (label: string) => {
@@ -141,7 +146,7 @@ describe('Min bogreol', () => {
     await settle()
     expect(app.text()).toContain('Henter din reol…')
     expect(app.text()).not.toContain('Din første bog')
-    expect(button('+ Tilføj bog')).toBeUndefined()
+    expect(hasButton('+ Tilføj bog')).toBe(false)
     library.loaded.value = true
     await settle()
     expect(app.text()).toContain('Reolen er tom')
@@ -350,7 +355,7 @@ describe('what she is writing', () => {
     await write('a', 'En lang tanke')
     await press('Annullér')
     await press('Genindlæs siden')
-    await vi.waitFor(() => expect(button('Bliv her')).toBeDefined())
+    await vi.waitFor(() => expect(hasButton('Bliv her')).toBe(true))
     await press('Bliv her')
     expect(fieldOf('Anmeldelse').element.value).toBe('En lang tanke')
   })
@@ -520,11 +525,11 @@ describe('signing out with something that is not saved', () => {
     vi.useFakeTimers()
     try {
       library.hasUnsavedChanges.value = true
-      await button('Log ud')?.trigger('click')
+      await button('Log ud').trigger('click')
       await vi.advanceTimersByTimeAsync(10_000)
-      expect(button('Bliv her')?.classes()).toContain('primary')
-      expect(button('Log ud alligevel')?.classes()).toContain('ghost')
-      await button('Bliv her')?.trigger('click')
+      expect(button('Bliv her').classes()).toContain('primary')
+      expect(button('Log ud alligevel').classes()).toContain('ghost')
+      await button('Bliv her').trigger('click')
     } finally {
       library.hasUnsavedChanges.value = false
       vi.useRealTimers()

@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { account } from '../../texts/account'
 import { auth } from '../../texts/auth'
-import { errors } from '../../texts/errors'
 import AppButton from '../atoms/AppButton.vue'
 import TextField from '../atoms/TextField.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
@@ -35,7 +34,7 @@ const chosen = ref<Credentials>()
 const usesGoogle = computed(() => props.methods.includes('google'))
 /** Also when nothing is known, so she is never left without a way. */
 const usesPassword = computed(() => props.methods.includes('password') || !usesGoogle.value)
-const isWrongPassword = computed(() => usesPassword.value && props.error === errors['wrong-credentials'])
+const isWrongPassword = computed(() => usesPassword.value && props.error === texts.problems['wrong-credentials'])
 const fieldError = computed(() => {
   if (isMissing.value) return texts.missingPassword
   return isWrongPassword.value ? props.error : ''
@@ -59,6 +58,8 @@ function askWithPassword() {
 function confirm() {
   if (chosen.value) emit('remove', chosen.value)
   chosen.value = undefined
+  // Whatever the answer is, it is not needed again, and is not left on the page.
+  passcode.value = ''
 }
 </script>
 

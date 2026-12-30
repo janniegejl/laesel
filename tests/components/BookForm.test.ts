@@ -7,6 +7,7 @@ import ComponentGallery from '../../src/components/pages/ComponentGallery.vue'
 import type { BookDraft } from '../../src/logic/bookForm'
 import type { StoredBook } from '../../src/logic/types'
 import { router } from '../../src/router'
+import { afterReading } from './clock'
 
 const today = '2026-12-30'
 /** As the database holds it: some fields empty, some missing. */
@@ -37,8 +38,12 @@ function field(form: Pick<VueWrapper, 'findAll' | 'get'>, label: string) {
   return form.get<HTMLInputElement>(`[id="${id}"]`)
 }
 const valueOf = (form: Form, label: string) => field(form, label).element.value
-const press = (form: Pick<VueWrapper, 'findAll'>, label: string) =>
-  form.findAll('button').find(isLabelled(label))?.trigger('click')
+const press = (form: Pick<VueWrapper, 'findAll'>, label: string) => {
+  afterReading()
+  const found = form.findAll('button').find(isLabelled(label))
+  if (!found) throw new Error(`There is no button "${label}"`)
+  return found.trigger('click')
+}
 const toggle = (form: Form, label: string) =>
   form.findAll('label').find(isLabelled(label))?.get('input').setValue(true) ?? Promise.reject(new Error(label))
 /** Everything that was saved, one entry for each time. */
@@ -141,11 +146,7 @@ describe('every field', () => {
     ['status', (form) => field(form, 'Status').setValue('reading'), { status: 'reading' }],
     ['started', (form) => field(form, 'Startet').setValue('2026-01-03'), { started: '2026-01-03' }],
     ['finished', (form) => field(form, 'Færdig').setValue('2026-02-11'), { finished: '2026-02-11' }],
-    [
-      'only the year',
-      (form) => press(form, 'Jeg kender kun årstallet') ?? Promise.reject(new Error('no button')),
-      { finished: '2026' },
-    ],
+    ['only the year', (form) => press(form, 'Jeg kender kun årstallet'), { finished: '2026' }],
     ['summary', (form) => field(form, 'Resume').setValue(' Ny '), { summary: 'Ny' }],
     ['review', (form) => field(form, 'Anmeldelse').setValue('Ny'), { review: 'Ny' }],
   ])('%s is saved alone, and comes back after leaving', async (_, change, expected) => {

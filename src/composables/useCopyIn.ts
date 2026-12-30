@@ -1,9 +1,9 @@
-import { onScopeDispose, shallowReactive, shallowRef, watch, type ShallowRef } from 'vue'
+import { onScopeDispose, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import { planImport, runImport, type ImportPlan, type ImportProgress, type ImportResult } from '../data/copy'
+import { halfCopiesOf } from '../data/halfCopies'
 import { AppError } from '../logic/appError'
 import { hasNews } from '../logic/importView'
 import { account } from '../texts/account'
-import { errors } from '../texts/errors'
 import { errorText } from '../texts/errorText'
 
 export type CopyIn =
@@ -17,12 +17,6 @@ export type CopyIn =
 /** Far above a copy with thousands of long reviews. Larger files could stop the browser when they are opened. */
 const MOST_BYTES = 100_000_000
 
-/**
- * The users who have only a part of a copy, so they are told when they are back. Only that is kept outside the page:
- * the next one to sign in here may see nothing of what was in the file.
- */
-const interrupted = shallowReactive(new Set<string>())
-
 const idle = (error = ''): CopyIn => ({ step: 'idle', error })
 
 export interface UseCopyIn {
@@ -32,6 +26,12 @@ export interface UseCopyIn {
   /** She has said yes to the plan. */
   confirm: () => Promise<void>
   close: () => void
+  /** The days of the copies that may be only half in, as she has not seen them come in. */
+  halfIn: ComputedRef<readonly string[]>
+  /** She does not need the rest of that copy. */
+  accept: (day: string) => void
+  /** For when the account is gone. */
+  forget: () => void
 }
 
 /** Putting a copy in, from the file to the result. What went wrong is in `state`. */
@@ -41,15 +41,8 @@ export function useCopyIn(given: {
   clearMessage: () => void
 }): UseCopyIn {
   const { uid } = given
-  const state = shallowRef<CopyIn>(idle(interrupted.has(uid) ? errors['import-interrupted'] : ''))
-  // She can be back before the one that was interrupted has ended.
-  watch(
-    () => interrupted.has(uid),
-    (isHalfDone) => {
-      if (isHalfDone && state.value.step === 'idle') state.value = idle(errors['import-interrupted'])
-    },
-    { flush: 'sync' },
-  )
+  const state = shallowRef<CopyIn>(idle())
+  const half = halfCopiesOf(uid)
   let isGone = false
   onScopeDispose(() => (isGone = true), true)
 
@@ -69,7 +62,7 @@ export function useCopyIn(given: {
     try {
       const plan = await planImport(text)
       // It is all there, so she has nothing to come back for.
-      if (!hasNews(plan)) interrupted.delete(uid)
+      if (!hasNews(plan)) half.remove(plan.savedOn)
       state.value = { step: 'plan', plan }
     } catch (error) {
       state.value = idle(errorText(error))
@@ -81,17 +74,30 @@ export function useCopyIn(given: {
     const { plan } = state.value
     state.value = { step: 'importing', done: 0, total: 0 }
     try {
-      const result = await runImport(plan, (progress) => (state.value = { step: 'importing', ...progress }))
+      const result = await runImport(plan, (progress) => {
+        // From before the first record is sent: the tab can be closed at any time.
+        half.add(plan.savedOn)
+        state.value = { step: 'importing', ...progress }
+      })
+      // Signed out in another tab, she has not seen what did not come along. The same file tells it again.
+      if (isGone) half.add(plan.savedOn)
+      else if (result.refused.length === 0) half.remove(plan.savedOn)
       state.value = { step: 'done', plan, result }
-      // Signed out in another tab: she has not seen what did not come along. The same file tells it again.
-      if (isGone) interrupted.add(uid)
-      else interrupted.delete(uid)
     } catch (error) {
-      const isHalfDone = error instanceof AppError && ['import-interrupted', 'signed-out'].includes(error.code)
-      if (isHalfDone) interrupted.add(uid)
-      state.value = idle(isHalfDone ? errors['import-interrupted'] : errorText(error))
+      const isHalfIn = error instanceof AppError && ['import-interrupted', 'signed-out'].includes(error.code)
+      if (isHalfIn) half.add(plan.savedOn)
+      // The reminder says it then.
+      state.value = idle(isHalfIn ? '' : errorText(error))
     }
   }
 
-  return { state, choose, confirm, close: () => (state.value = idle()) }
+  return {
+    state,
+    choose,
+    confirm,
+    close: () => (state.value = idle()),
+    halfIn: half.days,
+    accept: half.remove,
+    forget: half.forget,
+  }
 }

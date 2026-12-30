@@ -5,6 +5,6 @@ import type { ImportPlan } from './importPlan'
 export const hasNews = ({ newBooks, newDogEars, importsGoals, unknownParts }: ImportPlan): boolean =>
   newBooks.length > 0 || newDogEars.length > 0 || importsGoals || unknownParts !== null
 
-/** Something is only in the file, also after the import, so she has to keep it. */
-export const leavesOut = ({ differing, leftOut, rejected }: ImportPlan): boolean =>
-  differing.length > 0 || leftOut.length > 0 || rejected.length > 0
+/** How much is only in the file, also after the import, so she has to keep it. */
+export const leftOutCount = ({ differing, leftOut, rejected }: ImportPlan): number =>
+  differing.length + leftOut.length + rejected.length

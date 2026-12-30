@@ -1,4 +1,5 @@
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue'
+import { readStored, store } from '../data/browserStorage'
 import { exportCopy } from '../data/copy'
 import { TooMuchUnreadableError } from '../logic/backup'
 import { copy } from '../texts/copy'
@@ -11,26 +12,17 @@ export interface CopyOutOutcome {
   isError: boolean
 }
 
-/** The browser can refuse, for example in a private window. Then the day is only remembered until the page is closed. */
-function attempt<Result>(work: () => Result): Result | undefined {
-  try {
-    return work()
-  } catch {
-    return undefined
-  }
-}
-
 export interface UseCopyOut {
   save: () => Promise<void>
   isSaving: Readonly<Ref<boolean>>
   outcome: Readonly<ShallowRef<CopyOutOutcome | null>>
-  /** The day a copy was last saved in this browser, or empty. */
+  /** The day a copy was last made in this browser, or empty. Nobody knows whether the file was kept. */
   savedOn: Readonly<Ref<string>>
   /** For when the account is gone. */
   forget: () => void
 }
 
-/** Saving everything in a file. */
+/** Giving everything to the browser in a file. A browser never tells what became of it. */
 export function useCopyOut(given: {
   uid: string
   download: (filename: string, html: string) => void
@@ -39,7 +31,7 @@ export function useCopyOut(given: {
 }): UseCopyOut {
   // For each user: someone else in this browser must not believe that they have a copy.
   const key = `copy-saved-${given.uid}`
-  const savedOn = ref(attempt(() => localStorage.getItem(key)) ?? '')
+  const savedOn = ref(readStored(key) ?? '')
   const isSaving = ref(false)
   const outcome = shallowRef<CopyOutOutcome | null>(null)
 
@@ -51,9 +43,9 @@ export function useCopyOut(given: {
       const { filename, html, unreadable } = await exportCopy()
       given.download(filename, html)
       savedOn.value = given.today()
-      attempt(() => localStorage.setItem(key, savedOn.value))
+      store(key, savedOn.value)
       const details = unreadable > 0 ? copy.unreadable(unreadable) : ''
-      outcome.value = { message: copy.exported, details, isError: false }
+      outcome.value = { message: copy.sent(filename), details, isError: false }
     } catch (error) {
       const details = error instanceof TooMuchUnreadableError ? copy.tooMuchUnreadable(error.count) : ''
       outcome.value = { message: errorText(error), details, isError: true }
@@ -62,6 +54,8 @@ export function useCopyOut(given: {
     }
   }
 
-  const forget = () => attempt(() => localStorage.removeItem(key))
+  const forget = () => {
+    store(key, null)
+  }
   return { save, isSaving, outcome, savedOn, forget }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ImportPlan } from '../../src/logic/importPlan'
-import { hasNews, leavesOut } from '../../src/logic/importView'
+import { hasNews, leftOutCount } from '../../src/logic/importView'
 
 const nothing: ImportPlan = {
   savedOn: '',
@@ -26,10 +26,10 @@ describe('a plan', () => {
     expect(hasNews({ ...nothing, unknownParts: '{}' })).toBe(true)
   })
 
-  it('leaves something out when any of it stays only in the file', () => {
-    expect(leavesOut({ ...nothing, skipped: 4, setAside: [{ id: 'a', title: '', field: 'rating' }] })).toBe(false)
-    expect(leavesOut({ ...nothing, differing: [name] })).toBe(true)
-    expect(leavesOut({ ...nothing, leftOut: ['unknownParts'] })).toBe(true)
-    expect(leavesOut({ ...nothing, rejected: [{ ...name, reason: 'missing-title' }] })).toBe(true)
+  it('counts everything that stays only in the file', () => {
+    expect(leftOutCount({ ...nothing, skipped: 4, setAside: [{ id: 'a', title: '', field: 'rating' }] })).toBe(0)
+    expect(leftOutCount({ ...nothing, differing: [name] })).toBe(1)
+    expect(leftOutCount({ ...nothing, leftOut: ['goals', 'unknownParts'] })).toBe(2)
+    expect(leftOutCount({ ...nothing, differing: [name], rejected: [{ ...name, reason: 'missing-title' }] })).toBe(2)
   })
 })

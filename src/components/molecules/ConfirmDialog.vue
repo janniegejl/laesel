@@ -26,8 +26,13 @@ const id = useId()
 const dialog = useTemplateRef('dialog')
 let isConfirmed = false
 
+/** Its button can come right under the finger that opened it. Nobody has read the question so soon. */
+const MS_TO_READ = 500
+let openedAt = 0
+
 const close = () => dialog.value?.close()
 function confirm() {
+  if (performance.now() - openedAt < MS_TO_READ) return
   isConfirmed = true
   close()
   emit('confirm')
@@ -38,7 +43,10 @@ function answer() {
   if (!isConfirmed) emit('cancel')
 }
 
-onMounted(() => dialog.value?.showModal())
+onMounted(() => {
+  dialog.value?.showModal()
+  openedAt = performance.now()
+})
 // Taken away by the page itself: only a dialog that is closed gives the keyboard back.
 onBeforeUnmount(close)
 </script>

@@ -2,7 +2,7 @@
 import { computed, useTemplateRef } from 'vue'
 import { formatDate } from '../../logic/dates'
 import type { ImportPlan, RecordName } from '../../logic/importPlan'
-import { hasNews, leavesOut } from '../../logic/importView'
+import { hasNews, leftOutCount } from '../../logic/importView'
 import { account } from '../../texts/account'
 import { copy } from '../../texts/copy'
 import AppButton from '../atoms/AppButton.vue'
@@ -17,12 +17,13 @@ const props = defineProps<{
 const emit = defineEmits<{ confirm: []; close: [] }>()
 
 const texts = account.copy
+const leftOut = computed(() => leftOutCount(props.plan))
 const canSave = computed(() => !props.result && hasNews(props.plan))
 
 const before = computed(() => {
   const { savedOn, newBooks, newDogEars, skipped, importsGoals, unknownParts } = props.plan
   const records = newBooks.length + newDogEars.length
-  const nothing = leavesOut(props.plan) ? texts.nothingNew : texts.allThere
+  const nothing = leftOut.value > 0 ? texts.nothingNew : texts.allThere
   return {
     title: canSave.value ? texts.askTitle : texts.nothingTitle,
     lines: [
@@ -32,14 +33,22 @@ const before = computed(() => {
       importsGoals && copy.importsGoals,
       unknownParts !== null && copy.importsUnknownParts,
       canSave.value && (skipped > 0 ? copy.skipped(skipped) : texts.untouched),
+      leftOut.value > 0 && texts.notAlong(leftOut.value),
     ].filter((line): line is string => Boolean(line)),
   }
 })
 const after = computed(() => {
   const { saved = 0, refused = [], alreadyThere = [] } = props.result ?? {}
   const missed = refused.length + alreadyThere.length
-  if (missed === 0 && !leavesOut(props.plan)) return { title: texts.doneTitle, lines: [texts.allBack] }
-  return { title: texts.partlyTitle, lines: [texts.savedCount(saved), texts.keepFile] }
+  const isPartly = missed + leftOut.value > 0
+  return {
+    title: isPartly ? texts.partlyTitle : texts.doneTitle,
+    lines: [
+      texts.savedCount(saved),
+      props.plan.skipped > 0 && texts.wasThere(props.plan.skipped),
+      isPartly && texts.keepFile,
+    ].filter((line): line is string => Boolean(line)),
+  }
 })
 const summary = computed(() => (props.result ? after.value : before.value))
 
@@ -48,12 +57,22 @@ const lists = computed(() => {
   const { refused = [], alreadyThere = [] } = props.result ?? {}
   const { rejected, differing, setAside } = props.plan
   return [
-    { title: copy.refusedTitle, help: copy.refusedHelp, rows: copy.recordRows(refused) },
-    { title: copy.alreadyThereTitle, help: copy.alreadyThereHelp, rows: copy.recordRows(alreadyThere) },
-    { title: copy.rejectedTitle, help: copy.rejectedHelp, rows: copy.rejectedRows(rejected) },
-    { title: copy.differingTitle, help: copy.differingHelp, rows: copy.recordRows(differing) },
+    { title: copy.refusedTitle, help: copy.refusedHelp, rows: copy.recordRows(refused), total: refused.length },
+    {
+      title: copy.alreadyThereTitle,
+      help: copy.alreadyThereHelp,
+      rows: copy.recordRows(alreadyThere),
+      total: alreadyThere.length,
+    },
+    { title: copy.rejectedTitle, help: copy.rejectedHelp, rows: copy.rejectedRows(rejected), total: rejected.length },
+    { title: copy.differingTitle, help: copy.differingHelp, rows: copy.recordRows(differing), total: differing.length },
     // These come along, so they are no news afterwards.
-    { title: copy.setAsideTitle, help: copy.setAsideHelp, rows: props.result ? [] : copy.setAsideRows(setAside) },
+    {
+      title: copy.setAsideTitle,
+      help: copy.setAsideHelp,
+      rows: props.result ? [] : copy.setAsideRows(setAside),
+      total: setAside.length,
+    },
   ].filter(({ rows }) => rows.length > 0)
 })
 
@@ -74,7 +93,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       </template>
       <AppButton v-else variant="ghost" @click="emit('close')">{{ texts.close }}</AppButton>
     </div>
-    <RecordList v-for="{ title, help, rows } in lists" :key="title" :title="title" :help="help" :rows="rows" />
+    <RecordList v-for="list in lists" :key="list.title" v-bind="list" />
   </div>
 </template>
 

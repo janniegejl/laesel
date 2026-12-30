@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useAccountDeletion } from '../../composables/useAccountDeletion'
-import { useAccountEnding } from '../../composables/useAccountEnding'
 import { useCopyIn } from '../../composables/useCopyIn'
 import { useCopyOut } from '../../composables/useCopyOut'
 import { useKeptDrafts } from '../../composables/useKeptDrafts'
@@ -16,6 +15,7 @@ import { account as texts } from '../../texts/account'
 import { copy } from '../../texts/copy'
 import AppButton from '../atoms/AppButton.vue'
 import AppIcon from '../atoms/AppIcon.vue'
+import PageNotice from '../molecules/PageNotice.vue'
 import SaveCopy from '../molecules/SaveCopy.vue'
 import CopyReport from '../organisms/CopyReport.vue'
 import DeleteAccount from '../organisms/DeleteAccount.vue'
@@ -27,7 +27,6 @@ const uid = user.value?.uid ?? ''
 const router = useRouter()
 const { clear } = useToast()
 const { dropAllOf, secure, release } = useKeptDrafts()
-const { ending } = useAccountEnding()
 
 /** Long enough for the browser to have taken the file, also a large one. */
 const MS_BEFORE_FORGOTTEN = 60_000
@@ -52,7 +51,7 @@ function clearMessage() {
   clear()
   release()
 }
-const { state, choose, confirm, close } = useCopyIn({ uid, clearMessage })
+const { state, choose, confirm, close, halfIn, accept, forget: forgetHalf } = useCopyIn({ uid, clearMessage })
 const picker = useTemplateRef('picker')
 function readChosen() {
   const { value: input } = picker
@@ -64,14 +63,14 @@ function readChosen() {
 
 const { remove, error } = useAccountDeletion({
   uid,
-  onEnded: (told) => {
-    if (told.isCertain) forget()
+  onEnded: ({ isCertain, wasAlone }) => {
+    if (isCertain) {
+      forget()
+      forgetHalf()
+    }
     dropAllOf(uid)
-    // Another user can have signed in here meanwhile. It is not about them, and they stay where they are.
-    if (user.value && user.value.uid !== uid) return
-    ending.value = told
     // Without the address of this page, which the next one to sign in has not asked for.
-    void router.replace(HOME)
+    if (wasAlone) void router.replace(HOME)
   },
 })
 
@@ -89,12 +88,19 @@ onBeforeRouteLeave(() => !isChanging.value || user.value?.uid !== uid)
 
 const report = useTemplateRef('report')
 const loadButton = useTemplateRef('loadButton')
+const focusLoad = () => loadButton.value?.querySelector('button')?.focus()
+async function letBe(day: string) {
+  accept(day)
+  await nextTick()
+  // The button is gone.
+  focusLoad()
+}
 watch(
   () => state.value.step,
   async (step) => {
     await nextTick()
     if (step === 'plan' || step === 'done') report.value?.focus()
-    if (step === 'idle') loadButton.value?.querySelector('button')?.focus()
+    if (step === 'idle') focusLoad()
   },
 )
 </script>
@@ -124,6 +130,13 @@ watch(
         </div>
         <div role="alert">
           <p v-if="state.step === 'idle' && state.error" class="error">{{ state.error }}</p>
+        </div>
+        <div class="half-in" role="status">
+          <template v-if="state.step !== 'importing'">
+            <PageNotice v-for="day in halfIn" :key="day" :message="texts.copy.halfIn(day && formatDate(day))">
+              <AppButton variant="ghost" @click="letBe(day)">{{ texts.copy.letBe }}</AppButton>
+            </PageNotice>
+          </template>
         </div>
         <CopyReport v-if="state.step === 'plan'" ref="report" :plan="state.plan" @confirm="confirm" @close="close" />
         <CopyReport
@@ -186,6 +199,11 @@ p {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
+  gap: var(--space-10);
+}
+
+.half-in {
+  display: grid;
   gap: var(--space-10);
 }
 

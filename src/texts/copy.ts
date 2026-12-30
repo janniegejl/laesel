@@ -124,7 +124,6 @@ export const copy = {
     group(setAside.map(({ title, field }) => `${title ? quote(title) : 'Uden titel'}: ${FIELDS[field]}`)),
 
   progress: (done: number, total: number) => `Gemmer ${number(done)} af ${number(total)}…`,
-  imported: 'Kopien er lagt ind.',
   /** For result.refused. */
   refusedTitle: 'Det her kunne ikke gemmes',
   refusedHelp: 'Det er ikke kommet ind i Læsel. Behold filen, så det ikke går tabt.',
@@ -136,7 +135,9 @@ export const copy = {
   recordRows: (records: readonly RecordName[]) =>
     records.map((record) => (record.id ? `${nameOf(record)} (${record.id})` : nameOf(record))),
 
-  exported: 'Kopien er gemt.',
+  /** A browser never tells whether it kept the file. */
+  sent: (filename: string) =>
+    `Kopien er sendt til din browser. Se efter, at ${filename} ligger i Overførsler, før du stoler på den.`,
   unreadable: (count: number) =>
     count === 1
       ? 'Én ting kan ikke vises i Læsel. Den er med i filen, men du kan ikke se den, når du åbner den.'

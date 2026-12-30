@@ -28,7 +28,7 @@ it('gives the file, and remembers the day for this user only', async () => {
   expect(savedOn.value).toBe('')
   await save()
   expect(download).toHaveBeenCalledWith('Mine-boeger-2026-12-30.html', '<p>')
-  expect(outcome.value).toEqual({ message: copy.exported, details: '', isError: false })
+  expect(outcome.value).toEqual({ message: copy.sent('Mine-boeger-2026-12-30.html'), details: '', isError: false })
   expect(start().savedOn.value).toBe('2026-12-30')
   // Someone else must not believe that they have a copy.
   expect(start('bo').savedOn.value).toBe('')
@@ -36,11 +36,19 @@ it('gives the file, and remembers the day for this user only', async () => {
   expect(start().savedOn.value).toBe('')
 })
 
+it('says no more than it knows, as a browser never tells whether it kept the file', async () => {
+  const { save, outcome } = start()
+  await save()
+  expect(outcome.value?.message).toBe(
+    'Kopien er sendt til din browser. Se efter, at Mine-boeger-2026-12-30.html ligger i Overførsler, før du stoler på den.',
+  )
+})
+
 it('says how much of it does not show in Læsel', async () => {
   data.exportCopy.mockResolvedValue({ filename: 'x', html: '', unreadable: 2 })
   const { save, outcome } = start()
   await save()
-  expect(outcome.value).toEqual({ message: copy.exported, details: copy.unreadable(2), isError: false })
+  expect(outcome.value).toEqual({ message: copy.sent('x'), details: copy.unreadable(2), isError: false })
 })
 
 it('gives no file and remembers nothing when it fails', async () => {

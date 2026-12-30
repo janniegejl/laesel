@@ -8,6 +8,8 @@ const props = defineProps<{
   /** What it means for her. */
   help: string
   rows: readonly string[]
+  /** How many there are. A row can stand for more than one. */
+  total: number
 }>()
 
 /** Enough to see what it is about. There can be hundreds. */
@@ -33,7 +35,7 @@ async function showAll() {
       <li v-for="(row, index) in shown" :key="index">{{ row }}</li>
     </ul>
     <AppButton v-if="rows.length > shown.length" variant="ghost" @click="showAll">
-      {{ texts.showAll(rows.length) }}
+      {{ texts.showAll(total) }}
     </AppButton>
   </section>
 </template>

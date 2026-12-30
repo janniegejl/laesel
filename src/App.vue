@@ -2,7 +2,7 @@
 import { watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppButton from './components/atoms/AppButton.vue'
-import { useAccountEnding } from './composables/useAccountEnding'
+import { useAccountEnding } from './composables/useAccountDeletion'
 import { useCloseWarning } from './composables/useCloseWarning'
 import { useDelayed } from './composables/useDelayed'
 import { useKeptDrafts } from './composables/useKeptDrafts'

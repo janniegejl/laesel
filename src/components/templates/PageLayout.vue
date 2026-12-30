@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { useAccountEnding } from '../../composables/useAccountEnding'
+import { useAccountEnding } from '../../composables/useAccountDeletion'
 import { useDelayed } from '../../composables/useDelayed'
 import { useKeptDrafts } from '../../composables/useKeptDrafts'
 import { useSafeExit } from '../../composables/useSafeExit'
 import { useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
-import { running } from '../../data/running'
 import { appVersion, environment } from '../../data/environment'
 import { useLibrary } from '../../data/library'
 import { ACCOUNT, HOME } from '../../logic/signInPath'
@@ -57,7 +56,7 @@ const exit = useSafeExit({
   hasDraft: () => hasText.value,
 })
 const { isWaiting, question } = exit
-const { ending } = useAccountEnding()
+const { ending, runningText } = useAccountEnding()
 
 const isNotSaved = useDelayed(() => hasUnsavedChanges.value, MS_BEFORE_NOT_SAVED)
 const notices = computed(() => noticesOf(error.value, (id) => books.value.find((book) => book.id === id)?.title))
@@ -88,7 +87,7 @@ function followLink(to: string) {
 const content = useTemplateRef('content')
 
 /** Nothing can be changed on any page while the account is being deleted. */
-const waitingFor = computed(() => (running.value === 'deletion' ? account.deletion.running : props.waiting))
+const waitingFor = computed(() => runningText.value || props.waiting)
 
 /** The browser takes the keyboard from a page that cannot be used, and does not give it back. */
 let hadFocus: Element | null = null
@@ -98,7 +97,10 @@ watch(
     if (isLocked) hadFocus = document.activeElement
     else {
       await nextTick()
-      if (document.activeElement === document.body && hadFocus instanceof HTMLElement) hadFocus.focus()
+      if (document.activeElement !== document.body) return
+      // This page can also have come while it was locked, and then its title could not have the keyboard.
+      if (hadFocus instanceof HTMLElement && hadFocus.isConnected) hadFocus.focus()
+      else focusTitle()
     }
   },
 )

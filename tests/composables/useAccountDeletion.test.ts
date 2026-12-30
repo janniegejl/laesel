@@ -9,12 +9,21 @@ vi.mock('../../src/data/account', async () => {
   const { runAlone } = await import('../../src/data/running')
   return { deleteAccount: (given: unknown) => runAlone('deletion', () => data.deleteAccount(given)) }
 })
-const { useAccountDeletion } = await import('../../src/composables/useAccountDeletion')
+vi.mock('../../src/data/auth', async () => {
+  const { ref } = await import('vue')
+  const user = ref<{ uid: string } | null>(null)
+  return { useAuth: () => ({ user }) }
+})
+const { useAuth } = await import('../../src/data/auth')
+const { user } = useAuth() as unknown as { user: { value: { uid: string } | null } }
+const { useAccountDeletion, useAccountEnding } = await import('../../src/composables/useAccountDeletion')
 
 const onEnded = vi.fn()
 const start = (uid = 'anna') => useAccountDeletion({ uid, onEnded })
 beforeEach(() => {
   vi.resetAllMocks()
+  user.value = { uid: 'anna' }
+  useAccountEnding().ending.value = null
 })
 
 it('asks for Google at once, or the browser would block its window', async () => {
@@ -33,7 +42,8 @@ it('asks for Google at once, or the browser would block its window', async () =>
   expect(onEnded).not.toHaveBeenCalled()
   finish()
   await removing
-  expect(onEnded).toHaveBeenCalledExactlyOnceWith({ message: account.deletion.done, isCertain: true })
+  expect(onEnded).toHaveBeenCalledExactlyOnceWith({ isCertain: true, wasAlone: true })
+  expect(useAccountEnding().ending.value).toEqual({ message: account.deletion.done, isCertain: true })
   expect(error.value).toBe('')
 })
 
@@ -59,7 +69,7 @@ it('forgets what went wrong when nothing was deleted', async () => {
   data.deleteAccount.mockRejectedValueOnce(new AppError('wrong-credentials'))
   const { remove, error } = start()
   await remove({ method: 'google' })
-  expect(error.value).toBe(errors['wrong-credentials'])
+  expect(error.value).toBe(account.deletion.problems['wrong-credentials'])
   expect(start().error.value).toBe('')
 })
 
@@ -67,6 +77,51 @@ it('never says that all is deleted when nobody knows whether the sign-in is gone
   data.deleteAccount.mockRejectedValueOnce(new AppError('sign-in-unknown'))
   const { remove, error } = start()
   await remove({ method: 'google' })
-  expect(onEnded).toHaveBeenCalledExactlyOnceWith({ message: errors['sign-in-unknown'], isCertain: false })
+  expect(onEnded).toHaveBeenCalledExactlyOnceWith({ isCertain: false, wasAlone: true })
+  expect(useAccountEnding().ending.value).toEqual({ message: errors['sign-in-unknown'], isCertain: false })
   expect(error.value).toBe('')
+})
+
+it.each([
+  ['succeeds', () => Promise.resolve(), true],
+  ['ends without an answer', () => Promise.reject(new AppError('sign-in-unknown')), false],
+])('tells nobody how it went when another user was signed in before it %s', async (_, end, isCertain) => {
+  let finish = () => {}
+  data.deleteAccount.mockImplementation(async () => {
+    await new Promise<void>((done) => {
+      finish = done
+    })
+    // Firebase signs out whoever is there.
+    user.value = null
+    await end()
+  })
+  const { remove } = start()
+  const removing = remove({ method: 'google' })
+  user.value = null
+  user.value = { uid: 'bo' }
+  finish()
+  await removing
+  expect(useAccountEnding().ending.value).toBeNull()
+  expect(onEnded).toHaveBeenCalledExactlyOnceWith({ isCertain, wasAlone: false })
+})
+
+it('says what it waits for, which is Google first when she uses that', async () => {
+  const { runningText } = useAccountEnding()
+  expect(runningText.value).toBe('')
+  let finish = () => {}
+  data.deleteAccount.mockImplementation(
+    () =>
+      new Promise<void>((done) => {
+        finish = done
+      }),
+  )
+  const first = start().remove({ method: 'google' })
+  expect(runningText.value).toBe(account.deletion.runningWithGoogle)
+  finish()
+  await first
+  expect(runningText.value).toBe('')
+  const second = start().remove({ method: 'password', password: 'made-up' })
+  expect(runningText.value).toBe(account.deletion.running)
+  finish()
+  await second
 })

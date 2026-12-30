@@ -11,6 +11,7 @@ import type { Book } from '../../src/logic/types'
 import { booksInYear, type Reading } from '../../src/logic/years'
 import { bookshelf as texts } from '../../src/texts/bookshelf'
 import { rating } from '../../src/texts/rating'
+import { afterReading, later } from './clock'
 
 const garden: Book = {
   id: 'garden',
@@ -192,6 +193,7 @@ describe('ConfirmDialog', () => {
 
   it('confirms only with the button that says so', async () => {
     const { dialog, confirm } = buttons()
+    afterReading()
     expect(confirm.text()).toBe('Ja, slet')
     await confirm.trigger('click')
     expect(dialog.emitted('confirm')).toHaveLength(1)
@@ -200,9 +202,26 @@ describe('ConfirmDialog', () => {
 
   it('confirms before the click is over, as a browser only opens a window from a click', () => {
     const { dialog, confirm } = buttons()
+    afterReading()
     // A browser tells later that the dialog is closed.
     vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementationOnce(() => {})
     confirm.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(dialog.emitted('confirm')).toHaveLength(1)
+  })
+
+  it('takes no yes from the second half of a double click, and stays open', async () => {
+    const { dialog, confirm } = buttons()
+    const close = vi.spyOn(HTMLDialogElement.prototype, 'close')
+    later(300)
+    await confirm.trigger('click')
+    expect(dialog.emitted()).not.toHaveProperty('confirm')
+    expect(dialog.emitted()).not.toHaveProperty('cancel')
+    expect(close).not.toHaveBeenCalled()
+    close.mockRestore()
+    // Not a button that cannot be used: a screen reader could pass it by.
+    expect(confirm.attributes('disabled')).toBeUndefined()
+    later(300)
+    await confirm.trigger('click')
     expect(dialog.emitted('confirm')).toHaveLength(1)
   })
 
