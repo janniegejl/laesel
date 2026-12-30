@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "#a": "./src/reexport.ts",
+    "#browser": { "default": "@playwright/test" }
+  }
+}

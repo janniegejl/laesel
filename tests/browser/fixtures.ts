@@ -1,6 +1,7 @@
 // Every browser test uses this `test`. It fails when the browser refuses something because of the security
 // headers, and when there is an error in the console or one that nobody caught, in any tab of the test.
 // tests/scripts/browser-guard.test.ts tries it on pages that must fail. What it cannot see is in docs/kontroller.md.
+import { readFileSync } from 'node:fs'
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
 
 export { expect }
@@ -12,6 +13,12 @@ interface Fixtures {
    */
   expectConsoleError: (part: string) => void
 }
+
+interface Settings {
+  hosting: { headers: { headers: { key: string; value: string }[] }[] }
+}
+const { hosting } = JSON.parse(readFileSync('firebase.test.json', 'utf8')) as Settings
+const POLICY = hosting.headers[0]?.headers.find(({ key }) => key === 'Content-Security-Policy')?.value
 
 const REPORT = 'reportRefusedByHeaders'
 
@@ -27,6 +34,14 @@ async function listenForRefusals(context: BrowserContext, refused: string[]) {
   }, REPORT)
 }
 
+/** A page that a test answers itself, with page.route, would otherwise be without the policy. */
+function listenForOpenPages(context: BrowserContext, address: string, open: string[]) {
+  context.on('response', (answer) => {
+    const isPage = answer.request().isNavigationRequest() && answer.url().startsWith(address)
+    if (isPage && answer.headers()['content-security-policy'] !== POLICY) open.push(answer.url())
+  })
+}
+
 /** An answer from a tab means that everything it said before has arrived. A tab that is leaving has said it. */
 async function waitForAnswer(page: Page) {
   try {
@@ -39,11 +54,13 @@ async function waitForAnswer(page: Page) {
 
 export const test = base.extend<Fixtures>({
   expectConsoleError: [
-    async ({ context }, use) => {
+    async ({ context, baseURL }, use) => {
+      const open: string[] = []
       const refused: string[] = []
       const errors: string[] = []
       const expected: string[] = []
       await listenForRefusals(context, refused)
+      listenForOpenPages(context, baseURL ?? '', open)
       context.on('console', (message) => {
         if (message.type() === 'error') errors.push(`${message.text()} (${message.location().url})`)
       })
@@ -56,6 +73,7 @@ export const test = base.extend<Fixtures>({
 
       await Promise.all(context.pages().map(waitForAnswer))
       expect(refused, 'refused because of the security headers in firebase.json').toEqual([])
+      expect(open, 'pages that came without the policy in firebase.test.json').toEqual([])
       const isExpected = (error: string) => expected.some((part) => error.includes(part))
       expect(
         errors.filter((error) => !isExpected(error)),

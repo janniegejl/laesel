@@ -98,7 +98,8 @@ describeFixture('tests-policy', testsPolicy, {
     ),
     4,
   ),
-  'playwright.config.ts': [3, 4],
+  // The first is that testDir is missing.
+  'playwright.config.ts': [1, 3, 4],
   'package.json': [2],
   'tests/__snapshots__/old.test.ts.snap': [0],
   // The sixth test is one too many.
@@ -111,12 +112,14 @@ describeFixture('tests-policy-guard', testsPolicy, {
   'tests/browser/library.spec.ts': [2],
   'tests/browser/loaded.spec.ts': [3],
   'tests/browser/helper.ts': [1],
-  'tests/browser/fixtures.ts': [4],
+  'tests/browser/fixtures.ts': [3, 5, 5, 6, 7, 8],
   'tests/browser/bypass.spec.ts': [3, 4, 4],
   'tests/browser/context.spec.ts': [3, 4, 7, 7, 8],
   'tests/components/browser.test.ts': [1],
   'src/reexport.ts': [1],
-  'playwright.config.ts': [1, 4],
+  'src/settings.ts': [1, 2],
+  'package.json': [4],
+  'playwright.config.ts': [1, 4, 4],
 })
 
 describeFixture('public-content', publicContent, {

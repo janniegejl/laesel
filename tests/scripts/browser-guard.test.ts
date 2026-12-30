@@ -24,6 +24,11 @@ const openPopup = (page: string) =>
   `const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { window.open('${page}') })])
    await popup.waitForLoadState()`
 
+/** The page itself, but with other headers than the server's. */
+const answerWith = (headers: string) =>
+  `await page.route('**/inline', (route) => route.fulfill({ contentType: 'text/html', body: '<p>', ${headers} }))
+   await page.goto('/inline')`
+
 /** What each small test does. All of them must fail, apart from those that are `calm`. */
 const TRIALS = {
   inline: open('/inline'),
@@ -31,6 +36,18 @@ const TRIALS = {
   console: open('/console'),
   rejection: open('/rejection'),
   popup: `${open('/calm')}\n${openPopup('/hidden')}`,
+  // The tab is busy for a moment, so its error only counts when that very tab is waited for.
+  'second tab': `${open('/calm')}
+    const other = await page.context().newPage()
+    await other.goto('/calm')
+    await other.evaluate((busyUntil) => {
+      setTimeout(() => {
+        while (Date.now() < busyUntil);
+        console.error('on the last line')
+      })
+    }, Date.now() + 300)`,
+  'no policy': answerWith('headers: {}'),
+  'open policy': answerWith(`headers: { 'Content-Security-Policy': "default-src * 'unsafe-inline'" }`),
   excused: `expectConsoleError('Content Security Policy')\n${open('/inline')}`,
   missing: `expectConsoleError('it never comes')\n${open('/calm')}`,
   empty: `expectConsoleError('')\n${open('/console')}`,
@@ -51,15 +68,19 @@ test('${name}', async ({ page${body.includes('expectConsoleError') ? ', expectCo
 })`
 
 interface Report {
+  /** What stopped the file itself from being read. */
+  errors: { message: string }[]
   suites: { specs: { title: string; tests: { results: { errors: { message: string }[] }[] }[] }[] }[]
 }
+
+const POLICY = "default-src 'none'; script-src 'self'; img-src data:"
 
 const server = createServer(({ url = '' }, answer) => {
   const path = new URL(url, 'http://localhost').pathname
   const isScript = path.endsWith('.js')
   answer.writeHead(200, {
     'Content-Type': isScript ? 'text/javascript' : 'text/html',
-    'Content-Security-Policy': "default-src 'none'; script-src 'self'; img-src data:",
+    'Content-Security-Policy': POLICY,
   })
   // The icon stops the browser from asking for one, which would be refused.
   const page = `<!doctype html><link rel="icon" href="data:," />${PAGES[path] ?? ''}`
@@ -75,6 +96,9 @@ beforeAll(async () => {
   const { port } = server.address() as AddressInfo
   const root = createProject({
     'package.json': '{ "type": "module" }',
+    'firebase.test.json': JSON.stringify({
+      hosting: { headers: [{ source: '**', headers: [{ key: 'Content-Security-Policy', value: POLICY }] }] },
+    }),
     'playwright.config.ts': `export default { workers: 1, use: { baseURL: 'http://127.0.0.1:${port}' } }`,
     'guard.spec.ts': `import { test } from './fixtures'\n${Object.entries(TRIALS).map(asTest).join('\n')}`,
   })
@@ -83,7 +107,8 @@ beforeAll(async () => {
   const program = join('node_modules', '@playwright', 'test', 'cli.js')
   const { stdout, stderr } = await run(root, [program, 'test', '--reporter=json'])
   if (!stdout.startsWith('{')) throw new Error(stderr)
-  const { suites } = JSON.parse(stdout) as Report
+  const { suites, errors: problems } = JSON.parse(stdout) as Report
+  expect(problems).toEqual([])
   for (const { title, tests } of suites.flatMap(({ specs }) => specs)) {
     const errors = tests.flatMap(({ results }) => results.flatMap((found) => found.errors))
     reasons.set(title, stripVTControlCharacters(errors.map(({ message }) => message).join('\n')))
@@ -107,6 +132,12 @@ it('fails when the headers refuse something, also when the code hides it or it i
 it('fails on an error in the console, and on one that nobody caught', () => {
   expect(because('console')).toContain('said aloud')
   expect(because('rejection')).toContain('nobody caught it')
+  expect(because('second tab')).toContain('on the last line')
+})
+
+it('fails when a page comes without the policy of the project', () => {
+  expect(because('no policy')).toContain('without the policy in firebase.test.json')
+  expect(because('open policy')).toContain('without the policy in firebase.test.json')
 })
 
 it('only excuses an error that is named, and never a refusal', () => {

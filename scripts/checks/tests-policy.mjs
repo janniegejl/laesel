@@ -18,8 +18,10 @@ const CONFIG_FILE = /^(vitest|vite|playwright)\.[\w.-]*$/
 const BROWSER_CONFIG = /^playwright\.[\w.-]*$/
 /** What a config file needs from the library. Neither can open a page. */
 const FOR_CONFIG = ['defineConfig', 'devices']
-/** Switches the security headers off, or opens a page the guard does not see. */
-const AROUND_GUARD = ['bypassCSP', 'newContext', 'newCDPSession']
+/** Switches the security headers off. Refused in all code, as a config can get it from anywhere. In two parts, so this file may name it. */
+const NO_HEADERS = ['bypass', 'setBypass', 'Page.setBypass'].map((start) => `${start}CSP`)
+/** Opens a page the guard does not see. */
+const AROUND_GUARD = [...NO_HEADERS, 'newContext', 'newCDPSession']
 /** The ways to the same from inside a browser test: browser.newPage(), and playwright.chromium. */
 const AROUND_GUARD_IN_TESTS = [...AROUND_GUARD, 'browser', 'playwright']
 const CODE = /\.[cm]?[jt]sx?$/
@@ -117,9 +119,13 @@ function checkLibrary(source) {
   return found
 }
 
+function forbiddenIn({ fileName }) {
+  if (fileName.startsWith(BROWSER_TESTS)) return AROUND_GUARD_IN_TESTS
+  return TEST_FILE.test(fileName) || CONFIG_FILE.test(fileName) ? AROUND_GUARD : NO_HEADERS
+}
+
 function checkGuard(source) {
-  const isBrowserTest = source.fileName.startsWith(BROWSER_TESTS)
-  const forbidden = isBrowserTest ? AROUND_GUARD_IN_TESTS : AROUND_GUARD
+  const forbidden = forbiddenIn(source)
   const found = []
   walk(source, (node) => {
     if (!(ts.isIdentifier(node) || ts.isStringLiteralLike(node)) || !forbidden.includes(node.text)) return
@@ -129,22 +135,70 @@ function checkGuard(source) {
   return found
 }
 
+/** What a statement gives to other files. "*" and "default" are not names a browser test may use. */
+function exportedNames(statement) {
+  if (ts.isExportAssignment(statement)) return ['default']
+  if (ts.isExportDeclaration(statement)) {
+    const { exportClause } = statement
+    return exportClause && ts.isNamedExports(exportClause) ? exportClause.elements.map(({ name }) => name.text) : ['*']
+  }
+  if (!statement.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword)) return []
+  if (!ts.isVariableStatement(statement)) return [statement.name?.text ?? 'default']
+  return statement.declarationList.declarations.map(({ name }) => name.getText())
+}
+
+/** Anything else could be Playwright's own test function under another name. */
+function checkExports(source) {
+  if (source.fileName !== GUARD) return []
+  return source.statements
+    .filter((statement) => exportedNames(statement).some((name) => !['test', 'expect'].includes(name)))
+    .map((node) => ({ source, node, message: `${GUARD} må kun give "test" og "expect" videre.` }))
+}
+
+/** The rules here only look in one folder, so Playwright may not find tests anywhere else. */
+function checkFolder(source) {
+  if (!BROWSER_CONFIG.test(source.fileName)) return []
+  const folders = []
+  walk(source, (node) => {
+    if (ts.isObjectLiteralElementLike(node) && node.name?.text === 'testDir') folders.push(node)
+  })
+  const isRight = ({ initializer }) =>
+    initializer && ts.isStringLiteralLike(initializer) && `${initializer.text}/` === BROWSER_TESTS
+  const wrong = folders.length === 0 ? [source] : folders.filter((node) => !isRight(node))
+  return wrong.map((node) => ({ source, node, message: "Skriv testDir: 'tests/browser' og ikke andre mapper." }))
+}
+
 const asFinding = ({ source, node, message }) => ({
   file: source.fileName,
   line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
   message,
 })
 
-async function checkScripts(root, files) {
+/** The texts in a value from a JSON file, however deep they stand. */
+const textsIn = (value) => (value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : [value])
+
+/** A name of our own for Playwright, such as #browser, would not be seen in the files that use it. */
+function checkOwnNames(text) {
+  return textsIn(JSON.parse(text).imports)
+    .filter((target) => BROWSER_LIBRARY.test(target))
+    .map((target) => ({
+      file: 'package.json',
+      line: lineOf(text, text.lastIndexOf(`"${target}"`)),
+      message: `Giv ikke ${target} et andet navn under "imports". Så kan kontrollen ikke se, hvor det bruges.`,
+    }))
+}
+
+async function checkPackage(root, files) {
   if (!files.includes('package.json')) return []
   const text = await readText(root, 'package.json')
-  return [...text.matchAll(/--(retry|retries|repeat-each|pass-with-no-tests|passWithNoTests|update-snapshots)\b/g)].map(
-    (match) => ({
-      file: 'package.json',
-      line: lineOf(text, match.index),
-      message: `"${match[0]}" kan få fejlede eller manglende tests til at se grønne ud. Fjern det.`,
-    }),
-  )
+  const repeating = [
+    ...text.matchAll(/--(retry|retries|repeat-each|pass-with-no-tests|passWithNoTests|update-snapshots)\b/g),
+  ].map((match) => ({
+    file: 'package.json',
+    line: lineOf(text, match.index),
+    message: `"${match[0]}" kan få fejlede eller manglende tests til at se grønne ud. Fjern det.`,
+  }))
+  return [...repeating, ...checkOwnNames(text)]
 }
 
 export async function run({ root }) {
@@ -159,7 +213,12 @@ export async function run({ root }) {
       .filter(({ message }) => message),
   )
   const browser = sources.filter(({ fileName }) => fileName.startsWith(BROWSER_TESTS))
-  const unguarded = [...all.flatMap(checkLibrary), ...sources.flatMap(checkGuard)]
+  const unguarded = [
+    ...all.flatMap(checkLibrary),
+    ...all.flatMap(checkGuard),
+    ...all.flatMap(checkExports),
+    ...all.flatMap(checkFolder),
+  ]
   const snapshots = files
     .filter((file) => /(^|\/)__snapshots__\/|\.snap$|-snapshots\//.test(file))
     .map((file) => ({
@@ -169,6 +228,6 @@ export async function run({ root }) {
   return [
     ...[...forbidden, ...unguarded, ...checkBrowserTests(browser)].map(asFinding),
     ...snapshots,
-    ...(await checkScripts(root, files)),
+    ...(await checkPackage(root, files)),
   ]
 }
