@@ -128,6 +128,26 @@ Prøvet 2026-12-30 på Mac'en fra forsøgene nedenfor:
 | SIGTERM til alle programmerne på én gang, tre gange (efterligner, at Mac'en slukkes; ikke prøvet med en rigtig nedlukning) | Det nyeste er tabt, den sidst gemte kopi findes, starter uden oprydning |
 | Fra gemt `.vue`-fil til opdateret side i Chromium, fem gange | 189-195 ms |
 
+## Spærringer prøvet med en bevidst fejl
+
+Prøvet 2026-12-30 på Mac'en i en klon af projektet, én fejl ad gangen. Intet blev pushet eller udgivet: Spærringen ved push og vagten foran Claude fik kun den tekst, som Git og Claude ville have givet dem.
+
+| Fejl | Stoppet af |
+|---|---|
+| Opdigtet nøgle i en fil | Nøgler i filerne |
+| Test, der springes over | Regler for koden |
+| Kontrol slået fra i en fil | Kontroller slået fra |
+| En pakke til AI, og et kald til en AI-tjeneste | Ingen AI i appen |
+| Rå HTML på en side | Regler for koden |
+| En farve uden for designet | Farver |
+| Appen bruger en skitse | Regler for koden |
+| Et trin i et workflow uden fast version | Workflows, sikkerhed |
+| Alle må læse alle bøger i `firestore.rules` | 148 røde tests af adgangsreglerne |
+| En fil med hemmelige indstillinger, og en nøgle i et commit | Spærring ved commit |
+| Push til `main`, og et tag, der starter med `v` | Spærring ved push. Et push til en anden branch slipper igennem, som det skal |
+| Claude kører `firebase deploy`, pusher til `main`, bruger `--no-verify` eller `gh pr merge --admin` | `guard.mjs` |
+| Claude laver en release med `gh release create` | Ikke afvist, for `/udgiv` bruger den. Indstillingerne siger, at Claude skal spørge først |
+
 ## Prøver, der mangler
 
 Skriv dato og resultat her, når de er taget. Hvad der skal ske, står i de to dokumenter.
