@@ -32,7 +32,7 @@
 ## Opdateringer
 
 - **Appens pakker:** Dependabot samler nye versioner i én pull request om måneden. Den ændrer aldrig en beskyttet fil.
-- **Actions i workflows og værktøjerne til kontrollerne:** Lars gør det selv hvert kvartal i en almindelig pull request, som Jannie godkender. Så er der altid en forfatter, der ikke selv kan godkende. Se versionerne på hver actions side under Releases, og skriv det fulde nummer på commit'et.
+- **Actions i workflows og værktøjerne til kontrollerne:** Lars gør det selv hvert kvartal i en almindelig pull request, som Jannie godkender. Så er der altid en forfatter, der ikke selv kan godkende. Se versionerne på hver actions side under Releases, og skriv det fulde nummer på commit'et. Værktøjernes nye versioner skrives både i `package.json` (med `npm install`), i `scripts/check-tools.json` og, for dem uden for npm, i `scripts/tools.json`.
 - **Sikkerhedshuller:** GitHub viser en advarsel under "Security and quality", og `npm run check` bliver rød ved alvorlige huller i pakkerne. Vent ikke på næste måned.
 
 ## Kontroller på GitHub
@@ -52,6 +52,7 @@
 - **Et accepteret fund i SonarQube** skrives i `sonar-accepted.json` med regel, fil, besked og grund. Filen er beskyttet. To ens fund skal stå der to gange.
 - **Låsene i workflows** (`workflow-locks`): Kun jobbet, der udgiver, må bede Google om adgang. De tre workflows, der udgiver, kalder `deploy.yml` på `main` hos repoets ejer. `pull_request_target` og `workflow_run` er forbudt, og intet gemmes mellem kørsler.
 - **Hvor pakkerne kommer fra** (`packages`): Hver pakke i `package-lock.json` skal hentes fra npm under sit eget navn og sin egen version og have en kontrolsum. Fire pakker må ligge under et andet navn, og de står i kontrollen. `package.json` må kun have kendte felter og bestemte versioner. På GitHub kører den, før noget installeres. `.npmrc` får desuden npm selv til at afvise alt andet end npm.
+- **Versionerne af værktøjerne til kontrollerne** står i `scripts/check-tools.json`, som er beskyttet. `packages` sammenligner dem med `package.json` og `package-lock.json`. `package.json` er ikke selv beskyttet, så en ny pakke til appen kræver ikke Lars.
 - **Indstillinger til værktøjerne** (`settings-files`): ESLint, Prettier, Vite, Vitest, Playwright og TypeScript har hver sin fil i roden. Kontrollerne giver værktøjet filen ved navn, og en ekstra fil af samme slags afvises overalt i projektet. Ellers kunne `src/eslint.config.js` slå reglerne fra.
 - **Beskyttede filer** står i `scripts/protected-files.json` og i `.github/CODEOWNERS`. En test fejler, hvis de er forskellige, eller hvis en ny indstillingsfil i roden mangler.
 - **To undtagelser i `.github/zizmor.yml`:** `deploy.yml` kaldes på `main` og ikke på et fast nummer, for andet afviser Google. Og `./` bruges i stedet for `$/`, til `actionlint` kender `$/`.

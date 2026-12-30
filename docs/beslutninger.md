@@ -95,6 +95,7 @@ Mere om kontrollerne og målingerne står i [kontroller.md](kontroller.md).
 - **Intet gemmes mellem kørsler på GitHub,** heller ikke pakkerne. En branch kunne ellers lægge noget, som næste udgivelse brugte. Det koster cirka et minut pr. kørsel (anslået).
 - **Pakkernes egne installationsprogrammer køres ikke** på GitHub (`npm ci --ignore-scripts`). Læsel virker uden dem.
 - **`main` kontrolleres som en del af QA-kørslen,** så kontrollerne ikke kører to gange. Alle kontroller køres igen før hver udgivelse, også ved en tilbagerulning.
+- **`package.json` er ikke beskyttet,** så en ny pakke ikke kræver Lars. Til gengæld er versionerne af værktøjerne til kontrollerne låst i `scripts/check-tools.json`. Det koster, at en ny version af dem altid kræver Lars.
 - **Kun det, der har været i QA, kan komme i produktion.** `deploy.yml` ser efter kørslen af `qa.yml` for netop det commit. Skridt undervejs i en pull request kan ikke udgives, og derfor er squash og rebase slået fra.
 - **En udgivelse uden et beskyttet miljø stoppes.** GitHub ville ellers selv lave miljøet uden godkendelse.
 

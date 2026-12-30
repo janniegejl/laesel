@@ -111,11 +111,15 @@ describe('all-checks', () => {
 })
 
 describe('dependabot.yml', () => {
-  const { updates } = parse(read('.github/dependabot.yml')) as { updates: { 'package-ecosystem': string }[] }
+  const { updates } = parse(read('.github/dependabot.yml')) as {
+    updates: { 'package-ecosystem': string; ignore: { 'dependency-name': string }[] }[]
+  }
 
   // Its pull requests belong to nobody, so the owner could approve what her own Claude has added to one.
   it('never changes a protected file', () => {
     expect(updates.map((update) => update['package-ecosystem'])).toEqual(['npm'])
+    const tools = Object.keys(JSON.parse(read('scripts/check-tools.json')) as object)
+    expect(updates[0]?.ignore.map((entry) => entry['dependency-name'])).toEqual(tools)
   })
 })
 
@@ -138,7 +142,7 @@ describe('protected files', () => {
   })
 
   it('include every settings file at the top, unless it is left open on purpose', async () => {
-    const open = ['.prettierignore', 'index.html', 'package-lock.json']
+    const open = ['.prettierignore', 'index.html', 'package-lock.json', 'package.json']
     const files = ((await listFiles(repo)) as string[]).filter((file) => !file.includes('/') && !file.endsWith('.md'))
     expect(files.filter((file) => !open.includes(file) && !patterns.includes(`/${file}`))).toEqual([])
   })

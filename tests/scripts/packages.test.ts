@@ -26,7 +26,9 @@ function createWithVue({
 }
 
 const check = async (changes?: Parameters<typeof createWithVue>[0]) =>
-  (await packages({ root: createWithVue(changes) })).map(({ message }: { message: string }) => message).join('\n')
+  (await packages({ root: createWithVue(changes), tools: new Map() }))
+    .map(({ message }: { message: string }) => message)
+    .join('\n')
 
 describe('packages', () => {
   it('accepts the real list and an ordinary package', async () => {
@@ -75,7 +77,17 @@ describe('packages', () => {
   it('refuses the other kind of list, which npm would use instead', async () => {
     const root = createWithVue()
     write(root, 'npm-shrinkwrap.json', '{}')
-    expect(await packages({ root })).toMatchObject([{ file: 'npm-shrinkwrap.json' }])
+    expect(await packages({ root, tools: new Map() })).toMatchObject([{ file: 'npm-shrinkwrap.json' }])
+  })
+
+  it('holds the check tools at the version in the protected file, in both lists', async () => {
+    const tools = new Map([['vue', '3.5.48']])
+    const own = { dependencies: {}, devDependencies: { vue: '3.5.48' } }
+    expect(await packages({ root: createWithVue({ own }), tools })).toEqual([])
+    const older = { ...vue, version: '3.5.47', resolved: vue.resolved.replace('48', '47') }
+    for (const changes of [{ own: { devDependencies: { vue: '3.5.47' } } }, { own, entry: older }, { own: {} }]) {
+      expect(await packages({ root: createWithVue(changes), tools })).toMatchObject([{ file: 'package.json' }])
+    }
   })
 
   it('leaves npm itself only the registry', () => {

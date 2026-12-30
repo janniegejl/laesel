@@ -1,6 +1,6 @@
 // The packages must be the ones their names say, from npm's own registry. On GitHub this runs before anything is
 // installed, so it may only use what Node has itself.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -47,6 +47,20 @@ function checkLockFile({ lockfileVersion, packages }) {
     .map(([path, problem]) => `${path} ${problem}. Slet ændringen i filen, og hent pakken igen med npm install.`)
 }
 
+/** What checks, builds and publishes the app is changed by a person, who writes the new version here first. */
+const TOOLS = new Map(Object.entries(JSON.parse(readFileSync(new URL('../check-tools.json', import.meta.url), 'utf8'))))
+
+function checkTools({ devDependencies = {} }, { packages = {} }, tools) {
+  return [...tools]
+    .filter(([name, version]) =>
+      [devDependencies[name], packages[`node_modules/${name}`]?.version].some((at) => at !== version),
+    )
+    .map(
+      ([name, version]) =>
+        `${name} skal være version ${version} både her og i ${LOCK}. Den er et værktøj til kontrollerne, og en ny version kræver, at Lars retter scripts/check-tools.json.`,
+    )
+}
+
 function checkPackageFile({ dependencies, devDependencies, ...others }) {
   const unknown = Object.keys(others).filter((name) => !FIELDS.includes(name))
   const versions = Object.entries({ ...dependencies, ...devDependencies })
@@ -56,11 +70,14 @@ function checkPackageFile({ dependencies, devDependencies, ...others }) {
   return [...fields, ...versions]
 }
 
-export async function run({ root }) {
+export async function run({ root, tools = TOOLS }) {
   const at = (file, messages) => messages.map((message) => ({ file, message }))
+  const manifest = await readJson(root, 'package.json')
+  const lock = await readJson(root, LOCK)
   return [
     ...at(OTHER_LOCK, existsSync(join(root, OTHER_LOCK)) ? [`Filen gælder i stedet for ${LOCK}. Slet den.`] : []),
-    ...at('package.json', checkPackageFile(await readJson(root, 'package.json'))),
-    ...at(LOCK, checkLockFile(await readJson(root, LOCK))),
+    ...at('package.json', checkPackageFile(manifest)),
+    ...at('package.json', checkTools(manifest, lock, tools)),
+    ...at(LOCK, checkLockFile(lock)),
   ]
 }

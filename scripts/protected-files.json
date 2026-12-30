@@ -16,7 +16,6 @@
   "/tsconfig.app.json",
   "/tsconfig.base.json",
   "/tsconfig.node.json",
-  "/package.json",
   "/.npmrc",
   "/.node-version",
   "/.gitignore",

@@ -14,3 +14,25 @@ updates:
     groups:
       packages:
         patterns: ['*']
+    # The check tools, whose versions stand in scripts/check-tools.json.
+    ignore:
+      - dependency-name: '@axe-core/playwright'
+      - dependency-name: '@firebase/rules-unit-testing'
+      - dependency-name: '@playwright/test'
+      - dependency-name: '@vitejs/plugin-vue'
+      - dependency-name: '@vitest/coverage-v8'
+      - dependency-name: '@vue/test-utils'
+      - dependency-name: 'eslint'
+      - dependency-name: 'eslint-plugin-boundaries'
+      - dependency-name: 'eslint-plugin-sonarjs'
+      - dependency-name: 'eslint-plugin-vue'
+      - dependency-name: 'firebase-tools'
+      - dependency-name: 'happy-dom'
+      - dependency-name: 'prettier'
+      - dependency-name: 'typescript'
+      - dependency-name: 'typescript-eslint'
+      - dependency-name: 'vite'
+      - dependency-name: 'vitest'
+      - dependency-name: 'vue-eslint-parser'
+      - dependency-name: 'vue-tsc'
+      - dependency-name: 'yaml'

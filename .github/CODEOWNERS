@@ -18,7 +18,6 @@
 /tsconfig.app.json          @larsbaunwall
 /tsconfig.base.json         @larsbaunwall
 /tsconfig.node.json         @larsbaunwall
-/package.json               @larsbaunwall
 /.npmrc                     @larsbaunwall
 /.node-version              @larsbaunwall
 /.gitignore                 @larsbaunwall
