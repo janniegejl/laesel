@@ -16,6 +16,7 @@ const garden: StoredBook = {
   status: 'read',
   started: '2026-01-02',
   finished: '2026-02-10',
+  rating: 4,
   pages: 312,
   review: 'God.',
   coverImage: 'forsider/haven.jpg',
@@ -92,9 +93,12 @@ describe('only what she changed is sent', () => {
     await field(form, 'Forfatter').setValue('')
     await field(form, 'Antal sider').setValue('')
     await field(form, 'Færdig').setValue('')
+    await form.get('input[type="radio"][value="0"]').setValue()
     // Nothing but spaces is as empty as it was.
     await field(form, 'Land').setValue('  ')
-    expect(await save(form)).toStrictEqual([{ author: undefined, pages: undefined, finished: undefined }])
+    expect(await save(form)).toStrictEqual([
+      { author: undefined, rating: undefined, pages: undefined, finished: undefined },
+    ])
   })
 
   it('keeps a genre in her own words until she chooses another', async () => {
@@ -158,12 +162,56 @@ describe('dates', () => {
   })
 })
 
+describe('dates she has not chosen', () => {
+  const half = { value: { badInput: true }, configurable: true }
+
+  it('do not take the place of a year that the form cannot show', async () => {
+    const form = open({ ...garden, started: '2026' })
+    await field(form, 'Status').setValue('reading')
+    expect(await save(form)).toStrictEqual([{ status: 'reading' }])
+  })
+
+  it('go away again with the status that brought them, unless she has written them herself', async () => {
+    const form = open({ id: 'fyret', title: 'Fyret', status: 'read' })
+    await field(form, 'Status').setValue('reading')
+    expect(valueOf(form, 'Startet')).toBe(today)
+    await field(form, 'Status').setValue('read')
+    await field(form, 'Status').setValue('want')
+    await field(form, 'Status').setValue('read')
+    expect(await save(form)).toStrictEqual([{}])
+
+    await field(form, 'Status').setValue('reading')
+    await field(form, 'Startet').setValue('2026-12-01')
+    await field(form, 'Status').setValue('want')
+    expect(valueOf(form, 'Startet')).toBe('2026-12-01')
+  })
+
+  it('are not left empty after leaving in the middle of writing one', async () => {
+    const form = open(garden)
+    await field(form, 'Færdig').setValue('')
+    Object.defineProperty(field(form, 'Færdig').element, 'validity', half)
+    const [isDirty, draft] = leave(form)
+    expect(isDirty).toBe(true)
+    expect(await save(open(garden, draft))).toStrictEqual([{}])
+  })
+
+  it('are not taken as empty after looking at another status in the middle of writing one', async () => {
+    const form = open(garden)
+    await field(form, 'Færdig').setValue('')
+    Object.defineProperty(field(form, 'Færdig').element, 'validity', half)
+    await field(form, 'Status').setValue('want')
+    await field(form, 'Status').setValue('reading')
+    expect(await save(form)).toEqual([])
+    expect(errors(form)).toEqual(['Skriv hele datoen, eller ryd feltet.'])
+  })
+})
+
 describe('what cannot be saved is told and never changed', () => {
   it.each([
     ['312,5', 'Skriv et helt tal, fx 320.'],
     ['-3', 'Skriv et helt tal, fx 320.'],
     ['abc', 'Skriv et helt tal, fx 320.'],
-    ['100001', 'Tallet må højst være 100.000.'],
+    ['100001', 'Antal sider må højst være 100.000.'],
   ])('%s pages', async (typed, message) => {
     const form = open(garden)
     await field(form, 'Antal sider').setValue(typed)

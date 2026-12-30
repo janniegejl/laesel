@@ -90,7 +90,7 @@ export const bookForm = {
       case 'not-a-whole-number':
         return 'Skriv et helt tal, fx 320.'
       case 'too-high':
-        return `Tallet må højst være ${inDanish(problem.limit)}.`
+        return `${label} må højst være ${inDanish(problem.limit)}.`
       case 'too-long':
         return `${label} må højst fylde ${inDanish(problem.limit)} tegn. Du har skrevet ${inDanish(problem.length)}.`
       case 'unfinished-date':

@@ -199,7 +199,7 @@ export function changesToSave(form: FormToCheck): Partial<StoredBook> {
     color: ifTouched('color', textOf(values.color)),
     motif: ifTouched('motif', values.motif === 'auto' ? undefined : values.motif),
     status: values.status,
-    rating: ifTouched('rating', values.rating),
+    rating: ifTouched('rating', values.rating || undefined),
     isFavorite: ifTouched('isFavorite', values.isFavorite),
     isAudiobook: ifTouched('isAudiobook', values.isAudiobook),
     isBookClub: ifTouched('isBookClub', values.isBookClub),

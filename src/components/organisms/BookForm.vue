@@ -72,9 +72,10 @@ const form = useTemplateRef<HTMLFormElement>('form')
 const inputOf = (field: FormField) => form.value?.elements.namedItem(field) as HTMLInputElement | null
 
 /** Dates that are only half written. The browser gives them as empty, so they would be deleted without a word. */
+const DATES = ['started', 'finished'] as const
 const unfinished = ref<FormField[]>([])
 function lookAtDates() {
-  unfinished.value = (['started', 'finished'] as const).filter((field) => inputOf(field)?.validity.badInput)
+  unfinished.value = DATES.filter((field) => inputOf(field)?.validity.badInput)
 }
 
 const formToCheck = computed(() => ({ values: values.value, book: stored.value, today: props.today }))
@@ -119,11 +120,28 @@ async function submit() {
   first.scrollIntoView({ block: 'center' })
 }
 
-/** The dates are not cleared here for a book that is only wished for, so she can change her mind until she saves. */
+/** The dates that came with a status and not from her, so they go away with it again. */
+const filledIn = new Set<(typeof DATES)[number]>()
+function fillIn(field: (typeof DATES)[number]) {
+  values.value[field] = props.today
+  filledIn.add(field)
+}
+function writeDate(field: (typeof DATES)[number]) {
+  filledIn.delete(field)
+  lookAtDates()
+}
+/** Her own dates are not cleared here for a book that is only wished for, so she can change her mind until she saves. */
 function dateNewStatus() {
-  const { status, started, finished, knowsOnlyYear } = values.value
-  if (status === 'reading' && !started) values.value.started = props.today
-  if (status === 'read' && !finished && !knowsOnlyYear) values.value.finished = props.today
+  lookAtDates()
+  filledIn.forEach((field) => (values.value[field] = ''))
+  filledIn.clear()
+  const { status, started, knowsOnlyYear } = values.value
+  if (status === stored.value?.status) return
+  const isEmpty = (field: (typeof DATES)[number]) => !values.value[field] && !unfinished.value.includes(field)
+  // The field looks empty when only the year is known, and that year must stay.
+  const hasHiddenYear = stored.value?.started && started === before.value.started
+  if (status === 'reading' && isEmpty('started') && !hasHiddenYear) fillIn('started')
+  if (status === 'read' && isEmpty('finished') && !knowsOnlyYear) fillIn('finished')
 }
 
 async function switchYear() {
@@ -134,14 +152,22 @@ async function switchYear() {
   // Someone who only knows the year did not begin a new book today.
   if (!knowsOnlyYear && !stored.value && started === props.today) values.value.started = ''
   checked.value.delete('finished')
+  filledIn.delete('finished')
   await nextTick()
   lookAtDates()
   inputOf('finished')?.focus()
 }
 
 const cancel = () => {
+  lookAtDates()
   const now = currentDraft()
-  emit('cancel', isDraftDirty(now), now)
+  // What stands in a half written date cannot be read, so the draft has the date from before instead of an empty one.
+  if (unfinished.value.includes('started')) now.values.started = now.before.started
+  if (unfinished.value.includes('finished')) {
+    now.values.finished = now.before.finished
+    now.values.knowsOnlyYear = now.before.knowsOnlyYear
+  }
+  emit('cancel', isDraftDirty(now) || unfinished.value.length > 0, now)
 }
 defineExpose({ cancel })
 
@@ -267,7 +293,8 @@ const look = computed(() => coverLook(preview.value))
     </div>
     <SelectField v-model="values.genre" :label="texts.genre" :options="genres" />
 
-    <template v-if="values.status !== 'want'">
+    <!-- Hidden and not taken away, so a half written date is still known when it is shown again. -->
+    <div v-show="values.status !== 'want'" class="dates">
       <div class="two">
         <TextField
           v-model="values.started"
@@ -276,7 +303,7 @@ const look = computed(() => coverLook(preview.value))
           max="9999-12-31"
           :label="texts.started"
           :error="errorOf('started')"
-          @input="lookAtDates"
+          @input="writeDate('started')"
           @blur="checkDates"
         />
         <TextField
@@ -289,14 +316,14 @@ const look = computed(() => coverLook(preview.value))
           autocomplete="off"
           :label="texts.finished"
           :error="errorOf('finished')"
-          @input="lookAtDates"
+          @input="writeDate('finished')"
           @blur="checkDates"
         />
       </div>
       <button type="button" class="switch" @click="switchYear">
         {{ values.knowsOnlyYear ? texts.wholeDate : texts.onlyYear }}
       </button>
-    </template>
+    </div>
 
     <TextField
       v-model="values.summary"
@@ -358,6 +385,11 @@ const look = computed(() => coverLook(preview.value))
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--space-12);
+}
+
+.dates {
+  display: grid;
+  gap: var(--space-14);
 }
 
 .look {
