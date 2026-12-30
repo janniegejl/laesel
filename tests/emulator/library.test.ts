@@ -348,8 +348,8 @@ describe('without a connection', () => {
     await signIn(email, PASSWORD)
     await eventually(() =>
       expect(error.value).toEqual([
-        { kind: 'not-loaded', collection: 'books' },
-        { kind: 'not-loaded', collection: 'dogEars' },
+        { kind: 'not-loaded', collection: 'books', isWaiting: false },
+        { kind: 'not-loaded', collection: 'dogEars', isWaiting: false },
       ]),
     )
     expect(loaded.value).toBe(false)

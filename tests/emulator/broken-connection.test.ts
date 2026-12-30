@@ -28,5 +28,5 @@ it('says so when the database has broken down, and still lets go of the books at
   expect([books.value, error.value, hasUnsavedChanges.value]).toEqual([[], null, false])
   await signUpNew()
   expect(loaded.value).toBe(false)
-  expect(error.value).toContainEqual({ kind: 'not-loaded', collection: 'books' })
+  expect(error.value).toContainEqual({ kind: 'not-loaded', collection: 'books', isWaiting: false })
 })

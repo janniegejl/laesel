@@ -26,8 +26,11 @@ type ListName = 'books' | 'dogEars'
 
 /** What the user has to be told. It names the place and never what stands there. */
 export type LibraryProblem =
-  /** There is no connection, or access was refused. What is shown is not everything. */
-  | { kind: 'not-loaded'; collection: ListName }
+  /**
+   * What is shown is not everything. `isWaiting`: nothing has been heard yet, so it can still be on its way over a
+   * slow connection. Otherwise there is no connection, or access was refused.
+   */
+  | { kind: 'not-loaded'; collection: ListName; isWaiting: boolean }
   /** This one does not look like a book or a dog-ear and is left out. */
   | { kind: 'unreadable'; collection: ListName; id: string }
   /** The server refused the last change of this book, so it is as it was before. */
@@ -66,11 +69,13 @@ interface ListState {
   isLoaded: boolean
   /** Known to be without an answer from the server, and not only waiting for it. */
   isUnavailable: boolean
+  /** Firestore has told something about the list, if only that it has no answer from the server. */
+  isHeard: boolean
   /** Firestore tells nothing more about this list. Only loading the page again helps. */
   hasStopped: boolean
 }
-const newState = (): ListState => ({ isLoaded: false, isUnavailable: false, hasStopped: false })
-const stopped = (): ListState => ({ isLoaded: false, isUnavailable: true, hasStopped: true })
+const newState = (): ListState => ({ isLoaded: false, isUnavailable: false, isHeard: false, hasStopped: false })
+const stopped = (): ListState => ({ isLoaded: false, isUnavailable: true, isHeard: true, hasStopped: true })
 const lists = reactive({ books: newState(), dogEars: newState() })
 
 /** One call to change something. It belongs to a user, as the answer can come after another has signed in. */
@@ -98,9 +103,10 @@ const error = computed<readonly LibraryProblem[] | null>(() => {
 })
 
 function problemsOf(name: ListName, items: Items<unknown>): LibraryProblem[] {
+  const { isUnavailable, isHeard } = lists[name]
   const unreadable = [...items].filter(([, item]) => item === null)
   return [
-    ...(lists[name].isUnavailable ? [{ kind: 'not-loaded', collection: name } as const] : []),
+    ...(isUnavailable ? [{ kind: 'not-loaded', collection: name, isWaiting: !isHeard } as const] : []),
     ...unreadable.map(([id]) => ({ kind: 'unreadable', collection: name, id }) as const),
   ]
 }
@@ -145,6 +151,7 @@ function follow<Item extends { id: string }>(
     collection(connect().database, 'users', uid, name),
     { includeMetadataChanges: true },
     (snapshot) => {
+      state.isHeard = true
       const changed = new Set(snapshot.docChanges().map((change) => change.doc.id))
       // Often it only tells that something is saved. The size differs when an addition was refused at once.
       if (changed.size > 0 || snapshot.size !== items.value.size) {

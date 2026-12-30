@@ -78,8 +78,8 @@ it('takes no more changes when Firestore no longer tells what the server has', a
   await enableNetwork(connect().database)
   await eventually(() =>
     expect(error.value).toEqual([
-      { kind: 'not-loaded', collection: 'books' },
-      { kind: 'not-loaded', collection: 'dogEars' },
+      { kind: 'not-loaded', collection: 'books', isWaiting: false },
+      { kind: 'not-loaded', collection: 'dogEars', isWaiting: false },
     ]),
   )
   const changes = [

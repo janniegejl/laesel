@@ -351,7 +351,7 @@ describe('what she is writing', () => {
   })
 
   it('is asked about before the page is loaded again, and is in the form when she stays', async () => {
-    library.error.value = [{ kind: 'not-loaded', collection: 'books' }]
+    library.error.value = [{ kind: 'not-loaded', collection: 'books', isWaiting: false }]
     await write('a', 'En lang tanke')
     await press('Annullér')
     await press('Genindlæs siden')
@@ -473,7 +473,7 @@ describe('pages', () => {
   })
 
   it('have the place for problems before the problems, or a screen reader would not read them', async () => {
-    library.error.value = [{ kind: 'not-loaded', collection: 'books' }]
+    library.error.value = [{ kind: 'not-loaded', collection: 'books', isWaiting: false }]
     user.value = { uid: 'bo', email: 'bo@example.com' }
     await nextTick()
     expect(app.get('.notices').text()).toBe('')
@@ -483,7 +483,7 @@ describe('pages', () => {
 
   it('load again when she asks for it', async () => {
     const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
-    library.error.value = [{ kind: 'not-loaded', collection: 'books' }]
+    library.error.value = [{ kind: 'not-loaded', collection: 'books', isWaiting: false }]
     await settle()
     await press('Genindlæs siden')
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())

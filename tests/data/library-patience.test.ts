@@ -2,15 +2,17 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 type Listener = (snapshot: object) => void
-const { listeners, broken } = vi.hoisted(() => ({
+const { listeners, stops, broken } = vi.hoisted(() => ({
   listeners: new Map<string, Listener>(),
+  stops: new Map<string, () => void>(),
   broken: { isBroken: false },
 }))
 vi.mock('firebase/firestore', () => ({
   collection: (_: unknown, __: string, ___: string, name: string) => name,
-  onSnapshot: (name: string, _: unknown, listener: Listener) => {
+  onSnapshot: (name: string, _: unknown, listener: Listener, stop: () => void) => {
     if (broken.isBroken) throw new Error('Firestore has been terminated')
     listeners.set(name, listener)
+    stops.set(name, stop)
     return () => listeners.delete(name)
   },
 }))
@@ -28,6 +30,8 @@ const { error, loaded } = useLibrary()
 const answer = (name: string, fromCache: boolean) =>
   listeners.get(name)?.({ docs: [], size: 0, docChanges: () => [], metadata: { fromCache } })
 const missing = () => (error.value ?? []).map((problem) => ('collection' in problem ? problem.collection : ''))
+/** Whether each list that is missing can still be on its way. */
+const waiting = () => (error.value ?? []).map((problem) => problem.kind === 'not-loaded' && problem.isWaiting)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -42,7 +46,10 @@ it('says so after 8 seconds when nothing at all has been heard, and takes it bac
   vi.advanceTimersByTime(7900)
   expect(missing()).toEqual([])
   vi.advanceTimersByTime(100)
-  expect(missing()).toEqual(['books', 'dogEars'])
+  expect([missing(), waiting()]).toEqual([
+    ['books', 'dogEars'],
+    [true, true],
+  ])
   answer('books', false)
   expect(missing()).toEqual(['dogEars'])
   answer('dogEars', false)
@@ -57,7 +64,21 @@ it('says so 2 seconds after Firestore has only shown what it had itself, however
   answer('dogEars', true)
   expect(missing()).toEqual([])
   vi.advanceTimersByTime(500)
-  expect(missing()).toEqual(['dogEars'])
+  expect([missing(), waiting()]).toEqual([['dogEars'], [false]])
+})
+
+it('no longer calls it waiting when Firestore says that it has no answer, or gives up', () => {
+  vi.advanceTimersByTime(8000)
+  answer('books', true)
+  expect([missing(), waiting()]).toEqual([
+    ['books', 'dogEars'],
+    [false, true],
+  ])
+  stops.get('dogEars')?.()
+  expect([missing(), waiting()]).toEqual([
+    ['books', 'dogEars'],
+    [false, false],
+  ])
 })
 
 it('says nothing when everything has come, also after a pause in the connection', () => {
@@ -81,7 +102,10 @@ it('keeps no clock running for the next user when Firestore has broken down', ()
   user.value = null
   broken.isBroken = true
   user.value = { uid: 'anna' }
-  expect(missing()).toEqual(['books', 'dogEars'])
+  expect([missing(), waiting()]).toEqual([
+    ['books', 'dogEars'],
+    [false, false],
+  ])
   broken.isBroken = false
   vi.advanceTimersByTime(5000)
   user.value = { uid: 'bo' }

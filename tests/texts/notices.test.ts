@@ -12,8 +12,8 @@ it('has nothing to say without problems', () => {
 it('says each kind once, however many there are', () => {
   const notices = noticesOf(
     [
-      { kind: 'not-loaded', collection: 'books' },
-      { kind: 'not-loaded', collection: 'dogEars' },
+      { kind: 'not-loaded', collection: 'books', isWaiting: false },
+      { kind: 'not-loaded', collection: 'dogEars', isWaiting: false },
       { kind: 'unreadable', collection: 'books', id: 'x' },
       { kind: 'unreadable', collection: 'dogEars', id: 'y' },
       { kind: 'unsent' },
