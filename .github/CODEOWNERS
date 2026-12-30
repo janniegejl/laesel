@@ -8,6 +8,7 @@
 /CLAUDE.md                  @larsbaunwall
 /.githooks/                 @larsbaunwall
 /eslint/                    @larsbaunwall
+/.prettierrc.json           @larsbaunwall
 /eslint.config.js           @larsbaunwall
 /eslint.fast.config.js      @larsbaunwall
 /vitest.config.ts           @larsbaunwall

@@ -12,9 +12,11 @@ const FIVE_MINUTES = 300_000
 /** Tests in these folders run in the projects "emulator" and "emulator-alone" in vitest.config.ts. */
 export const EMULATOR_TESTS = ['tests/rules', 'tests/security', 'tests/emulator']
 
+// Every tool gets its settings by name. Left alone, it may find another file that nobody has approved.
 const vitest = (projects, workers, args) => [
   join('node_modules', 'vitest', 'vitest.mjs'),
   'run',
+  '--config=vitest.config.ts',
   ...projects.map((name) => `--project=${name}`),
   `--maxWorkers=${workers}`,
   ...args,
@@ -43,7 +45,7 @@ function typeErrors(result, config) {
 
 export async function format() {
   const program = join('node_modules', 'prettier', 'bin', 'prettier.cjs')
-  const result = await node([program, '--list-different', '.'])
+  const result = await node([program, '--config=.prettierrc.json', '--no-editorconfig', '--list-different', '.'])
   const files = result.stdout.split('\n').filter(Boolean)
   // 1 is files that look different. Everything else than 0 and 1 means that a file could not be read.
   if (result.problem || result.code > 1 || (!result.ok && files.length === 0)) {
@@ -59,7 +61,8 @@ export async function format() {
 
 export async function lint() {
   const program = join('node_modules', 'eslint', 'bin', 'eslint.js')
-  const result = await node([program, '.', '--no-inline-config', '--max-warnings=0', '--format=json'])
+  const settings = ['--config=eslint.config.js', '--no-inline-config', '--max-warnings=0']
+  const result = await node([program, '.', ...settings, '--format=json'])
   // 0 is no errors and 1 is errors in the code. Everything else means ESLint itself stopped.
   if (result.problem || result.code > 1)
     return { findings: [failed('eslint.config.js', 'ESLint kunne ikke køre.', result)] }
@@ -215,7 +218,7 @@ export async function browser() {
   }
   const built = await buildFor('e2e', 'dist-e2e')
   if (built.findings.length > 0) return built
-  const command = [join('node_modules', '@playwright', 'test', 'cli.js'), 'test']
+  const command = [join('node_modules', '@playwright', 'test', 'cli.js'), 'test', '--config=playwright.config.ts']
   const options = ['--forbid-only', '--retries=0', '--reporter=json']
   const result = await node(withEmulators('auth,firestore,hosting', [...command, ...options]), {
     timeout: FIVE_MINUTES,
@@ -263,6 +266,7 @@ export const build = () => buildFor('production', 'dist')
 
 async function buildFor(mode, folder) {
   const program = join('node_modules', 'vite', 'bin', 'vite.js')
-  const result = await node([program, 'build', '--mode', mode, '--outDir', folder, '--emptyOutDir'])
+  const settings = ['--config', 'vite.config.ts', '--mode', mode]
+  const result = await node([program, 'build', ...settings, '--outDir', folder, '--emptyOutDir'])
   return { findings: result.ok ? [] : [failed('vite.config.ts', `Appen kan ikke bygges (${mode}).`, result)] }
 }

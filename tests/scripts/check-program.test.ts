@@ -329,6 +329,33 @@ describe.concurrent('the pinned tools', () => {
   })
 })
 
+// Each tool looks for its settings itself, and would rather take these than the protected ones.
+describe.concurrent('a second settings file', () => {
+  const right = "throw new Error('the right settings')\n"
+
+  it.each([
+    [
+      'eslint',
+      'no-var',
+      {
+        'eslint.config.js': "export default [{ files: ['src/**'], rules: { 'no-var': 'error' } }]\n",
+        'src/eslint.config.js': 'export default [{}]\n',
+        'src/a.js': 'var a = 1\n',
+      },
+    ],
+    ['build', 'the right settings', { 'vite.config.ts': right, 'vite.config.js': 'export default {}\n' }],
+    [
+      'format',
+      'src/a.js',
+      { '.prettierrc.json': '{ "semi": false }\n', 'src/.prettierrc': '{ "semi": true }\n', 'src/a.js': 'a();\n' },
+    ],
+  ])('is not used by the step %s', async (name, expected, files) => {
+    const root = createCheckedProject({ 'index.html': '<!doctype html>', ...files })
+    const { step } = await runSteps(root, name)
+    expect(JSON.stringify(step.findings)).toContain(expected)
+  })
+})
+
 describe.concurrent('running tests', () => {
   const config = `export default { test: { projects: [
     { test: { name: 'unit', include: ['tests/*.test.js'] } },
@@ -339,7 +366,7 @@ describe.concurrent('running tests', () => {
   const passing = "import { expect, it } from 'vitest'\nit('works', () => { expect(1).toBe(1) })\n"
 
   function createTested(test: string) {
-    const root = createCheckedProject({ 'vitest.config.mjs': config, 'src/data/a.js': '', 'tests/a.test.js': test })
+    const root = createCheckedProject({ 'vitest.config.ts': config, 'src/data/a.js': '', 'tests/a.test.js': test })
     git(root, 'add', '.')
     git(root, 'commit', '-q', '-m', 'test')
     return root
@@ -392,7 +419,7 @@ describe.concurrent('running tests', () => {
   it('runs the tests with emulators together with the others, so their coverage counts', async () => {
     const root = createCheckedProject(
       {
-        'vitest.config.mjs': config,
+        'vitest.config.ts': config,
         'src/data/a.js': `export function save() {\n${"  console.log('saved')\n".repeat(9)}}\n`,
         'tests/a.test.js': passing,
       },
@@ -472,7 +499,7 @@ describe.concurrent('what a red test says', () => {
   const page = `<form>\n${'  <div class="field"><label>Titel</label></div>\n'.repeat(300)}</form>`
 
   async function outputOf(files: Record<string, string>) {
-    const root = createCheckedProject({ 'vitest.config.mjs': config, 'src/data/a.js': '', ...files })
+    const root = createCheckedProject({ 'vitest.config.ts': config, 'src/data/a.js': '', ...files })
     const { stdout } = await run(root, ['scripts/check.mjs', '--quick', '--only=tests'])
     const saved = join(root, '.cache', 'red-tests.txt')
     return { root, stdout, saved: existsSync(saved) ? readFileSync(saved, 'utf8') : '' }
@@ -537,7 +564,7 @@ describe.concurrent('the tests of the check program', () => {
   /** Only this step, so the whole check can run in no time. */
   function createWithScripts() {
     const root = createCheckedProject({
-      'vitest.config.mjs':
+      'vitest.config.ts':
         "export default { test: { projects: [{ test: { name: 'scripts', include: ['tests/scripts/**'] } }] } }\n",
       'src/a.ts': '',
       'tests/scripts/a.test.js': passing,
@@ -688,6 +715,7 @@ describe('the step browser', () => {
         'index.html': '<script type="module" src="/src/main.js"></script>',
         'src/main.js': "document.title = import.meta.env.MODE === 'e2e' ? 'for tests' : 'for users'\n",
         'dist/index.html': 'for users',
+        'vite.config.ts': 'export default {}',
         'tests/browser/a.spec.ts': '',
       },
       [],
@@ -708,7 +736,9 @@ describe('the step browser', () => {
     const steps = "[{ name: 'browser', label: 'Browser', folders: ['tests/browser'], run: browser }]"
     write(root, 'scripts/lib/steps.mjs', `import { browser } from './code-steps.mjs'\nexport const STEPS = ${steps}\n`)
     const { messages } = await runSteps(root, 'browser')
-    expect(messages).toMatch(/dist-e2e \| true \| false \| --only=auth,firestore,hosting -- .*cli\.js test/)
+    expect(messages).toMatch(
+      /dist-e2e \| true \| false \| --only=auth,firestore,hosting -- .*cli\.js test --config=playwright\.config\.ts /,
+    )
     expect(readFileSync(join(root, 'dist', 'index.html'), 'utf8')).toBe('for users')
 
     const real = readFileSync(join(root, 'firebase.json'), 'utf8')

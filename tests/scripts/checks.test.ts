@@ -7,9 +7,10 @@ import { run as ignoredFiles } from '../../scripts/checks/ignored-files.mjs'
 import { run as licenses } from '../../scripts/checks/licenses.mjs'
 import { run as noAi } from '../../scripts/checks/no-ai.mjs'
 import { run as publicContent } from '../../scripts/checks/public-content.mjs'
+import { run as settingsFiles } from '../../scripts/checks/settings-files.mjs'
 import { run as suppressions } from '../../scripts/checks/suppressions.mjs'
 import { run as testsPolicy } from '../../scripts/checks/tests-policy.mjs'
-import { createFromFixture, createOrdinary, createProject, git, removeProjects, write } from './project'
+import { createFromFixture, createOrdinary, createProject, git, removeProjects, repo, write } from './project'
 
 interface Finding {
   file: string
@@ -54,6 +55,34 @@ describeFixture('colors', colors, {
   [atom('AfterStar.vue')]: [2, 8],
   [atom('AfterMask.vue')]: [5],
   [atom('GradientEnd.vue')]: [2],
+})
+
+describe('settings-files', () => {
+  it.each([
+    'eslint.config.mjs',
+    'src/eslint.config.js',
+    'tests/.eslintrc.json',
+    'vite.config.js',
+    'tests/vitest.config.ts',
+    'vitest.workspace.ts',
+    'playwright-ct.config.ts',
+    'src/postcss.config.cjs',
+    'src/.prettierrc',
+    '.editorconfig',
+    'src/tsconfig.json',
+    'src/package.json',
+    'sub/.npmrc',
+    'actionlint.yaml',
+  ])('refuses %s', async (file) => {
+    const root = createOrdinary()
+    write(root, file, '')
+    expect(await settingsFiles({ root })).toMatchObject([{ file }])
+  })
+
+  it('accepts ordinary code and the files the project has', async () => {
+    expect(await settingsFiles({ root: createOrdinary() })).toEqual([])
+    expect(await settingsFiles({ root: repo })).toEqual([])
+  })
 })
 
 describeFixture('suppressions', suppressions, {

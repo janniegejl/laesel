@@ -138,7 +138,7 @@ describe('protected files', () => {
   })
 
   it('include every settings file at the top, unless it is left open on purpose', async () => {
-    const open = ['.prettierignore', '.prettierrc.json', 'index.html', 'package-lock.json']
+    const open = ['.prettierignore', 'index.html', 'package-lock.json']
     const files = ((await listFiles(repo)) as string[]).filter((file) => !file.includes('/') && !file.endsWith('.md'))
     expect(files.filter((file) => !open.includes(file) && !patterns.includes(`/${file}`))).toEqual([])
   })

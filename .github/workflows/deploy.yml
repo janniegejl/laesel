@@ -93,7 +93,7 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node node_modules/vite/bin/vite.js build --mode "$ENVIRONMENT"
+      - run: node node_modules/vite/bin/vite.js build --config vite.config.ts --mode "$ENVIRONMENT"
         env:
           ENVIRONMENT: ${{ inputs.environment }}
           VITE_APP_VERSION: ${{ inputs.version }}

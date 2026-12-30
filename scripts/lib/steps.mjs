@@ -71,6 +71,7 @@ export const STEPS = [
     folders: ['.github/workflows'],
     run: module('workflow-locks'),
   },
+  { name: 'settings-files', label: 'Indstillinger til værktøjerne', run: module('settings-files') },
   { name: 'packages', label: 'Hvor pakkerne kommer fra', run: module('packages') },
   { name: 'npm-ci', label: 'Pakkelisten', run: lockFile },
 ]

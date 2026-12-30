@@ -6,6 +6,7 @@
   "/CLAUDE.md",
   "/.githooks/",
   "/eslint/",
+  "/.prettierrc.json",
   "/eslint.config.js",
   "/eslint.fast.config.js",
   "/vitest.config.ts",
