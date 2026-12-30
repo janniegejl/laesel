@@ -41,7 +41,7 @@ I koden står en værdi, der hedder `apiKey`. Den er med vilje offentlig og er i
 
 - **Hver bruger kan kun se sine egne bøger.** Reglerne ligger i databasen, og de bliver prøvet, hver gang noget skal på.
 - **En bruger kan tage sine data med** under Din konto med "Gem en kopi".
-- **En bruger kan slette alt** under Din konto med "Slet min konto". Det kan ikke fortrydes.
+- **En bruger kan slette alt** under Din konto med "Slet min konto". Det kan ikke fortrydes. Luk Læsel på andre enheder først, for en åben side kan nå at gemme noget i op til en time efter.
 - **Skriver nogen til dig og vil have deres data slettet eller udleveret,** så vis dem de to steder. Send ikke deres data gennem Claude.
 
 Som ejer kan du åbne databasen hos Google og se alt. Gør det kun, hvis du er nødt til det, og aldrig af nysgerrighed.

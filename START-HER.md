@@ -8,6 +8,8 @@ Du laver om på Læsel ved at skrive til Claude på almindeligt dansk. Claude sk
 - **Claude-appen** og et abonnement, hvor Claude Code er med, for eksempel Pro. [Hent den til Mac](https://code.claude.com/docs/en/desktop-quickstart), og log ind.
 - **Projektets adresse på GitHub.** Den får du af Lars, når projektet ligger klar.
 
+Der mangler nok et par programmer på Mac'en, blandt andet Node og Git. Claude siger hvilke og hjælper dig. Du må også gerne tage det første stykke sammen med Lars.
+
 En GitHub-konto kan vente. Den skal først bruges, når dine ændringer skal ud af din Mac, og den sætter du og Lars op sammen.
 
 ## Første gang
@@ -16,7 +18,7 @@ Det meste er ventetid, mens der bliver hentet.
 
 1. **Åbn Claude-appen,** og tryk på fanen **Code**.
 2. **Vælg mappen.** Under skrivefeltet vælger du din Mac under **Local**. Tryk på feltet med mappen, vælg **Open folder…**, og lav en ny mappe, der hedder `laesel`. Læg den i din hjemmemappe og ikke på skrivebordet eller i Dokumenter, som kan være i iCloud. Ser du **Worktree** i samme række, så lad det være slået fra.
-3. **Vælg Auto** i samme række. Så spørger Claude ikke om lov til hvert lille skridt. Kan **Auto** ikke vælges, så tag **Accept edits**.
+3. **Vælg Auto** i samme række. Så spørger Claude ikke om lov til hvert lille skridt. Kan **Auto** ikke vælges, så tag **Accept edits**. Så bliver du spurgt oftere. Er du i tvivl om et spørgsmål, så tryk nej, og skriv: "Hvad betyder det, du spurgte om?"
 4. **Skriv denne besked,** og sæt adressen ind:
 
    ```text
@@ -25,7 +27,7 @@ Det meste er ventetid, mens der bliver hentet.
    Fortæl mig, hvad du vil hente, og vent på mit ja. Start til sidst appen, og vis mig, hvordan jeg logger ind på den.
    ```
 
-5. **Hjælp til undervejs.** Mac'en kan spørge, om noget må installeres. Din Mac-kode skriver du kun i Mac'ens eget vindue og aldrig til Claude.
+5. **Hjælp til undervejs.** Mac'en kan spørge, om noget må installeres. Din Mac-kode skriver du kun i Mac'ens eget vindue og aldrig til Claude. Skriver Claude, at noget med GitHub eller `gh` mangler, så er det i orden nu. Det kommer, når du får din konto.
 
 **Det virkede,** når du ser en reol med opdigtede bøger. De ligger kun på din Mac, så du kan slette og rode, alt det du vil.
 
@@ -50,7 +52,10 @@ Se på den. Skriv, hvad du synes: "lidt mindre igen", "ja, sådan" eller "jeg ha
 - Om du kommer til at ødelægge noget. Det, du laver på din Mac, rører ikke andre. Der skal et ja fra dig til, før det kommer videre, og et tryk mere, før rigtige brugere får det.
 - At skrive rigtigt. Halve sætninger, stavefejl og billeder er fint.
 
-**Kun én ting skal du huske:** Skriv aldrig en adgangskode eller en nøgle til Claude.
+## To ting skal du huske
+
+- **Skriv aldrig en adgangskode eller en nøgle til Claude.**
+- **Læg aldrig rigtige bøger, private billeder eller links til dine artifacts i projektet.** Det er eller bliver offentligt.
 
 ## Når du vil vide mere
 
