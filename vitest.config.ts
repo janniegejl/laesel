@@ -83,6 +83,7 @@ export default defineConfig({
           fileParallelism: false,
           // The slowest take 5 s on a quiet machine. A test that is given up goes on and disturbs the next.
           testTimeout: 120_000,
+          hookTimeout: 120_000,
         },
       },
     ],
