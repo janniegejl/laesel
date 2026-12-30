@@ -110,9 +110,10 @@ export async function openBook(page: Page, title: string) {
   await settle()
 }
 /** The name of a filter is followed by how many books it finds. */
-export async function filterBy(page: Page, name: string) {
-  await press(page, namesOf(page, 'button').find((one) => one.startsWith(name)) ?? name)
-}
+const fullName = (page: Page, name: string) => namesOf(page, 'button').find((one) => one.startsWith(name)) ?? name
+export const filterBy = (page: Page, name: string) => press(page, fullName(page, name))
+export const isChosen = (page: Page, name: string) =>
+  get(page, 'button', fullName(page, name)).attributes('aria-pressed') === 'true'
 export const giveHeart = (page: Page, title: string) => press(page, bookshelf.book.heart(title))
 
 /** The message at the bottom of the page, or of the dialog that is open. */

@@ -23,6 +23,7 @@ import {
   get,
   giveHeart,
   has,
+  isChosen,
   keyboard,
   messagesOn,
   openBook,
@@ -115,9 +116,12 @@ describe('the shelf', () => {
     expect(app.text()).toContain(libraryProblems.unreadable(1))
   })
 
-  it('sends only the heart, whatever else it shows of the book', async () => {
+  it.each(['read', 'reading'] as const)('sends only the heart of a book with the status %s', async (status) => {
+    startWith([{ ...garden, status }])
+    await settle()
     await giveHeart(app, HAVEN)
-    expect(calls.updateBook).toHaveBeenCalledWith('a', { isFavorite: true })
+    expect(calls.updateBook).toHaveBeenCalledExactlyOnceWith('a', { isFavorite: true })
+    expect(isFormOpen()).toBe(false)
   })
 
   it('takes a deleted book away, and gives the keyboard to Fortryd and then to the restored book', async () => {
@@ -195,6 +199,7 @@ describe('what she has searched for and chosen', () => {
   it('is gone when she follows the link to the page she is on', async () => {
     await fill(app, texts.search.label, HAVEN)
     await filterBy(app, texts.status.want)
+    expect(isChosen(app, texts.status.want)).toBe(true)
     expect(booksOn(app)).toEqual([])
     await press(app, texts.menu.bookshelf, 'link')
     expect(valueOf(app, texts.search.label)).toBe('')

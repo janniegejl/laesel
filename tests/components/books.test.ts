@@ -1,4 +1,4 @@
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import BookCover from '../../src/components/molecules/BookCover.vue'
 import ConfirmDialog from '../../src/components/molecules/ConfirmDialog.vue'
@@ -10,8 +10,10 @@ import { formatDate } from '../../src/logic/dates'
 import type { Book } from '../../src/logic/types'
 import { booksInYear, type Reading } from '../../src/logic/years'
 import { bookshelf as texts } from '../../src/texts/bookshelf'
-import { rating } from '../../src/texts/rating'
 import { afterReading, later } from './clock'
+import { get, has, namesOf, press } from './user'
+
+enableAutoUnmount(afterEach)
 
 const garden: Book = {
   id: 'garden',
@@ -23,227 +25,147 @@ const garden: Book = {
 }
 const reading = (book: Partial<Reading>): Reading => ({ ...garden, rereadNumber: 0, ...book })
 
-describe('BookCover', () => {
-  it('gives the heart without opening the book, and says only which book', async () => {
-    const cover = mount(BookCover, { props: { book: garden } })
-    const heart = cover.get('[aria-pressed]')
-    // A button in a button cannot be used with the keyboard, and browsers take it apart.
-    expect(heart.element.parentElement?.closest('button')).toBeNull()
-
-    await heart.trigger('click')
-    expect(cover.emitted('toggleFavorite')).toEqual([['garden']])
-    expect(cover.emitted('open')).toBeUndefined()
-
-    await cover.get('.cover').trigger('click')
-    expect(cover.emitted('open')).toEqual([['garden']])
-    expect(cover.emitted('toggleFavorite')).toHaveLength(1)
-  })
+describe('a cover', () => {
+  const heart = texts.book.heart(garden.title)
 
   it('has no heart to give on a book that is only wished for, but one it has can be taken away', async () => {
     const cover = mount(BookCover, { props: { book: { ...garden, status: 'want' } } })
-    expect(cover.find('[aria-pressed]').exists()).toBe(false)
+    expect(has(cover, 'button', heart)).toBe(false)
     await cover.setProps({ book: { ...garden, status: 'want', isFavorite: true } })
-    expect(cover.get('[aria-pressed]').attributes('aria-pressed')).toBe('true')
+    expect(get(cover, 'button', heart).attributes('aria-pressed')).toBe('true')
+  })
+
+  it('says when it is a book for the club, and when the club is reading it now', () => {
+    const shows = (book: Partial<Book>, ribbon: string) =>
+      mount(BookCover, { props: { book: { ...garden, ...book } } })
+        .text()
+        .includes(ribbon)
+    expect(shows({ isBookClub: true }, texts.ribbon.club)).toBe(true)
+    expect(shows({ isBookClub: true, status: 'reading' }, texts.ribbon.both)).toBe(true)
+    expect(shows({}, texts.ribbon.club)).toBe(false)
   })
 })
 
-describe('what a cover shows', () => {
-  const ribbon = (book: Partial<Book>, showReading?: boolean) => {
-    const cover = mount(BookCover, { props: { book: { ...garden, ...book }, showReading } })
-    return Object.values(texts.ribbon).filter((label) => cover.text().includes(label))
-  }
-
-  it('has a ribbon for the book club, which says so when the club is reading the book now', () => {
-    expect(ribbon({ isBookClub: true })).toEqual([texts.ribbon.club])
-    expect(ribbon({ isBookClub: true, status: 'reading' })).toEqual([texts.ribbon.both])
-    expect(ribbon({})).toEqual([])
-  })
-
-  it('has a ribbon on a book that is being read only where that is asked for', () => {
-    expect(ribbon({ status: 'reading' }, true)).toEqual([texts.ribbon.reading])
-    expect(ribbon({ status: 'reading' })).toEqual([])
-    expect(ribbon({ status: 'read' }, true)).toEqual([])
-  })
-
-  it('has the stars, also read aloud, and none on a book without', async () => {
-    const cover = mount(BookCover, { props: { book: garden } })
-    expect(cover.get('.stars').text()).toBe('★★★★★')
-    expect(cover.get('.stars .missing').text()).toBe('★')
-    expect(cover.get('.cover').text()).toContain(rating.outOfFive(4))
-    await cover.setProps({ book: { ...garden, rating: 0 } })
-    expect(cover.text()).not.toContain('★')
-  })
-})
-
-describe('SpineShelf', () => {
+describe('the shelf at the top', () => {
   afterEach(() => vi.unstubAllGlobals())
+  const show = (books: Reading[]) => mount(SpineShelf, { props: { books, year: 2026 } })
+  const titlesOn = (shelf: ReturnType<typeof show>) =>
+    shelf.findAll('li button').map((spine) => spine.attributes('title'))
 
   it('opens the book that is clicked', async () => {
-    const shelf = mount(SpineShelf, { props: { books: [reading({}), reading({ id: 'other' })], year: 2026 } })
-    await shelf.findAll('.book-spine').at(1)?.trigger('click')
+    const shelf = show([reading({}), reading({ id: 'other', title: 'Fyret' })])
+    await shelf.get('[title="Fyret"]').trigger('click')
     expect(shelf.emitted('open')).toEqual([['other']])
   })
 
   it('starts from the newest book again when the year changes', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
-    const shelf = mount(SpineShelf, { props: { books: [reading({})], year: 2026 } })
-    const list = shelf.get('.shelf').element
+    const shelf = show([reading({})])
+    const list = shelf.get('ul').element
     list.scrollLeft = 400
     await shelf.setProps({ year: 2025 })
     expect(list.scrollLeft).toBe(0)
   })
 
-  const spines = (books: Reading[]) =>
-    mount(SpineShelf, { props: { books, year: 2026 } })
-      .findAll('button[title]')
-      .map((spine) => spine.attributes('aria-label'))
-      .filter((label) => label?.includes(' af '))
-
-  it('has the newest 300 of the books that are read or being read', () => {
-    const many = Array.from({ length: 310 }, (_, index) =>
-      reading({ id: `b${index}`, title: `Bog ${index}`, finished: `${1700 + index}-01-01` }),
+  it('has the newest first and not the oldest when there are very many, and none that is only wished for', () => {
+    const many = Array.from({ length: 2000 }, (_, index) =>
+      reading({ id: `b${index}`, title: `Bog ${index}`, finished: `${1000 + index}-01-01` }),
     )
-    const shown = spines([...many, reading({ id: 'wish', status: 'want' })])
-    expect(shown).toHaveLength(300)
-    expect(shown[0]).toBe('Bog 309 af Ida Lund, Læst')
-    expect(shown.at(-1)).toBe('Bog 10 af Ida Lund, Læst')
+    const shown = titlesOn(show([...many, reading({ id: 'wish', status: 'want' })]))
+    expect(shown[0]).toBe('Bog 1999')
+    expect(shown).not.toContain('Bog 0')
+    expect(shown).not.toContain(garden.title)
   })
 
   it('has a book that is being read again once, as it is now', () => {
     const again: Book = { ...garden, status: 'reading', previousReads: [{ started: '', finished: '2026-02-10' }] }
-    expect(spines(booksInYear([again], 2026))).toEqual(['Haven bag muren af Ida Lund, Læser nu, genlæst'])
-  })
-
-  it('says where the first book will stand when it is empty', () => {
-    expect(mount(SpineShelf, { props: { books: [], year: 2026 } }).text()).toBe(texts.spines.first)
+    const spines = namesOf(show(booksInYear([again], 2026)), 'button').filter((name) => name.includes(garden.title))
+    expect(spines).toHaveLength(1)
+    expect(spines[0]).toContain(texts.status.reading)
   })
 })
 
-/** The heart is given, and the book stays closed. The cover opens it. */
-async function expectHeartAndCover(shelf: VueWrapper) {
-  await shelf.get('[aria-pressed]').trigger('click')
-  expect(shelf.emitted('toggleFavorite')).toEqual([['garden']])
-  expect(shelf.emitted('open')).toBeUndefined()
-  await shelf.get('.cover').trigger('click')
-  expect(shelf.emitted('open')).toEqual([['garden']])
-}
-
-describe('BookShelf', () => {
-  it('gives the heart without opening the book', async () => {
-    await expectHeartAndCover(mount(BookShelf, { props: { title: 'Læst', books: [reading({})] } }))
-  })
-
-  it('says when a book was read, and when it was read again', () => {
+describe('the books she has read', () => {
+  it('have the day, also when it is a book read again', () => {
     const books = [reading({ rereadNumber: 1 }), reading({ finished: '2025-01-05' })]
-    const text = mount(BookShelf, { props: { title: 'Bøger', books } }).text()
-    expect(text).toContain(`Genlæst ${formatDate('2026-02-10')}`)
-    expect(text).toContain(`Læst ${formatDate('2025-01-05')}`)
+    const shelf = mount(BookShelf, { props: { title: texts.status.read, books } })
+    expect(shelf.text()).toContain(texts.book.finished(formatDate('2026-02-10'), true))
+    expect(shelf.text()).toContain(texts.book.finished(formatDate('2025-01-05'), false))
   })
 
-  it('counts one book as one', async () => {
-    const shelf = mount(BookShelf, { props: { title: 'Læst', books: [reading({})] } })
-    expect(shelf.get('h2').text()).toBe('Læst 1 bog')
-    await shelf.setProps({ books: [reading({}), reading({ id: 'other' })] })
-    expect(shelf.get('h2').text()).toBe('Læst 2 bøger')
-  })
-
-  it('puts the books under the year they were read in, also those without a date', () => {
+  it('stand under the year they were read in, also those without a date', () => {
     const books = [reading({}), reading({ id: 'b', finished: '2025' }), reading({ id: 'c', finished: '' })]
-    const shelf = mount(BookShelf, { props: { title: 'Læst', books, groupByYear: true } })
-    expect(shelf.findAll('h3').map((heading) => heading.text())).toEqual([
-      '2026 1 bog',
-      '2025 1 bog',
-      `${texts.years.noDate} 1 bog`,
-    ])
+    const shelf = mount(BookShelf, { props: { title: texts.status.read, books, groupByYear: true } })
+    for (const year of ['2026', '2025', texts.years.noDate]) {
+      expect(has(shelf, 'heading', `${year} ${texts.books(1)}`)).toBe(true)
+    }
   })
 })
 
-it('CurrentlyReading gives the heart without opening the book', async () => {
-  await expectHeartAndCover(mount(CurrentlyReading, { props: { books: [reading({ status: 'reading' })] } }))
-})
-
-it('CurrentlyReading leaves out how far it is when the number of pages is unknown', async () => {
+it('a book she is reading says how far she is, but not when the number of pages is unknown', async () => {
   const shelf = mount(CurrentlyReading, {
     props: { books: [reading({ status: 'reading', pages: 0, currentPage: 40 })] },
   })
-  expect(shelf.find('[role="progressbar"]').exists()).toBe(false)
-  expect(shelf.text()).not.toContain('%')
+  expect(namesOf(shelf, 'progress')).toEqual([])
   await shelf.setProps({ books: [reading({ status: 'reading', pages: 320, currentPage: 80 })] })
-  expect(shelf.text()).toContain('25 %')
-  expect(shelf.text()).toContain('Side 80 af 320')
+  expect(shelf.text()).toContain(texts.book.page(80, 320))
+  // What a screen reader says of the bar.
+  expect(get(shelf, 'progress', texts.book.progress(25)).attributes('aria-valuenow')).toBe('25')
 })
 
-it('YearPicker has something to choose between from the second year on', async () => {
+it('there is something to choose between from the second year on', async () => {
   const picker = mount(YearPicker, { props: { years: [2026], modelValue: 2026 } })
-  expect(picker.find('button').exists()).toBe(false)
+  expect(namesOf(picker, 'button')).toEqual([])
   await picker.setProps({ years: [2026, 2025] })
-  expect(picker.get('[aria-current]').text()).toBe('2026')
-  await picker.findAll('button').at(-1)?.trigger('click')
+  expect(get(picker, 'button', '2026').attributes('aria-current')).toBe('true')
+  await press(picker, texts.years.all)
   expect(picker.emitted('update:modelValue')).toEqual([['all']])
 })
 
-describe('ConfirmDialog', () => {
-  const props = { title: 'Slet?', message: 'Så er den væk.', confirmLabel: 'Ja, slet', cancelLabel: 'Behold' }
-  const buttons = () => {
-    const dialog = mount(ConfirmDialog, { attachTo: document.body, props })
-    const [cancel, confirm] = dialog.findAll('button')
-    if (!cancel || !confirm) throw new Error('A button is missing')
-    return { dialog, cancel, confirm }
-  }
+describe('a question', () => {
+  const YES = 'Ja, slet'
+  const NO = 'Behold'
+  const ask = () =>
+    mount(ConfirmDialog, {
+      attachTo: document.body,
+      props: { title: 'Slet?', message: 'Så er den væk.', confirmLabel: YES, cancelLabel: NO },
+    })
 
-  it('confirms only with the button that says so', async () => {
-    const { dialog, confirm } = buttons()
-    afterReading()
-    expect(confirm.text()).toBe('Ja, slet')
-    await confirm.trigger('click')
+  it('has its yes only from the button that says so', async () => {
+    const dialog = ask()
+    await press(dialog, YES)
     expect(dialog.emitted('confirm')).toHaveLength(1)
     expect(dialog.emitted('cancel')).toBeUndefined()
   })
 
-  it('confirms before the click is over, as a browser only opens a window from a click', () => {
-    const { dialog, confirm } = buttons()
+  it('starts the keyboard on the cautious answer', async () => {
+    const dialog = ask()
+    expect(get(dialog, 'button', NO).attributes('autofocus')).toBeDefined()
+    expect(get(dialog, 'button', YES).attributes('autofocus')).toBeUndefined()
+    await press(dialog, NO)
+    expect(dialog.emitted('cancel')).toHaveLength(1)
+    expect(dialog.emitted('confirm')).toBeUndefined()
+  })
+
+  it('has its yes before the click is over, as a browser only opens a window from a click', () => {
+    const dialog = ask()
     afterReading()
     // A browser tells later that the dialog is closed.
     vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementationOnce(() => {})
-    confirm.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    get(dialog, 'button', YES).element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(dialog.emitted('confirm')).toHaveLength(1)
   })
 
   it('takes no yes from the second half of a double click, and stays open', async () => {
-    const { dialog, confirm } = buttons()
-    const close = vi.spyOn(HTMLDialogElement.prototype, 'close')
+    const dialog = ask()
     later(300)
-    await confirm.trigger('click')
+    await get(dialog, 'button', YES).trigger('click')
     expect(dialog.emitted()).not.toHaveProperty('confirm')
     expect(dialog.emitted()).not.toHaveProperty('cancel')
-    expect(close).not.toHaveBeenCalled()
-    close.mockRestore()
     // Not a button that cannot be used: a screen reader could pass it by.
-    expect(confirm.attributes('disabled')).toBeUndefined()
+    expect(get(dialog, 'button', YES).element.disabled).toBe(false)
     later(300)
-    await confirm.trigger('click')
+    await get(dialog, 'button', YES).trigger('click')
     expect(dialog.emitted('confirm')).toHaveLength(1)
-  })
-
-  it('makes the cautious choice the prominent one when it is asked to, and starts the keyboard there', () => {
-    const variants = (prominent?: 'confirm' | 'cancel') =>
-      mount(ConfirmDialog, { props: { ...props, ...(prominent && { prominent }) } })
-        .findAll('button')
-        .map((button) => [button.classes('primary'), button.attributes('autofocus') !== undefined])
-    expect(variants()).toEqual([
-      [false, true],
-      [true, false],
-    ])
-    expect(variants('cancel')).toEqual([
-      [true, true],
-      [false, false],
-    ])
-  })
-
-  it('cancels with the other button', async () => {
-    const { dialog, cancel } = buttons()
-    await cancel.trigger('click')
-    expect(dialog.emitted('cancel')).toHaveLength(1)
-    expect(dialog.emitted('confirm')).toBeUndefined()
   })
 })

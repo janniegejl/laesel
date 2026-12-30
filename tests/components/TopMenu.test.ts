@@ -2,12 +2,14 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import TopMenu from '../../src/components/organisms/TopMenu.vue'
+import { account } from '../../src/texts/account'
 import { bookshelf as texts } from '../../src/texts/bookshelf'
+import { get, has, keyboard, press } from './user'
 
 const page = { template: '<div />' }
 const items = [
   { label: texts.menu.bookshelf, to: '/' },
-  { label: 'Konto', to: '/konto' },
+  { label: account.link, to: '/konto' },
 ]
 
 let menu: VueWrapper | undefined
@@ -23,39 +25,38 @@ function show() {
   return menu
 }
 
-describe('TopMenu', () => {
+describe('the menu', () => {
   it('is closed by Escape, and the keyboard is on its button again', async () => {
     const mounted = show()
-    const button = mounted.get<HTMLElement>('[aria-expanded]')
-    await button.trigger('click')
-    expect(button.attributes('aria-expanded')).toBe('true')
-    const link = mounted.get<HTMLElement>('nav a')
+    await press(mounted, texts.menu.open)
+    const link = get(mounted, 'link', account.link)
     link.element.focus()
     await link.trigger('keydown', { key: 'Escape' })
-    expect(button.attributes('aria-expanded')).toBe('false')
-    expect(document.activeElement).toBe(button.element)
+    expect(has(mounted, 'button', texts.menu.open)).toBe(true)
+    expect(keyboard()).toBe(texts.menu.open)
   })
 
   it('opens when the icon itself is pressed, although the icon is replaced before the click is over', async () => {
     const mounted = show()
-    const button = mounted.get<HTMLElement>('[aria-expanded]')
+    const button = get(mounted, 'button', texts.menu.open)
     const icon = button.get('svg')
     // A browser lets Vue draw the button again between two listeners.
     button.element.addEventListener('click', () => icon.element.remove())
     await icon.trigger('click')
-    expect(button.attributes('aria-expanded')).toBe('true')
+    expect(has(mounted, 'button', texts.menu.close)).toBe(true)
   })
 
   it('says which page a link leads to, also from the name', async () => {
     const mounted = show()
-    await mounted.findAll('nav a').at(1)?.trigger('click')
-    await mounted.get('h1 a').trigger('click')
+    await press(mounted, account.link, 'link')
+    await press(mounted, texts.menu.home, 'link')
     expect(mounted.emitted('navigate')).toEqual([['/konto'], ['/']])
   })
 
   it.each(['metaKey', 'ctrlKey', 'shiftKey'])('says nothing when %s opens the link in another place', async (key) => {
     const mounted = show()
-    for (const link of mounted.findAll('a')) await link.trigger('click', { [key]: true })
+    await get(mounted, 'link', account.link).trigger('click', { [key]: true })
+    await get(mounted, 'link', texts.menu.home).trigger('click', { [key]: true })
     expect(mounted.emitted('navigate')).toBeUndefined()
   })
 })
