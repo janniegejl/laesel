@@ -50,6 +50,7 @@ import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import GoalCard from '../molecules/GoalCard.vue'
 import LargeQuote from '../organisms/LargeQuote.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
+import YearStacks from '../organisms/YearStacks.vue'
 import TopMenu from '../organisms/TopMenu.vue'
 
 const THEMES = ['light', 'dark'] as const
@@ -493,6 +494,9 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
           <p>{{ texts.spineShelf.about }}</p>
           <TopMenu :items="menuItems" :lead="bookshelf.lead.readThisYear(1)">
             <SpineShelf :books="manyBooks" :year="year" />
+          </TopMenu>
+          <TopMenu :items="menuItems" :lead="bookshelf.lead.readThisYear(1)">
+            <YearStacks :stacks="[{ year: 2025, books: manyBooks.slice(0, 40) }]" />
           </TopMenu>
           <p>{{ texts.spineShelf.emptyAbout }}</p>
           <TopMenu :items="menuItems" :lead="bookshelf.lead.start"><SpineShelf :books="[]" :year="year" /></TopMenu>

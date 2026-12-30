@@ -7,6 +7,8 @@ import AppIcon from '../atoms/AppIcon.vue'
 // For the books that are read. Stands beside their heading, in the slot `actions` of BookShelf, when there are two or
 // more to sort.
 const order = defineModel<SortOrder>({ required: true })
+/** How the shelf at the top is sorted, which the last line of the menu changes. */
+const rainbow = defineModel<boolean>('rainbow', { default: false })
 
 const ORDERS = ['date', 'title', 'author', 'favorite'] as const
 
@@ -14,9 +16,13 @@ const id = useId()
 const isOpen = ref(false)
 const sorting = useTemplateRef('sorting')
 const menuButton = useTemplateRef('menuButton')
-const choices = useTemplateRef<HTMLButtonElement[]>('choices')
+const menu = useTemplateRef('menu')
 
-const moveTo = (index: number) => choices.value?.at(index % ORDERS.length)?.focus({ preventScroll: true })
+/** The orders and then the line about the shelf. */
+const moveTo = (index: number) =>
+  Array.from(menu.value?.querySelectorAll('button') ?? [])
+    .at(index % (ORDERS.length + 1))
+    ?.focus({ preventScroll: true })
 
 async function open() {
   isOpen.value = true
@@ -27,6 +33,11 @@ async function open() {
 function close() {
   isOpen.value = false
   menuButton.value?.focus({ preventScroll: true })
+}
+
+function toggleRainbow() {
+  rainbow.value = !rainbow.value
+  close()
 }
 
 function choose(chosen: SortOrder) {
@@ -77,11 +88,10 @@ onBeforeUnmount(() => document.removeEventListener('click', closeFromOutside))
       >
         {{ texts.sort.orders[order] }}<AppIcon name="chevronDown" :size="18" />
       </button>
-      <div v-if="isOpen" :id="`${id}-menu`" class="menu" role="menu" :aria-labelledby="`${id}-label`">
+      <div v-if="isOpen" :id="`${id}-menu`" ref="menu" class="menu" role="menu" :aria-labelledby="`${id}-label`">
         <button
           v-for="(name, index) in ORDERS"
           :key="name"
-          ref="choices"
           type="button"
           role="menuitemradio"
           tabindex="-1"
@@ -91,12 +101,27 @@ onBeforeUnmount(() => document.removeEventListener('click', closeFromOutside))
         >
           {{ texts.sort.orders[name] }}<AppIcon v-if="name === order" name="check" :size="18" />
         </button>
+        <button
+          type="button"
+          role="menuitem"
+          tabindex="-1"
+          class="shelf-order"
+          @click="toggleRainbow"
+          @keydown="onKey($event, ORDERS.length)"
+        >
+          {{ rainbow ? texts.sort.newestOnShelf : texts.sort.rainbow }}
+        </button>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+.menu .shelf-order {
+  border-top: 1px solid var(--line);
+  white-space: nowrap;
+}
+
 /* Always to the right, also on a line of its own: the menu is wider than its button and reaches out to the left. */
 .sort {
   display: flex;

@@ -7,7 +7,7 @@ import { useBookForm } from '../../composables/useBookForm'
 import { useChosenYear } from '../../composables/useChosenYear'
 import { useCloseWarning } from '../../composables/useCloseWarning'
 import { useKeptDrafts, type KeptDraft } from '../../composables/useKeptDrafts'
-import { useSortOrder } from '../../composables/useSortOrder'
+import { useShelfRainbow, useSortOrder } from '../../composables/useSortOrder'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { useLibrary } from '../../data/library'
@@ -28,6 +28,7 @@ import BookForm from '../organisms/BookForm.vue'
 import BookShelf from '../organisms/BookShelf.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
+import YearStacks from '../organisms/YearStacks.vue'
 import PageLayout from '../templates/PageLayout.vue'
 
 // App.vue makes a new page for each user, so this one belongs to one user from beginning to end.
@@ -55,6 +56,7 @@ watch(
   (chosen) => (chosenYear.value = chosen),
 )
 const order = useSortOrder()
+const isRainbow = useShelfRainbow()
 const view = computed(() =>
   shelfView(books.value, choice.value, { order: order.value, today: today.value, genreNames }),
 )
@@ -192,7 +194,10 @@ async function toggleFavorite(id: string) {
   >
     <template #shelf>
       <!-- An empty shelf says that the first book is missing, which nobody knows before the books are here. -->
-      <SpineShelf v-if="loaded || books.length > 0" :books="view.spines" :year="view.year" @open="edit" />
+      <div v-if="loaded || books.length > 0" class="shelf-row">
+        <SpineShelf class="spines" :books="view.spines" :year="view.year" :is-rainbow="isRainbow" @open="edit" />
+        <YearStacks :stacks="view.stacks" :is-rainbow="isRainbow" @choose="year = $event" />
+      </div>
       <div v-else class="shelf-place" />
     </template>
 
@@ -219,7 +224,9 @@ async function toggleFavorite(id: string) {
           @open="edit"
           @toggle-favorite="toggleFavorite"
         >
-          <template v-if="view.read.length > 1" #actions><SortMenu v-model="order" /></template>
+          <template v-if="view.read.length > 1" #actions
+            ><SortMenu v-model="order" v-model:rainbow="isRainbow"
+          /></template>
           <YearPicker v-if="!view.isSearching" v-model="year" :years="view.years" />
         </BookShelf>
         <BookShelf :title="texts.status.want" :books="view.want" @open="edit" @toggle-favorite="toggleFavorite" />
@@ -259,6 +266,17 @@ async function toggleFavorite(id: string) {
 }
 
 /* As high as the shelf that comes. */
+.shelf-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-24);
+}
+
+.spines {
+  flex: 1;
+  min-width: 0;
+}
+
 .shelf-place {
   height: 230px;
 }
