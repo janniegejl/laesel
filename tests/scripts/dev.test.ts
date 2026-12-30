@@ -383,8 +383,9 @@ describe.concurrent('with-emulators', () => {
     for (const file of ['firebase-emulators', 'java/.sha256']) {
       symlinkSync(join(repo, '.tools', file), join(copy.root, '.tools', file))
     }
+    // It lives a moment after its last words, as Firebase's program may end before it has written them down.
     const script =
-      '#!/bin/sh\ncase "$*" in *-version*) echo \'openjdk version "25.0.1"\' >&2; exit;; esac\necho Failed to init the HTTP server\nexit 1\n'
+      '#!/bin/sh\ncase "$*" in *-version*) echo \'openjdk version "25.0.1"\' >&2; exit;; esac\necho Failed to init the HTTP server\nsleep 1\nexit 1\n'
     writeFileSync(join(java, 'java'), script, { mode: 0o755 })
     const { status, stderr } = await run(copy.root, [program, '--only=firestore', '--', 'node'])
     expect(status).toBe(1)

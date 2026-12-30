@@ -33,6 +33,20 @@ const SAID_OF_IMAGE = new RegExp(
   `^Loading the image '${LOST_CONNECTION}' violates the following Content Security Policy `,
 )
 
+/**
+ * A busy Firestore emulator can forget a connection it has just numbered, and answers "Unknown SID" with status 400.
+ * Firebase opens a new one at once, and the journey itself shows that the books still come. A connection that is
+ * refused from the beginning has no number (SID), and counts.
+ */
+const SAID_OF_CHANNEL = /^Failed to load resource: the server responded with a status of 400 /
+const NUMBERED_CHANNEL =
+  /^http:\/\/127\.0\.0\.1:\d+\/google\.firestore\.v1\.Firestore\/(Listen|Write)\/channel\?(.*&)?SID=[^&]/
+const isForgottenConnection = (text: string, address: string) =>
+  SAID_OF_CHANNEL.test(text) && NUMBERED_CHANNEL.test(address)
+
+/** The checks show only the beginning of an address, and this part is the same every time. */
+const shorten = (address: string) => address.replace(/database=[^&]*&/, '')
+
 const REPORT = 'reportRefusedByHeaders'
 
 /** The events also tell about code that hides the error, which may never reach the console. */
@@ -77,8 +91,9 @@ export const test = base.extend<Fixtures>({
       await listenForRefusals(context, refused)
       listenForOpenPages(context, baseURL ?? '', open)
       context.on('console', (message) => {
-        if (message.type() === 'error' && !SAID_OF_IMAGE.test(message.text()))
-          errors.push(`${message.text()} (${message.location().url})`)
+        const [text, address] = [message.text(), message.location().url]
+        if (message.type() !== 'error' || SAID_OF_IMAGE.test(text) || isForgottenConnection(text, address)) return
+        errors.push(`${text} (${shorten(address)})`)
       })
       context.on('weberror', (error) => errors.push(String(error.error())))
 

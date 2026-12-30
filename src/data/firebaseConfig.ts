@@ -5,8 +5,20 @@ import type { Provider } from '../logic/signInProviders'
 import type { Environment } from './environmentNames'
 
 export const firebaseConfig: Readonly<Record<'qa' | 'production', FirebaseOptions | null>> = {
-  qa: null,
-  production: null,
+  qa: {
+    apiKey: 'AIzaSyBhhMj4WlfHMMUAZeRa3Ghuq7IVxV5SbBo',
+    authDomain: 'laesel-qa.firebaseapp.com',
+    projectId: 'laesel-qa',
+    appId: '1:600967361682:web:c09316189074195872224b',
+    messagingSenderId: '600967361682',
+  },
+  production: {
+    apiKey: 'AIzaSyBBRV97Xxgm7hQ1fVWz2No5y1UjDn5OmJE',
+    authDomain: 'laesel.firebaseapp.com',
+    projectId: 'laesel',
+    appId: '1:1008741500248:web:1c83f09ecc5e401ad3912d',
+    messagingSenderId: '1008741500248',
+  },
 }
 
 /**
@@ -14,8 +26,8 @@ export const firebaseConfig: Readonly<Record<'qa' | 'production', FirebaseOption
  * place to read it. The app does not use it, but a deploy stops if it is not the address that was published to.
  */
 export const addressOf: Readonly<Record<'qa' | 'production', string | null>> = {
-  qa: null,
-  production: null,
+  qa: 'https://laesel-qa.web.app',
+  production: 'https://laesel.web.app',
 }
 
 /**

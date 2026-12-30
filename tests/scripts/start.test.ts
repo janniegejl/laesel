@@ -299,6 +299,10 @@ describe('the locks', () => {
   })
 })
 
+/** The real file as it was before there were projects, so the test holds both before and after the setup. */
+const configWithoutProjects = () =>
+  read(firebase.CONFIG_FILE).replace(/^ {2}(qa|production): (?:\{[\s\S]*?^ {2}\}|'[^']*'),$/gm, '  $1: null,')
+
 const NUMBER = '123456789012'
 const project = (id: string) => ({
   config: {
@@ -314,7 +318,7 @@ const answerFor = (id: string) => ({ ...project(id), type: 'project', number: NU
 
 describe('the Firebase projects', () => {
   it('are written into the real file and read again, one at a time', async () => {
-    const empty = read(firebase.CONFIG_FILE)
+    const empty = configWithoutProjects()
     const one = firebase.writeProject(empty, 'production', project('laesel-prod'))
     const both = firebase.writeProject(one, 'qa', project('laesel-qa'))
     expect(await firebase.readProjects(one)).toEqual({
@@ -612,7 +616,7 @@ describe('who can change Læsel', () => {
 })
 
 describe('Jannie’s connections', () => {
-  const text = firebase.writeProject(read(firebase.CONFIG_FILE), 'qa', project('laesel-qa'))
+  const text = firebase.writeProject(configWithoutProjects(), 'qa', project('laesel-qa'))
   const connect = (answers: string[]) => {
     const fake = createFake({ [`file:${firebase.CONFIG_FILE}`]: text })
     const context = { github: fake.github, me, confirmed: new Set<string>(), terminal: createTerminal(answers) }
