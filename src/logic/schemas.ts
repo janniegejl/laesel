@@ -1,0 +1,100 @@
+// What a book, a dog-ear and the reading goals look like in the database.
+// A field that is not filled in is left out. It is never undefined, which Firestore refuses.
+import { z } from 'zod'
+import { LIMITS } from './limits'
+
+/** Firestore reserves names such as __this__, and the old app kept its other data under "lists". */
+const idSchema = z.string().regex(/^(?!lists$)(?!__.*__$)[\w-]{1,80}$/)
+/** Empty, only a year, or a whole date. */
+const dateSchema = z.string().regex(/^(\d{4}(-\d\d-\d\d)?)?$/)
+const colorSchema = z.string().regex(/^#[0-9a-f]{6}$/i)
+const shortText = z.string().max(LIMITS.shortText)
+const longText = z.string().max(LIMITS.longText)
+const pageCount = z.number().min(0).max(LIMITS.pages)
+const millimetres = z.number().min(0)
+const timestamp = z.number().min(0)
+const ids = z.array(idSchema).max(LIMITS.ids)
+/** What the old app had that this one does not know, as JSON text with the old names. */
+const legacy = z.string().max(LIMITS.legacy)
+
+const optional = z.exactOptional
+
+export const bookSchema = z.strictObject({
+  id: idSchema,
+  title: z.string().min(1).max(LIMITS.title),
+  status: z.enum(['want', 'reading', 'read']),
+  author: optional(shortText),
+  authorGender: optional(z.enum(['woman', 'man', 'both', ''])),
+  country: optional(shortText),
+  genre: optional(
+    z.enum([
+      'novel',
+      'shortStoryCollection',
+      'shortStory',
+      'graphicNovel',
+      'nonfiction',
+      'essays',
+      'memoir',
+      'drama',
+      'childrensBook',
+      'other',
+      '',
+    ]),
+  ),
+  /** The genre in the user's own words, when genre is "other". */
+  customGenre: optional(shortText),
+  rating: optional(z.int().min(0).max(LIMITS.rating)),
+  pages: optional(pageCount),
+  currentPage: optional(pageCount),
+  started: optional(dateSchema),
+  finished: optional(dateSchema),
+  previousReads: optional(
+    z
+      .array(z.strictObject({ started: optional(dateSchema), finished: optional(dateSchema) }))
+      .max(LIMITS.previousReads),
+  ),
+  /** Also read once before the user began to use Læsel. */
+  readBefore: optional(z.boolean()),
+  isFavorite: optional(z.boolean()),
+  isAudiobook: optional(z.boolean()),
+  isBookClub: optional(z.boolean()),
+  summary: optional(longText),
+  review: optional(longText),
+  blurb: optional(longText),
+  companionNotes: optional(longText),
+  companionIds: optional(ids),
+  excludedCompanionIds: optional(ids),
+  /** Empty means that the cover gets its colour from the title and the author. */
+  color: optional(z.union([z.literal(''), colorSchema])),
+  motif: optional(
+    z.enum(['sun', 'rainbow', 'waves', 'mountains', 'dots', 'sprout', 'door', 'moon', 'house', 'none', 'auto']),
+  ),
+  coverImage: optional(shortText),
+  /** Show the drawn cover even though there is a real one. */
+  showDrawnCover: optional(z.boolean()),
+  spineColors: optional(z.strictObject({ text: colorSchema, stripe: colorSchema })),
+  /** Width, height and depth in millimetres. */
+  size: optional(z.strictObject({ w: millimetres, h: millimetres, d: millimetres })),
+  publisher: optional(shortText),
+  published: optional(shortText),
+  isbn: optional(shortText),
+  addedAt: optional(timestamp),
+  legacy: optional(legacy),
+})
+
+export const dogEarSchema = z.strictObject({
+  id: idSchema,
+  bookId: idSchema,
+  kind: z.enum(['quote', 'note', 'character']),
+  characterName: optional(shortText),
+  text: optional(longText),
+  page: optional(pageCount),
+  isFavorite: optional(z.boolean()),
+  addedAt: optional(timestamp),
+  legacy: optional(legacy),
+})
+
+export const goalsSchema = z.strictObject({
+  currentGoal: optional(z.number().min(0)),
+  goalsByYear: optional(z.record(z.string().regex(/^\d{4}$/), z.number().positive())),
+})
