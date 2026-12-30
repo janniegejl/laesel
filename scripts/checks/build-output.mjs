@@ -2,10 +2,14 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 
-const FORBIDDEN = {
+export const FORBIDDEN = {
   'demo-laesel': 'testprojektet til emulatorerne',
   'laesel-emulator-enabled': 'forbindelsen til emulatorerne',
   ComponentGallery: 'siden med alle komponenter',
+  // The name of its route in src/router.ts, and its title in src/texts/gallery.ts. A test in
+  // tests/components/ComponentGallery.test.ts keeps them the same as here.
+  'component-gallery': 'ruten til siden med alle komponenter',
+  Komponentsiden: 'teksterne på siden med alle komponenter',
 }
 
 // The build only leaves code out when it can see for itself that the condition is false.

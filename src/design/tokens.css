@@ -21,6 +21,17 @@
   --star: light-dark(#d9541c, #ff7a3d);
   --star-empty: light-dark(#dccfc5, #6b5262);
   --brand-highlight: #ff8b52;
+  --ribbon-orange: #c2410c;
+  --ribbon-orange-edge: #8a2c06;
+  /* #e8652a in the design. Darker here, so the white text on it can be read (4.7:1). */
+  --ribbon-orange-shine: #cc4810;
+  --ribbon-orange-fold: #6b2003;
+  --ribbon-plum: #4a1f3d;
+  --ribbon-plum-edge: #2b1226;
+  --ribbon-plum-shine: #74406a;
+  --ribbon-plum-fold: #2b1226;
+  /* Text on the ribbons, and the icon on the filled round button. */
+  --on-ribbon: #ffffff;
   --highlight-new: light-dark(#ffe6d3, #4a2c20);
   --paper: #fffaf5;
   --paper-line: #dccbd2;
@@ -81,6 +92,8 @@
   --space-48: 48px;
 
   --radius-pill: 999px;
+  /* Looks like a pill on one line, and leaves room for the text in the corners on several. */
+  --radius-button: 24px;
   --radius-surface: 22px;
   --radius-dialog: 20px;
   --radius-empty: 18px;
@@ -92,6 +105,7 @@
 
   --shadow-book: 7px 0 12px -5px rgba(0,0,0,.4);
   --shadow-badge: 0 1px 3px rgba(40,10,30,.35);
+  --shadow-ribbon: 0 3px 3px rgba(30,8,22,.5);
   --shadow-round: 0 2px 6px rgba(43,18,38,.3);
   --shadow-paper-list: 0 0 0 .8px #dcc8b8, -3px 10px 22px -6px rgba(74,36,24,.4);
   --shadow-toast: 0 8px 30px rgba(0,0,0,.25);
@@ -115,11 +129,13 @@
   --text-reading: 400 17px/1.6 var(--font-text);
   --text-button-primary: 600 16px/1.55 var(--font-text);
   --text-button: 400 16px/1.55 var(--font-text);
+  --text-option: 500 15px/1.55 var(--font-text);
   --text-menu: 500 16px/1.55 var(--font-text);
   --text-book-title: 700 15px/1.3 var(--font-text);
   --text-author: 300 14px/1.45 var(--font-text);
   --text-small: 400 14px/1.45 var(--font-text);
   --text-label: 500 14px/1.55 var(--font-text);
   --text-tooltip: 500 13px/1 var(--font-text);
+  --text-ribbon: 600 12.3px/1 var(--font-text);
   --text-micro: 300 12px/1.5 var(--font-text);
 }

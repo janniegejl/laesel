@@ -339,12 +339,15 @@ describe('build-output', () => {
     expect(await buildOutput({ root: createBuild() })).toEqual([])
   })
 
-  it.each(['demo-laesel', 'laesel-emulator-enabled', 'ComponentGallery'])('rejects "%s"', async (word) => {
-    const root = createBuild({ 'assets/index-1.js': `let a="${word}"` })
-    const found = await buildOutput({ root })
-    expect(filesIn(found)).toEqual(['dist/assets/index-1.js'])
-    expect(found[0]?.message).toContain("if (import.meta.env.MODE !== 'production')")
-  })
+  it.each(['demo-laesel', 'laesel-emulator-enabled', 'ComponentGallery', 'component-gallery', 'Komponentsiden'])(
+    'rejects "%s"',
+    async (word) => {
+      const root = createBuild({ 'assets/index-1.js': `let a="${word}"` })
+      const found = await buildOutput({ root })
+      expect(filesIn(found)).toEqual(['dist/assets/index-1.js'])
+      expect(found[0]?.message).toContain("if (import.meta.env.MODE !== 'production')")
+    },
+  )
 
   it('rejects the component page when only the file name shows it', async () => {
     const root = createBuild({ 'assets/ComponentGallery-1.js': 'let a=1' })
