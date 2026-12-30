@@ -84,6 +84,7 @@ describeFixture('tests-policy', testsPolicy, {
       'setConfig',
       'variableOptions',
       'sharedRetry',
+      'computedRetry',
       'sharedConfigure',
       'sharedOptions',
       'sharedSpread',
@@ -97,7 +98,7 @@ describeFixture('tests-policy', testsPolicy, {
     ),
     4,
   ),
-  'playwright.config.ts': [3],
+  'playwright.config.ts': [3, 4],
   'package.json': [2],
   'tests/__snapshots__/old.test.ts.snap': [0],
   // The sixth test is one too many.
@@ -157,7 +158,6 @@ describe('public-content, with files made here so they are never stored', () => 
     expect(await publicContent({ root })).toMatchObject([{ file: 'config/key.json', line: 2 }])
   })
 
-  it('rejects a file over 500 KB and accepts one of exactly 500 KB', async () => {
   it('rejects a file made to hold keys, by its name alone', async () => {
     const names = ['p12', 'pfx', 'jks', 'keystore', 'pem', 'key', 'p8'].map((ending) => `cert/real.brand.${ending}`)
     // The deliberate violations are not looked at otherwise.
@@ -178,6 +178,7 @@ describe('public-content, with files made here so they are never stored', () => 
     expect(filesIn(await publicContent({ root }))).toEqual(['docs/a.json', 'docs/b.json', 'docs/c.md'])
   })
 
+  it('rejects a file over 500 KB and accepts one of exactly 500 KB', async () => {
     const root = createProject({ 'src/large.txt': 'x'.repeat(500_001), 'src/fits.txt': 'x'.repeat(500_000) })
     expect(filesIn(await publicContent({ root }))).toEqual(['src/large.txt'])
   })

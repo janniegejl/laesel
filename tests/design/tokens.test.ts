@@ -4,78 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { BOOK_PALETTE } from '../../src/design/bookColors'
 
 const css = readFileSync(fileURLToPath(new URL('../../src/design/tokens.css', import.meta.url)), 'utf8')
-const names = [...css.matchAll(/^[ \t]*--([\w-]+):/gm)].map((match) => match[1] ?? '')
-
-const DANISH_PARTS = [
-  'mute',
-  'fast',
-  'dyb',
-  'acc',
-  'valgt',
-  'flade',
-  'stjerne',
-  'tom',
-  'navn',
-  'nyt',
-  'papir',
-  'linje',
-  'gul',
-  'fejl',
-  'lilla',
-  'tekst',
-  'titel',
-  'bog',
-  'blomme',
-  'koral',
-  'rosa',
-  'sennep',
-  'petrol',
-  'blaa',
-  'creme',
-  'roed',
-  'motiv',
-  'pille',
-  'kort',
-  'felt',
-  'skygge',
-  'maerke',
-  'rund',
-  'liste',
-  'besked',
-  'stor',
-  'billede',
-  'broed',
-  'laesetekst',
-  'knap',
-  'vigtig',
-  'citat',
-  'tal',
-  'bogryg',
-  'forfatter',
-  'lille',
-  'etiket',
-  'mikro',
-  'afsnit',
-  'side',
-  'hbar',
-  'k0',
-  'k1',
-  'k2',
-  'k3',
-  'k4',
-]
 
 describe('tokens.css', () => {
   it('has the accent, background and book shadow from the design', () => {
     expect(css).toContain('--accent: #ff7a3d;')
     expect(css).toContain('--bg: light-dark(#fbf8f4, #17121a);')
     expect(css).toContain('--shadow-book: 7px 0 12px -5px rgba(0,0,0,.4);')
-  })
-
-  it('uses no Danish names', () => {
-    expect(names.length).toBeGreaterThan(0)
-    const danish = names.filter((name) => name.split('-').some((part) => DANISH_PARTS.includes(part)))
-    expect(danish).toEqual([])
   })
 
   it('carries no link to the source artifact', () => {

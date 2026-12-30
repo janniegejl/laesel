@@ -94,6 +94,9 @@ function libraryNames(source) {
   return startsAtLibrary
 }
 
+/** A name in brackets, as in { ['retry']: 2 }, can be anything. */
+const nameOf = ({ name }) => name.text ?? UNREADABLE
+
 /** The settings in { retry: 2 }, also when the object has a name or is spread into another. */
 function settingsIn(node, variables, depth = 0) {
   const unreadable = [{ node, name: UNREADABLE }]
@@ -108,7 +111,7 @@ function settingsIn(node, variables, depth = 0) {
   return node.properties.flatMap((property) => {
     if (ts.isSpreadAssignment(property)) return settingsIn(property.expression, variables, depth + 1)
     if (ts.isPropertyAssignment(property) && isOff(property.initializer)) return []
-    return [{ node: property, name: property.name.text }]
+    return [{ node: property, name: nameOf(property) }]
   })
 }
 
@@ -172,7 +175,7 @@ function settingsAnywhere(source) {
   const found = []
   walk(source, (node) => {
     if (ts.isShorthandPropertyAssignment(node)) found.push({ node, name: node.name.text })
-    if (ts.isPropertyAssignment(node) && !isOff(node.initializer)) found.push({ node, name: node.name.text })
+    if (ts.isPropertyAssignment(node) && !isOff(node.initializer)) found.push({ node, name: nameOf(node) })
   })
   return found
 }
