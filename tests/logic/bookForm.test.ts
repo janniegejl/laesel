@@ -144,6 +144,16 @@ describe('after any three choices of status, year and dates', () => {
 describe('the draft', () => {
   const [, reading, , finished, years] = books
 
+  it('says nothing about a book that she has not said', () => {
+    const { isFavorite, isAudiobook, isBookClub, rating } = newDraft(books[0], today).values
+    expect({ isFavorite, isAudiobook, isBookClub, rating }).toEqual({
+      isFavorite: false,
+      isAudiobook: false,
+      isBookClub: false,
+      rating: 0,
+    })
+  })
+
   it('is touched only where it is different from when it was opened', () => {
     const draft = newDraft(reading, today)
     expect(isDraftDirty(draft)).toBe(false)

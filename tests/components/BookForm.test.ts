@@ -137,6 +137,10 @@ describe('everything there is to fill in', () => {
     return control.setValue(isNumber(control) ? '7' : 'Noget andet')
   }
 
+  /** What she sees in every field. */
+  const seenIn = (form: Form) =>
+    controlsOf(form).map(({ element }) => [element.value, element.checked, element.ariaPressed])
+
   it('is saved, comes back after leaving, and belongs to a field of its own', async () => {
     const before = leave(open(reading)).draft.values
     const fields = Object.keys(before) as (keyof typeof before)[]
@@ -144,12 +148,15 @@ describe('everything there is to fill in', () => {
     const tryOne = async (name: string, act: (form: Form) => Promise<unknown>) => {
       const form = open(reading)
       await act(form)
+      const seen = seenIn(form)
       const { isDirty, draft } = leave(form)
       expect(isDirty, `${name} is noticed`).toBe(true)
       for (const field of fields) if (draft.values[field] !== before[field]) changed.add(field)
       const [saved] = await save(form)
       expect(Object.keys(saved ?? {}), `${name} is saved`).not.toEqual([])
-      expect(await save(open(reading, draft)), `${name} comes back`).toStrictEqual([saved])
+      const again = open(reading, draft)
+      expect(seenIn(again), `${name} is shown again`).toEqual(seen)
+      expect(await save(again), `${name} comes back`).toStrictEqual([saved])
       form.unmount()
     }
     const all = open(reading)
