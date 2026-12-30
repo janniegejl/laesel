@@ -1,6 +1,6 @@
 // The app's own connection, and others beside it: another tab, and one that may do everything.
 import { setTimeout as sleep } from 'node:timers/promises'
-import { collection, doc, getDoc, getDocs, setDoc, type Firestore } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, type Firestore } from 'firebase/firestore'
 import { expect, vi } from 'vitest'
 import { useAuth } from '../../src/data/auth'
 import { openDatabase } from '../rules/database'
@@ -25,11 +25,12 @@ export function otherTab(uid: string) {
   return { at: (path: string) => doc(database, `users/${uid}/${path}`) }
 }
 
-/** Past the access rules, as only a mistake or an older version of the app could write. */
-export const writeUnchecked = (uid: string, path: string, data: object) =>
-  environment.withSecurityRulesDisabled((context) =>
-    setDoc(doc(context.firestore() as unknown as Firestore, `users/${uid}/${path}`), data),
-  )
+/** Past the access rules, as only a mistake or another version of the app could write. Null deletes it. */
+export const writeUnchecked = (uid: string, path: string, data: object | null) =>
+  environment.withSecurityRulesDisabled((context) => {
+    const place = doc(context.firestore() as unknown as Firestore, `users/${uid}/${path}`)
+    return data ? setDoc(place, data) : deleteDoc(place)
+  })
 
 /** What the server has, whatever the app shows. */
 export async function onServer(uid: string, path: string): Promise<unknown> {

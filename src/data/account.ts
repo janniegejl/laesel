@@ -12,6 +12,7 @@ import { AppError } from '../logic/appError'
 import { toAppError, useAuth } from './auth'
 import { USER_COLLECTIONS } from './collections'
 import { connect } from './firebase'
+import { dropRefusedOf } from './refusedChanges'
 import { runAlone } from './running'
 import {
   codeOf,
@@ -79,6 +80,7 @@ async function deleteEverything(credentials: Credentials) {
   } catch (error) {
     throw new AppError('deletion-interrupted', error)
   }
+  dropRefusedOf(user.uid)
   try {
     await deleteUser(user)
   } catch (error) {

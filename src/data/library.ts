@@ -20,7 +20,10 @@ import { bookSchema, dogEarSchema } from '../logic/schemas'
 import type { DogEar, StoredBook } from '../logic/types'
 import { useAuth } from './auth'
 import { connect } from './firebase'
+import { allRefused, dropRefused, keepRefused, type RefusedChange } from './refusedChanges'
 import { requireNoDeletion } from './running'
+
+export type { RefusedChange }
 
 type ListName = 'books' | 'dogEars'
 
@@ -33,7 +36,10 @@ export type LibraryProblem =
   | { kind: 'not-loaded'; collection: ListName; isWaiting: boolean }
   /** This one does not look like a book or a dog-ear and is left out. */
   | { kind: 'unreadable'; collection: ListName; id: string }
-  /** The server refused the last change of this book, so it is as it was before. */
+  /**
+   * The server refused the last change of this book, so it is as it was before. What she wrote is in refusedChanges.
+   * When there is nothing there for the book, it was a deletion, and the book is on the shelf again.
+   */
   | { kind: 'not-saved'; collection: ListName; id: string }
   /** The tab holds changes from a user who was signed out before they were saved. */
   | { kind: 'unsent' }
@@ -82,6 +88,8 @@ const lists = reactive({ books: newState(), dogEars: newState() })
 interface Change {
   uid: string
   bookId: string
+  /** What was written, and the whole book with it. Not for a deletion. */
+  written?: Pick<RefusedChange, 'book' | 'changes'>
 }
 /** Those of a user who is signed out stay here, as Firestore sends them when that user is back. */
 const unanswered = shallowRef<readonly Change[]>([])
@@ -90,6 +98,9 @@ const refused = shallowRef<readonly Change[]>([])
 const isMine = ({ uid }: Change) => uid === owner.value
 const loaded = computed(() => lists.books.isLoaded && lists.dogEars.isLoaded)
 const hasUnsavedChanges = computed(() => unanswered.value.length > 0)
+const hasStopped = computed(() => lists.books.hasStopped || lists.dogEars.hasStopped)
+const refusedChanges = computed(() => allRefused.value.filter(({ uid }) => uid === owner.value))
+const hasRefusedChanges = computed(() => allRefused.value.length > 0)
 const error = computed<readonly LibraryProblem[] | null>(() => {
   const problems: LibraryProblem[] = [
     ...problemsOf('books', allBooks.value),
@@ -217,7 +228,7 @@ function start() {
 /** Nothing is changed when the answer cannot be shown: a refused change would stay on the shelf as if saved. */
 function requireOwner(): string {
   if (!owner.value) throw new AppError('signed-out')
-  if (lists.books.hasStopped || lists.dogEars.hasStopped) throw new AppError('library-stopped')
+  if (hasStopped.value) throw new AppError('library-stopped')
   return owner.value
 }
 
@@ -247,6 +258,7 @@ function track(change: Change, answer: Promise<void>) {
     const outdated = isRefused ? refused.value.filter(isSameBook) : toldBefore
     const others = refused.value.filter((other) => !outdated.includes(other))
     refused.value = isRefused ? [...others, change] : others
+    if (isRefused && change.written) keepRefused({ uid: change.uid, bookId: change.bookId, ...change.written })
   }
   unanswered.value = [...unanswered.value, change]
   answer.then(
@@ -277,7 +289,9 @@ async function addBook(book: StoredBook): Promise<void> {
   const uid = requireOwner()
   const added = toStoredBook(book)
   if (allBooks.value.has(added.id)) throw new AppError('invalid-book')
-  send({ uid, bookId: added.id }, (batch) => batch.set(placeOf(uid, 'books', added.id), added))
+  send({ uid, bookId: added.id, written: { book: added, changes: added } }, (batch) =>
+    batch.set(placeOf(uid, 'books', added.id), added),
+  )
   showBook(added)
   return Promise.resolve()
 }
@@ -300,7 +314,9 @@ async function updateBook(id: string, changes: Partial<StoredBook>): Promise<voi
     value === undefined ? deleteField() : value,
   ])
   if (written.length === 0) return
-  send({ uid, bookId: id }, (batch) => batch.update(placeOf(uid, 'books', id), Object.fromEntries(written)))
+  send({ uid, bookId: id, written: { book: updated, changes: fields } }, (batch) =>
+    batch.update(placeOf(uid, 'books', id), Object.fromEntries(written)),
+  )
   showBook(updated)
   return Promise.resolve()
 }
@@ -368,6 +384,13 @@ async function finishWaitingDeletes(): Promise<void> {
   await Promise.all(waitingDeletes.value.map(finishDeleting))
 }
 
+/** She has taken what was refused, or let it go. Does nothing when something more was refused after she saw it. */
+function forgetRefused(seen: RefusedChange) {
+  dropRefused(seen)
+  const isKept = allRefused.value.some(({ uid, bookId }) => uid === seen.uid && bookId === seen.bookId)
+  if (!isKept) refused.value = refused.value.filter(({ uid, bookId }) => uid !== seen.uid || bookId !== seen.bookId)
+}
+
 export interface UseLibrary {
   books: ComputedRef<readonly StoredBook[]>
   dogEars: ComputedRef<readonly DogEar[]>
@@ -380,6 +403,13 @@ export interface UseLibrary {
    * out. A book that is hidden and not yet deleted does not count.
    */
   hasUnsavedChanges: ComputedRef<boolean>
+  /** What the user who is signed in wrote and the server refused later. It is there until forgetRefused. */
+  refusedChanges: ComputedRef<readonly RefusedChange[]>
+  /** There is something refused in this tab, whoever wrote it. It is lost if the tab is closed or loaded again. */
+  hasRefusedChanges: ComputedRef<boolean>
+  forgetRefused: (seen: RefusedChange) => void
+  /** Nothing can be changed before the page is loaded again. */
+  hasStopped: ComputedRef<boolean>
   addBook: (book: StoredBook) => Promise<void>
   updateBook: (id: string, changes: Partial<StoredBook>) => Promise<void>
   deleteBook: (id: string) => Promise<DeletedBook>
@@ -396,6 +426,10 @@ export function useLibrary(): UseLibrary {
     loaded,
     error,
     hasUnsavedChanges,
+    refusedChanges,
+    hasRefusedChanges,
+    forgetRefused,
+    hasStopped,
     addBook,
     updateBook,
     deleteBook,

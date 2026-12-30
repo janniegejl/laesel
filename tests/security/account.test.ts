@@ -43,8 +43,19 @@ vi.mock('firebase/auth', async (importOriginal) => ({
 }))
 
 const { user, signIn, signOut } = useAuth()
-const { books, dogEars, loaded, error, hasUnsavedChanges, addBook, updateBook, deleteBook, finishDeleting } =
-  useLibrary()
+const {
+  books,
+  dogEars,
+  loaded,
+  error,
+  hasUnsavedChanges,
+  addBook,
+  updateBook,
+  deleteBook,
+  finishDeleting,
+  refusedChanges,
+  hasRefusedChanges,
+} = useLibrary()
 const withPassword = { method: 'password', password: PASSWORD } as const
 
 /** One the app can show and one it cannot, in every collection there is, also those that come later. */
@@ -325,6 +336,19 @@ describe('deleteAccount', () => {
     await finishDeleting(deleted)
     expect([isAsked, hasUnsavedChanges.value, error.value]).toEqual([false, false, null])
     expect(await everything(uid)).toEqual(nothing)
+  })
+
+  it('leaves nothing in this tab of what was refused, but keeps it when the deletion stops', async () => {
+    await disableNetwork(connect().database)
+    await updateBook('own', { review: 'Kun min.' })
+    // Another device has deleted the book.
+    await writeUnchecked(uid, 'books/own', null)
+    await enableNetwork(connect().database)
+    await eventually(() => expect(refusedChanges.value).toMatchObject([{ changes: { review: 'Kun min.' } }]))
+    await rejectsWith(deleteAccount({ method: 'password', password: 'wrong-password' }), 'wrong-credentials')
+    expect(hasRefusedChanges.value).toBe(true)
+    await deleteAccount(withPassword)
+    expect(hasRefusedChanges.value).toBe(false)
   })
 
   it('waits for what this tab has not sent, so it cannot come back afterwards', async () => {

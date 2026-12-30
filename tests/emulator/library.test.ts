@@ -27,6 +27,7 @@ firstPage.stop()
 
 const { books, dogEars, loaded, error, hasUnsavedChanges, ...library } = useLibrary()
 const { addBook, updateBook, deleteBook, restoreBook, finishDeleting, finishWaitingDeletes } = library
+const { refusedChanges, hasRefusedChanges, forgetRefused } = library
 const { user, signIn, signOut } = useAuth()
 
 const lighthouse: StoredBook = {
@@ -329,6 +330,55 @@ describe('without a connection', () => {
     // A change that is saved does.
     await updateBook('lighthouse', { rating: 2 })
     await eventually(() => expect(error.value).toEqual(refused.slice(0, 1)))
+    // But what she wrote is kept, the whole book too, until she has taken it or let it go.
+    const [first, second] = refusedChanges.value
+    const review = 'Skrevet uden net.'
+    expect(first).toStrictEqual({ uid, bookId: 'garden', book: { ...garden, review }, changes: { review } })
+    expect(second).toMatchObject({ bookId: 'lighthouse', changes: { genre: 'other', customGenre: 'Gys' } })
+    for (const { kept } of [reactive({ kept: first }), { kept: second }]) if (kept) forgetRefused(kept)
+    expect([refusedChanges.value, hasRefusedChanges.value, error.value]).toEqual([[], false, null])
+  })
+
+  it('keeps the newest of each refused field, and never forgets one that came after what she saw', async () => {
+    const refuse = async (...changes: Partial<StoredBook>[]) => {
+      await offline()
+      for (const change of changes) await updateBook('garden', change)
+      await deleteDoc(otherTab(uid).at('books/garden'))
+      await online()
+      await isSaved()
+      return refusedChanges.value
+    }
+    const changes = { review: 'Anden.', summary: 'Handlingen.', rating: undefined }
+    const [seen] = await refuse({ review: 'Første.', summary: 'Handlingen.' }, { review: 'Anden.', rating: undefined })
+    expect(seen?.changes).toStrictEqual(changes)
+    // She puts the book back, and it happens again.
+    await addBook(garden)
+    await isSaved()
+    expect(refusedChanges.value).toEqual([seen])
+    await refuse({ review: 'Tredje.' })
+    if (seen) forgetRefused(seen)
+    expect(refusedChanges.value).toStrictEqual([
+      {
+        uid,
+        bookId: 'garden',
+        book: { ...garden, review: 'Tredje.', summary: 'Handlingen.' },
+        changes: { ...changes, review: 'Tredje.' },
+      },
+    ])
+  })
+
+  it('never shows what was refused to another user, but says that the tab holds something', async () => {
+    await offline()
+    await updateBook('garden', { review: 'Kun min.' })
+    await deleteDoc(otherTab(uid).at('books/garden'))
+    await online()
+    await isSaved()
+    await signUpNew()
+    expect([refusedChanges.value, hasRefusedChanges.value]).toEqual([[], true])
+    await signIn(email, PASSWORD)
+    expect(refusedChanges.value).toMatchObject([{ changes: { review: 'Kun min.' } }])
+    const [mine] = refusedChanges.value
+    if (mine) forgetRefused(mine)
   })
 
   it('still tells of a refused change when the next one of the same book is saved', async () => {

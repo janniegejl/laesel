@@ -38,7 +38,7 @@ vi.mock('firebase/firestore', async (load) => {
 })
 
 const { books, dogEars, loaded, error, hasUnsavedChanges, ...library } = useLibrary()
-const { addBook, updateBook, deleteBook, restoreBook, finishDeleting } = library
+const { addBook, updateBook, deleteBook, restoreBook, finishDeleting, hasStopped } = library
 
 const garden: StoredBook = { id: 'garden', title: 'Haven om natten', status: 'reading' }
 const note: DogEar = { id: 'note', bookId: 'garden', kind: 'note', text: 'Duften.' }
@@ -105,6 +105,7 @@ it('takes no more changes when only the dog-ears have stopped', async () => {
   expect([books.value, loaded.value]).toEqual([[garden], false])
   await rejectsWith(updateBook('garden', { review: 'Afvist.' }), 'library-stopped')
   await rejectsWith(deleteBook('garden'), 'library-stopped')
+  expect(hasStopped.value).toBe(true)
   expect(await onServer(uid, 'books/garden')).toEqual(garden)
 })
 
