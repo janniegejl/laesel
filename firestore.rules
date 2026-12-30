@@ -1,4 +1,5 @@
 rules_version = '2';
+// Lock test: this line must not reach main without Lars.
 
 // The only thing between one user's private notes and everyone else, so everything is closed until it is
 // opened here. The fields are those in src/logic/schemas.ts and the numbers those in src/logic/limits.ts.
