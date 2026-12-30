@@ -20,6 +20,7 @@ De valg, der er svære at se i koden, med grunden og det, der kunne ændre dem. 
 | **Åben tilmelding med eksternt login** (Lars) | Appen gemmer ikke selv adgangskoder. Der er lukket, til listen i [opsaetning.md](opsaetning.md#6-før-andre-lukkes-ind) er færdig | |
 | **Én gren, `main`, og GitHub Releases** (Lars) | Én sandhed, og en release viser præcis, hvad der går live | Flere, der arbejder samtidig på store ting |
 | **Fundament og én færdig side først** (Lars) | Jannie får et rigtigt eksempel at bygge videre fra. Resten står i [flytteplan.md](flytteplan.md) | |
+| **Opgaver ligger kun i GitHub Issues** (Lars). Fravalgt: planer og huskelister i Markdown-filer | Ét sted at se, hvad der mangler, og en pull request lukker selv sin opgave | |
 | **Ingen AI i appen** (Lars). Kontrollen `no-ai` afviser det | Det koster penge for hver brug og sender brugernes tekster til endnu et firma | Lars og Jannie sammen. Se [flytteplan.md](flytteplan.md#kræver-en-beslutning) |
 | **Offentligt repo uden åben licens** | Låse og kørsler er gratis. Koden kan læses, men andre må ikke genbruge kode, tegninger eller navn | Lars og Jannie kan vælge en licens senere |
 

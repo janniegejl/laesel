@@ -48,6 +48,6 @@ Som ejer kan du åbne databasen hos Google og se alt. Gør det kun, hvis du er n
 
 ## Før andre kan oprette sig
 
-Der er lukket for nye brugere til at begynde med. Der skal blandt andet være en privatlivspolitik, som en, der har forstand på det, har læst. Listen står i [flytteplanen](../flytteplan.md#før-appen-åbnes-for-alle). Claude kan skrive udkast, men ikke sige, om det er lovligt.
+Der er lukket for nye brugere til at begynde med. Der skal blandt andet være en privatlivspolitik, som en, der har forstand på det, har læst. Listen står i [opsætningen](../opsaetning.md#6-før-andre-lukkes-ind). Claude kan skrive udkast, men ikke sige, om det er lovligt.
 
 Rigtige forsider og bagsidetekster tilhører andre. De kommer først med, når rettighederne er på plads.

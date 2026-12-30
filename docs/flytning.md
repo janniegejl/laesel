@@ -183,6 +183,7 @@ Nøglen handler på Jannies vegne, men kan kun lidt. Den laves af Jannie og må 
    |---|---|
    | Contents | Read and write |
    | Pull requests | Read and write |
+   | Issues | Read and write |
    | Actions | Read-only |
    | Metadata | Read-only (kommer selv) |
 

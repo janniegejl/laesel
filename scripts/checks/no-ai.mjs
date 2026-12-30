@@ -2,7 +2,7 @@
 // separate decision for the owner. Files for Claude itself and documents are not part of the app.
 import { isDocument, listFiles, readText, searchFiles, lineOf } from '../lib/files.mjs'
 
-const ADVICE = 'Appen må ikke bruge AI. Byg funktionen med almindelig kode, og skriv idéen i docs/flytteplan.md.'
+const ADVICE = 'Appen må ikke bruge AI. Byg funktionen med almindelig kode, og gem idéen som et issue på GitHub.'
 
 const PACKAGE_NAMES = [
   '@ai-sdk/[\\w.-]+',

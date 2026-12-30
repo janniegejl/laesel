@@ -19,6 +19,7 @@ Hvad er en pull request? Forklar det med det, vi lige har lavet.
 | **Firebase** | Googles tjeneste, hvor Læsels login, bøger og hjemmeside kommer til at ligge |
 | **Git** | Programmet, der husker alle udgaver af projektet |
 | **GitHub** | Hjemmesiden, hvor projektet ligger, og hvor du trykker på knappen til en udgivelse |
+| **Issue** | En opgave eller idé på projektets liste på GitHub |
 | **Kontroller** | Automatiske tjek af koden. Er en rød, kommer ændringen ikke videre, og Claude retter den |
 | **`main`** | Den fælles udgave af koden. Det, der ligger her, kommer i QA |
 | **Merge** | At lægge en branch sammen med `main` |

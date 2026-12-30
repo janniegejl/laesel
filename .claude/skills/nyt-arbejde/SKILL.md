@@ -21,7 +21,7 @@ A page, a section, a new look, or more than one good way: the skill `designer`. 
 
 ## Build it in
 
-1. **Find the pieces:** `npm run map`, and then only the files that matter. Is it planned in `docs/flytteplan.md`? Use the names and components from there.
+1. **Find the pieces:** `npm run map`, and then only the files that matter. Is there an issue about it (`gh issue list --search "<words>"`)? Use the names and components from there.
 2. **Does it need AI, a new service or a new package?** Write to her before the first edit. Ask one question if the answer changes the result.
 3. **Show it before the rest is built.**
    - A chosen sketch: build it from real components so that it looks like the sketch, and put the texts in `src/texts/`. Say what had to differ.

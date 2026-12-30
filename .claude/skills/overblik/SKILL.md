@@ -20,4 +20,4 @@ description: Shows where something is in the code and how things hang together, 
 
 5. Offer the next step if it is natural: "Vil du ændre noget ved den?"
 
-**"Hvor langt er vi?"** is about the work, not the code: what is in progress on the branch, what is in QA, what waits for a release (`gh release list`), and what comes next in `docs/flytteplan.md`.
+**"Hvor langt er vi?"** is about the work, not the code: what is in progress on the branch, what is in QA, what waits for a release (`gh release list`), and what comes next (`gh issue list`).

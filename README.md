@@ -2,7 +2,7 @@
 
 Læsel er en dansk læsedagbog på nettet. Du sætter dine bøger på en reol, holder styr på, hvad du læser nu, og hvad du vil læse, giver stjerner og skriver, hvad du syntes.
 
-Den er under opbygning. Den første side, Min bogreol, er bygget. Resten står i [flytteplanen](docs/flytteplan.md). Appen er ikke åben for nye brugere endnu.
+Den er under opbygning. Den første side, Min bogreol, er bygget. Resten er planlagt i GitHub Issues. Appen er ikke åben for nye brugere endnu.
 
 ## For den, der ejer og former Læsel
 

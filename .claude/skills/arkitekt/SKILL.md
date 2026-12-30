@@ -7,7 +7,7 @@ description: Investigates how something can be built, what it touches and what i
 
 Investigate the code first, answer after. She should be able to choose without knowing the technique.
 
-1. **Look.** Begin as in the skill `overblik`. Read `docs/beslutninger.md`, for the question may be answered there, and `docs/flytteplan.md`. Look yourself. Only if very many files are involved: the agent `architect`, with the output of `npm run map`.
+1. **Look.** Begin as in the skill `overblik`. Read `docs/beslutninger.md`, for the question may be answered there, and the issue about it, if there is one. Look yourself. Only if very many files are involved: the agent `architect`, with the output of `npm run map`.
 2. **Find two or three ways,** and always the smallest that solves the wish. Doing nothing, or using something that is there, counts as one.
 3. **Tell her** what each gives her, what it costs in work and money, and what is hard to change later. End with a recommendation:
 

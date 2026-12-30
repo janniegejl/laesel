@@ -1,5 +1,7 @@
 # Flytteplan
 
+> **Skriv ikke nye opgaver her.** Opgaver ligger i GitHub Issues. Denne plan er fra før den beslutning og bliver slettet, når den er flyttet over.
+
 Det, den gamle app kan, og Læsel ikke kan endnu. Bygges i den rækkefølge, det står i.
 
 ## Hvem gør hvad, og hvor lang tid tager det

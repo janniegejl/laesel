@@ -20,6 +20,16 @@ Byg den her. Det vigtigste er de små sedler, der ligger lidt skævt.
 
 Det, du har gemt i dit artifact, følger ikke med, og Læsel bruger ikke AI. Er der rigtige bøger eller navne i det, bytter Claude dem ud med opdigtede.
 
+## Gem en idé til senere
+
+Opgaver og idéer ligger ét sted: listen **Issues** på projektets side på GitHub. Claude skriver dem på for dig og fjerner dem, når de er lavet.
+
+```text
+Gem den idé til senere. Hvad står der ellers på listen?
+```
+
+Alle kan læse listen, når projektet bliver offentligt. Private tanker og forretningsidéer hører ikke til der.
+
 ## Hvad er en branch?
 
 En branch er en kopi af appen, hvor et stykke arbejde kan blive færdigt uden at røre den fælles app.
