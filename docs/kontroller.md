@@ -12,6 +12,7 @@
 - **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
 - **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. De kører sammen med de andre tests i den fulde kontrol, så deres dækning tæller med. Alle tests kører i tilstanden `e2e` og rører aldrig øvedatabasen. Andre tests af appen, også af komponenter, får en fejl, hvis de prøver at bruge en emulator (`tests/no-emulators.ts`). Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
 - **Browsertests** bruger deres egen udgave af appen i `dist-e2e/`, bygget til emulatorerne. `dist/` er den, brugerne får.
+- **Browsertests** ligger i `tests/browser/` og henter `test` fra `tests/browser/fixtures.ts`. Så fejler de, hvis browseren afviser noget på grund af sikkerhedsheaderne, og ved enhver fejl i konsollen. En fejl, testen selv fremkalder (f.eks. et afvist login), skrives med `expectConsoleError`. Hver test opretter sin egen bruger, for de kører samtidig. Trinnet tager ca. 4 sekunder med én test.
 - **Den byggede app** (`build-output`) må ikke indeholde noget fra udvikling og tests. Kontrollen leder også efter siden med alle komponenter, på ruten `component-gallery` og titlen `Komponentsiden`.
 - **`src/composables/`** er til tilstand, som flere komponenter deler, uden Firebase. Kun organisms, templates og pages må bruge den, og den må kun hente fra `src/logic/`, `src/data/` og `src/texts/`.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
@@ -23,6 +24,14 @@
 - **`firestore.rules`** giver kun en bruger adgang til sine egne data og kontrollerer hvert felt, når noget gemmes. `tests/rules/` fejler, hvis felter, grænser eller faste valg ikke passer med `src/logic/`, eller hvis en samling mangler i `USER_COLLECTIONS`.
 - **Det kan reglerne ikke se:** hvad der står inde i `previousReads` (kun at det er en liste på højst 100), værdierne i `goalsByYear` (kun årstallene), og om noget i en liste med id'er er andet end tekst, f.eks. et tal. De to første kan derfor rumme meget lang tekst, op til Firestores grænse på 1 MiB pr. dokument. Der er heller ikke noget loft over antallet af dokumenter. Det gælder kun brugerens egne data.
 - **Plads til flere felter:** Firestore evaluerer højst 1.000 udtryk. En bog med alle felter bruger ca. 730 i emulatoren. I emulatoren tælles hver bog for sig, også når 200 gemmes på én gang. Firebases dokumentation siger ikke, om det også gælder i den rigtige database, så det skal prøves i QA.
+
+## Sikkerhedsheadere
+
+- **`firebase.json`** har to udgaver af appens hosting, `qa` og `production`. De er ens, bortset fra at QA beder søgemaskiner om at holde sig væk. En test fejler, hvis de bliver forskellige på andre måder.
+- **`firebase.test.json`** er lavet af den til `production` og tilføjer kun emulatorernes adresser. Er `firebase.json` ændret, så kør `node scripts/make-test-hosting.mjs`. Indtil da er browsertestene røde.
+- **Browseren gemmer kun filerne i `assets/`,** som får et nyt navn, når de ændres. Mangler en af dem, svarer hosting 404 og ikke med forsiden.
+- **I koden:** Ingen `style="..."` eller `<script>` med indhold i `index.html`. Vues `:style` virker. Zod må ikke lave kode af tekst; det er slået fra i `src/logic/schemas.ts`.
+- **Ikke prøvet endnu:** headerne på den rigtige Firebase Hosting og login med Google dér. Det skal ske i QA.
 
 ## Spærring ved commit og push
 

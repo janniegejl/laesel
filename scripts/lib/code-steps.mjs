@@ -2,8 +2,10 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import { checkProgramFingerprint, isCheckProgram, readProof, removeProof, writeProof } from './fingerprint.mjs'
 import { git } from './files.mjs'
+import { isTestHostingCurrent } from '../make-test-hosting.mjs'
 import { failed, isNotCreatedYet, localPath, node, root, withTemporaryFolder } from './step-tools.mjs'
 
 const FIVE_MINUTES = 300_000
@@ -187,14 +189,50 @@ function readReport(report, result, mayBeEmpty) {
 
 /** The browser tests use a build of their own, which knows the emulators. dist is for real users. */
 export async function browser() {
+  if (!isTestHostingCurrent()) {
+    const message = 'Filen passer ikke med firebase.json. Kør: node scripts/make-test-hosting.mjs'
+    return { findings: [{ file: 'firebase.test.json', message }] }
+  }
   const built = await buildFor('e2e', 'dist-e2e')
   if (built.findings.length > 0) return built
   const command = [join('node_modules', '@playwright', 'test', 'cli.js'), 'test']
-  const options = ['--forbid-only', '--retries=0', '--reporter=line']
+  const options = ['--forbid-only', '--retries=0', '--reporter=json']
   const result = await node(withEmulators('auth,firestore,hosting', [...command, ...options]), {
     timeout: FIVE_MINUTES,
   })
-  return { findings: result.ok ? [] : [failed('tests/browser', 'Browsertestene fejler.', result)] }
+  return readBrowserReport(result)
+}
+
+const testsIn = ({ file, specs = [], suites = [] }) => [
+  ...specs.map(({ title, tests: [{ results }] }) => ({ file: `tests/browser/${file}`, name: title, ...results[0] })),
+  ...suites.flatMap(testsIn),
+]
+
+const explain = (errors) =>
+  errors.map(({ message }) => stripVTControlCharacters(message).split('\n').slice(0, 15).join('\n')).join('\n')
+
+function readBrowserReport(result) {
+  // Without a report the tests never began, and what the programs said is the best explanation there is.
+  let report = { errors: [] }
+  try {
+    report = JSON.parse(result.stdout)
+  } catch {
+    result.problem ??= 'Der kom intet svar fra testene.'
+  }
+  const all = testsIn(report)
+  const findings = all
+    .filter(({ status }) => status !== 'passed')
+    .map(({ file, name, status, errors }) => ({
+      file,
+      message: `Browsertesten "${name}" fejler (${status}).\n${explain(errors)}`,
+    }))
+  if (report.errors.length > 0) {
+    findings.push({ file: 'tests/browser', message: `Browsertestene kunne ikke køre.\n${explain(report.errors)}` })
+  }
+  if (findings.length === 0 && (!result.ok || all.length === 0)) {
+    findings.push(failed('tests/browser', 'Browsertestene kunne ikke køre.', result))
+  }
+  return { findings, tests: all.map(({ file, name, duration }) => ({ file, name, ms: duration })) }
 }
 
 export const build = () => buildFor('production', 'dist')

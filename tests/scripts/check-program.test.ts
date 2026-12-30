@@ -602,12 +602,22 @@ describe('the step browser', () => {
       console.error([folder, served.includes('for tests'), served.includes('for users'), asked].join(' | '))
       process.exit(1)\n`,
     )
-    cpSync(join(repo, 'firebase.test.json'), join(root, 'firebase.test.json'))
+    for (const file of ['firebase.json', 'firebase.test.json']) cpSync(join(repo, file), join(root, file))
     const steps = "[{ name: 'browser', label: 'Browser', folders: ['tests/browser'], run: browser }]"
     write(root, 'scripts/lib/steps.mjs', `import { browser } from './code-steps.mjs'\nexport const STEPS = ${steps}\n`)
     const { messages } = await runSteps(root, 'browser')
     expect(messages).toMatch(/dist-e2e \| true \| false \| --only=auth,firestore,hosting -- .*cli\.js test/)
     expect(readFileSync(join(root, 'dist', 'index.html'), 'utf8')).toBe('for users')
+
+    const real = readFileSync(join(root, 'firebase.json'), 'utf8')
+    write(root, 'firebase.json', real.replaceAll("img-src 'self'", "img-src 'none'"))
+    const { step } = await runSteps(root, 'browser')
+    expect(step.findings).toEqual([
+      {
+        file: 'firebase.test.json',
+        message: 'Filen passer ikke med firebase.json. Kør: node scripts/make-test-hosting.mjs',
+      },
+    ])
   })
 })
 

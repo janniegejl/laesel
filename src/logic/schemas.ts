@@ -3,6 +3,10 @@
 import { z } from 'zod'
 import { LIMITS } from './limits'
 
+// Zod would otherwise try to make code from text, which the security headers in firebase.json refuse. It tries
+// when the first schema is made, so this stands before them all.
+z.config({ jitless: true })
+
 /** Firestore reserves names such as __this__, and the old app kept its other data under "lists". */
 export const idSchema = z.string().regex(/^(?!lists$)(?!__.*__$)[\w-]{1,80}$/)
 /** Empty, only a year, or a whole date. */
