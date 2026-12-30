@@ -157,6 +157,12 @@ export const gallery = {
     confirm: 'Ja, slet',
     cancel: 'Behold',
   },
+  bookForm: {
+    name: 'AppDialog og BookForm',
+    about: 'Formularen til en ny bog og til en, der er på reolen. Knapperne åbner den i dialogen, som siden gør.',
+    customGenre: 'Krimi',
+    review: 'Jeg læste den i ét stræk. '.repeat(40).trim(),
+  },
   /** Invented books. The number of characters in a title decides how large it is on the cover. */
   bookTitles: {
     short: 'Tågen',

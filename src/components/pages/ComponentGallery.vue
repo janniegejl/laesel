@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
+import { OWN_COLOR_START } from '../../design/bookColors'
 import { ICONS, type IconName } from '../../design/icons'
+import type { BookDraft } from '../../logic/bookForm'
 import type { SortOrder } from '../../logic/shelf'
+import type { StoredBook } from '../../logic/types'
 import type { Reading } from '../../logic/years'
+import { bookForm } from '../../texts/bookForm'
 import { bookshelf } from '../../texts/bookshelf'
 import { gallery as texts } from '../../texts/gallery'
 import AppButton from '../atoms/AppButton.vue'
@@ -26,12 +30,15 @@ import PaperList from '../molecules/PaperList.vue'
 import SearchAndSort from '../molecules/SearchAndSort.vue'
 import SortMenu from '../molecules/SortMenu.vue'
 import YearPicker from '../molecules/YearPicker.vue'
+import AppDialog from '../organisms/AppDialog.vue'
+import BookForm from '../organisms/BookForm.vue'
 import BookShelf from '../organisms/BookShelf.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
 import TopMenu from '../organisms/TopMenu.vue'
 
 const THEMES = ['light', 'dark'] as const
+const TODAY = '2026-12-30'
 const iconNames = Object.keys(ICONS) as IconName[]
 
 // Shared by the two themes, so a change can be seen in both at once.
@@ -144,6 +151,38 @@ function remove() {
     undo: () => toast.show(texts.toast.restored),
     seconds: SECONDS_AFTER_DELETING,
   })
+}
+
+const storedBook = ref<StoredBook>({
+  id: 'form',
+  title: texts.long.word.slice(0, 500),
+  author: texts.long.word.slice(0, 500),
+  status: 'reading',
+  genre: 'other',
+  customGenre: texts.bookForm.customGenre,
+  color: OWN_COLOR_START,
+  motif: 'house',
+  rating: 4,
+  isFavorite: true,
+  pages: 320,
+  currentPage: 120,
+  started: '2026-03-01',
+  review: texts.bookForm.review,
+})
+/** The form in the dialog, used as a page does it. */
+const openForm = ref<{ book?: StoredBook; draft?: BookDraft }>()
+const formInDialog = useTemplateRef('formInDialog')
+function saveForm(changes: Partial<StoredBook>) {
+  if (openForm.value?.book) storedBook.value = { ...storedBook.value, ...changes }
+  const message = openForm.value?.book ? bookForm.messages.updated : bookForm.messages.added(changes.title ?? '')
+  openForm.value = undefined
+  toast.show(message)
+}
+function leaveForm(isDirty: boolean, draft: BookDraft) {
+  const book = openForm.value?.book
+  openForm.value = undefined
+  if (isDirty)
+    toast.show(bookForm.messages.unsaved, { undo: () => (openForm.value = { ...(book && { book }), draft }) })
 }
 </script>
 
@@ -444,6 +483,19 @@ function remove() {
         </section>
 
         <section>
+          <h3>{{ texts.bookForm.name }}</h3>
+          <p>{{ texts.bookForm.about }}</p>
+          <div class="row">
+            <AppButton variant="ghost" @click="openForm = {}">{{ bookForm.add }}</AppButton>
+            <AppButton variant="ghost" @click="openForm = { book: storedBook }">{{ bookForm.edit }}</AppButton>
+          </div>
+          <div class="forms">
+            <BookForm :today="TODAY" :dog-ear-count="0" />
+            <BookForm :book="storedBook" :today="TODAY" :dog-ear-count="2" />
+          </div>
+        </section>
+
+        <section>
           <h3>{{ texts.icon.name }}</h3>
           <p>{{ texts.icon.about }}</p>
           <ul class="icons">
@@ -492,8 +544,24 @@ function remove() {
       @confirm="remove"
       @cancel="isAsking = false"
     />
+    <AppDialog v-if="openForm" :title="openForm.book ? bookForm.edit : bookForm.add" @close="formInDialog?.cancel()">
+      <template #actions>
+        <AppButton variant="primary" type="submit" form="book-form">{{ bookForm.save }}</AppButton>
+      </template>
+      <BookForm
+        id="book-form"
+        ref="formInDialog"
+        v-bind="openForm"
+        :today="TODAY"
+        :dog-ear-count="2"
+        @save="saveForm"
+        @remove="openForm = undefined"
+        @cancel="leaveForm"
+      />
+    </AppDialog>
+    <!-- An open dialog shows the message itself. This one stays, empty, so the next message is read aloud. -->
     <AppToast
-      :message="toast.message.value"
+      :message="openForm ? '' : toast.message.value"
       :message-id="toast.messageId.value"
       :can-undo="toast.canUndo.value"
       @undo="toast.undo"
@@ -565,6 +633,13 @@ section {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: var(--space-14);
+}
+
+.forms {
+  display: grid;
+  gap: var(--space-48);
+  max-width: 512px;
+  margin-top: var(--space-24);
 }
 
 .wide {

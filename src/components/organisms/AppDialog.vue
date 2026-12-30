@@ -1,0 +1,101 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue'
+import { useToast } from '../../composables/useToast'
+import { common } from '../../texts/common'
+import AppIcon from '../atoms/AppIcon.vue'
+import RoundButton from '../atoms/RoundButton.vue'
+import AppToast from '../molecules/AppToast.vue'
+
+// Open as long as it is on the page, so show it with v-if and take it away on `close`.
+defineProps<{ title: string }>()
+/** By the back button or Escape. A click beside the dialog does nothing, so it cannot lose what is written. */
+const emit = defineEmits<{ close: [] }>()
+
+const id = useId()
+const dialog = useTemplateRef('dialog')
+const content = useTemplateRef('content')
+const toast = useToast()
+let isTakenAway = false
+
+const close = () => dialog.value?.close()
+/** The browser may close it without asking first, for example when Escape is pressed twice. */
+function tell() {
+  if (!isTakenAway) emit('close')
+}
+
+onMounted(() => {
+  dialog.value?.showModal()
+  // Otherwise the browser starts on the back button.
+  content.value?.querySelector<HTMLElement>('input, select, textarea')?.focus()
+})
+// Only a dialog that is closed gives the keyboard back to where it came from.
+onBeforeUnmount(() => {
+  isTakenAway = true
+  close()
+})
+</script>
+
+<template>
+  <dialog ref="dialog" class="app-dialog" :aria-labelledby="id" @close="tell">
+    <div class="top">
+      <RoundButton :label="common.back" @click="close"><AppIcon name="back" /></RoundButton>
+      <h2 :id="id">{{ title }}</h2>
+      <!-- Stays in sight while the rest is scrolled, so the button that saves belongs here. -->
+      <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
+    </div>
+    <div ref="content" class="content"><slot /></div>
+    <!-- Everything outside an open dialog lies behind it, also the message at the bottom of the page. The page empties its own meanwhile. -->
+    <AppToast
+      :message="toast.message.value"
+      :message-id="toast.messageId.value"
+      :can-undo="toast.canUndo.value"
+      @undo="toast.undo"
+      @hold="toast.hold"
+    />
+  </dialog>
+</template>
+
+<style scoped>
+.app-dialog {
+  width: min(560px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-dialog);
+  background: var(--bg);
+  color: var(--ink);
+  overscroll-behavior: contain;
+  /* So a field that gets the keyboard is not left under the top. */
+  scroll-padding: 90px 0 var(--space-24);
+}
+
+.app-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.top {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-14);
+  padding: var(--space-18) var(--space-24) var(--space-12);
+  background: var(--bg);
+}
+
+h2 {
+  font: var(--text-dialog-title);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  flex: none;
+  margin-left: auto;
+}
+
+.content {
+  padding: var(--space-14) var(--space-24) var(--space-24);
+}
+</style>

@@ -1,7 +1,9 @@
 // The only place in TypeScript with book colours. Never reorder or remove entries:
 // existing book covers depend on the position of each colour in this list.
+export type BookColorName = 'plum' | 'coral' | 'rose' | 'mustard' | 'teal' | 'blue' | 'cream' | 'lilac' | 'red'
+
 export interface BookColor {
-  readonly name: string
+  readonly name: BookColorName
   readonly background: string
   readonly motif: string
   readonly text: string
@@ -18,3 +20,6 @@ export const BOOK_PALETTE: readonly BookColor[] = [
   { name: 'lilac', background: '#b79ad6', motif: '#3b1d5c', text: '#23103a' },
   { name: 'red', background: '#a92c2f', motif: '#ffc9a3', text: '#fff3ea' },
 ]
+
+/** What the user's own colour starts from, before one is chosen. */
+export const OWN_COLOR_START = '#7a9e7e'
