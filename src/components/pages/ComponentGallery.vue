@@ -26,6 +26,7 @@ import TextField from '../atoms/TextField.vue'
 import AppToast from '../molecules/AppToast.vue'
 import BookCover from '../molecules/BookCover.vue'
 import BookSpine from '../molecules/BookSpine.vue'
+import ColumnChart from '../molecules/ColumnChart.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
 import DogEarCard from '../molecules/DogEarCard.vue'
 import FloatingFold from '../molecules/FloatingFold.vue'
@@ -33,6 +34,7 @@ import EmptyState from '../molecules/EmptyState.vue'
 import MiniCover from '../molecules/MiniCover.vue'
 import PaperList from '../molecules/PaperList.vue'
 import SearchField from '../atoms/SearchField.vue'
+import RingChart from '../molecules/RingChart.vue'
 import SearchAndSort from '../molecules/SearchAndSort.vue'
 import SortMenu from '../molecules/SortMenu.vue'
 import YearPicker from '../molecules/YearPicker.vue'
@@ -45,6 +47,7 @@ import DogEarCollection from '../organisms/DogEarCollection.vue'
 import DogEarForm from '../organisms/DogEarForm.vue'
 import CharacterGallery from '../organisms/CharacterGallery.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
+import GoalCard from '../molecules/GoalCard.vue'
 import LargeQuote from '../organisms/LargeQuote.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
 import TopMenu from '../organisms/TopMenu.vue'
@@ -68,6 +71,7 @@ const audiobook = ref(false)
 const bookClub = ref(false)
 const pill = ref(true)
 const stars = ref(3)
+const exampleCounts = texts.bookAuthors.map((name, at) => ({ name, count: at + 1 }))
 const dogEarDraft = ref({ ...EMPTY_DRAFT })
 const dogEarSearch = ref('')
 const dogEarBook = ref('')
@@ -406,6 +410,14 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
               <CornerRibbon kind="both" :label="texts.cornerRibbon.both" :action-label="texts.cornerRibbon.showClub" />
             </div>
           </div>
+        </section>
+
+        <section>
+          <h3>{{ texts.bookkeeping.name }}</h3>
+          <p>{{ texts.bookkeeping.about }}</p>
+          <GoalCard :year="2026" :read="22" :goal="24" />
+          <ColumnChart :columns="exampleCounts" />
+          <RingChart :parts="exampleCounts" />
         </section>
 
         <section>

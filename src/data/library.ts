@@ -13,11 +13,11 @@ import {
   type QuerySnapshot,
   type WriteBatch,
 } from 'firebase/firestore'
-import { computed, effectScope, reactive, toRaw, shallowRef, watch, type ComputedRef } from 'vue'
+import { computed, effectScope, reactive, toRaw, shallowRef, watch, type ComputedRef, type ShallowRef } from 'vue'
 import { AppError } from '../logic/appError'
-import { bookSchema, dogEarSchema } from '../logic/schemas'
-import { readStoredBook, readStoredDogEar, storableFields } from '../logic/storedDocuments'
-import type { DogEar, StoredBook } from '../logic/types'
+import { bookSchema, dogEarSchema, goalsSchema } from '../logic/schemas'
+import { readStoredBook, readStoredDogEar, readStoredGoals, storableFields } from '../logic/storedDocuments'
+import type { DogEar, Goals, StoredBook } from '../logic/types'
 import { useAuth } from './auth'
 import { connect } from './firebase'
 import {
@@ -49,7 +49,7 @@ export type LibraryProblem =
    * The server refused the last change of this book, so it is as it was before. What she wrote is in refusedChanges.
    * When there is nothing there for the book, it was a deletion, and the book is on the shelf again.
    */
-  | { kind: 'not-saved'; collection: ListName; id: string }
+  | { kind: 'not-saved'; collection: ListName | 'settings'; id: string }
   /** The tab holds changes from a user who was signed out before they were saved. */
   | { kind: 'unsent' }
 
@@ -67,6 +67,26 @@ const owner = shallowRef<string>()
 type Items<Item> = ReadonlyMap<string, Item | null>
 const allBooks = shallowRef<Items<StoredBook>>(new Map())
 const allDogEars = shallowRef<Items<DogEar>>(new Map())
+/** Null until she has set one, and while they are on their way. */
+const goals = shallowRef<Goals | null>(null)
+
+/** The goals are one document. Without an answer the suggested goal is shown, so nothing waits for them. */
+function followGoals(uid: string): () => void {
+  try {
+    return onSnapshot(
+      placeOf(uid, 'settings', 'goals'),
+      (snapshot) => {
+        goals.value = snapshot.exists() ? (readStoredGoals(snapshot.data())?.item ?? null) : null
+      },
+      () => {
+        goals.value = null
+      },
+    )
+  } catch {
+    // The shelf must not be lost because of the goals.
+    return () => undefined
+  }
+}
 
 /** Hidden, and still in the database until the deletion is finished. */
 const waitingDeletes = shallowRef<readonly DeletedBook[]>([])
@@ -98,7 +118,7 @@ interface Change {
   uid: string
   /** The id of the book, or of the dog-ear when `list` says so. */
   bookId: string
-  list?: ListName
+  list?: ListName | 'settings'
   /** A dog-ear that was written, so its text can be offered to her again. */
   dogEar?: DogEar
   /** What was written, and the whole book with it. Not for a deletion. */
@@ -141,7 +161,7 @@ function problemsOf(name: ListName, items: Items<unknown>): LibraryProblem[] {
   ]
 }
 
-const placeOf = (uid: string, name: ListName, id: string): DocumentReference =>
+const placeOf = (uid: string, name: ListName | 'settings', id: string): DocumentReference =>
   doc(connect().database, 'users', uid, name, id)
 
 /** Gives what can be shown of a document. */
@@ -218,6 +238,7 @@ function open(uid: string | undefined) {
   owner.value = uid
   allBooks.value = new Map()
   allDogEars.value = new Map()
+  goals.value = null
   // The books are still in the database, so they show again when the user is back.
   waitingDeletes.value = []
   Object.assign(lists.books, newState())
@@ -231,6 +252,7 @@ function open(uid: string | undefined) {
       follow(uid, 'books', readStoredBook, allBooks),
       follow(uid, 'dogEars', readStoredDogEar, allDogEars),
     ]
+    stopFollowing.push(followGoals(uid))
   } catch {
     // Firestore has broken down.
     if (!uid) return
@@ -472,6 +494,19 @@ async function finishWaitingDeletes(): Promise<void> {
   await Promise.all(waitingDeletes.value.map(finishDeleting))
 }
 
+/** Sets the goal of one year. The goals of the other years are left as they are. */
+async function saveGoal(year: number, count: number): Promise<void> {
+  requireNoDeletion()
+  const uid = requireOwner()
+  const { data, error: problem } = goalsSchema.safeParse({ goalsByYear: { [String(year)]: count } })
+  if (!data) throw new AppError('invalid-goal', problem)
+  send({ uid, bookId: 'goals', list: 'settings' }, (batch) =>
+    batch.set(placeOf(uid, 'settings', 'goals'), data, { merge: true }),
+  )
+  goals.value = { ...goals.value, goalsByYear: { ...goals.value?.goalsByYear, ...data.goalsByYear } }
+  return Promise.resolve()
+}
+
 /** She has let go of a refused dog-ear. */
 function forgetRefusedDogEar(id: string) {
   const uid = requireOwner()
@@ -492,6 +527,8 @@ export const booksWaitingToBeDeleted = (): ReadonlySet<string> => hiddenBooks.va
 export interface UseLibrary {
   books: ComputedRef<readonly StoredBook[]>
   dogEars: ComputedRef<readonly DogEar[]>
+  goals: Readonly<ShallowRef<Goals | null>>
+  saveGoal: (year: number, count: number) => Promise<void>
   /** What she wrote on a dog-ear and the server refused. */
   refusedDogEars: ComputedRef<readonly DogEar[]>
   saveDogEar: (dogEar: DogEar, startedFrom?: DogEar) => Promise<void>
@@ -527,6 +564,8 @@ export function useLibrary(): UseLibrary {
     books,
     dogEars,
     refusedDogEars,
+    goals,
+    saveGoal,
     saveDogEar,
     deleteDogEar,
     forgetRefusedDogEar,

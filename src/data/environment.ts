@@ -23,9 +23,9 @@ export function isOn(featureSwitch: readonly Environment[], where: Environment):
   return featureSwitch.includes(where)
 }
 
-export type FeatureName = 'dogEars'
+export type FeatureName = 'dogEars' | 'bookkeeping'
 
-const featureSwitches: Record<FeatureName, readonly Environment[]> = { dogEars: UNFINISHED }
+const featureSwitches: Record<FeatureName, readonly Environment[]> = { dogEars: UNFINISHED, bookkeeping: UNFINISHED }
 
 export function isFeatureOn(name: FeatureName): boolean {
   return isOn(featureSwitches[name], environment)

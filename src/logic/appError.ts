@@ -13,6 +13,7 @@ export type AppErrorCode =
   | 'signed-out'
   | 'invalid-book'
   | 'invalid-dog-ear'
+  | 'invalid-goal'
   | 'book-not-found'
   | 'book-unreadable'
   | 'other-account'
