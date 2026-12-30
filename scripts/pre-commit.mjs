@@ -38,7 +38,8 @@ async function branchProblems() {
   const branch = await tryGit('symbolic-ref', '-q', 'HEAD')
   if (branch.code === 1) return []
   if (!branch.ok) throw new Error(`git symbolic-ref: ${branch.problem ?? branch.stderr.trim()}`)
-  if (branch.stdout.trim() !== 'refs/heads/main') return []
+  // A Mac does not tell upper and lower case apart, so a commit on "Main" moves main.
+  if (branch.stdout.trim().toLowerCase() !== 'refs/heads/main') return []
   // The first commit of a new project has to be on main.
   return (await git('rev-list', '-n', '1', '--all')) === '' ? [] : [ON_MAIN]
 }

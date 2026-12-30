@@ -98,6 +98,14 @@ describe('commit', () => {
     succeed(root, 'commit', '-qm', 'on a branch')
   })
 
+  // "git switch Main" works on a Mac, and a commit there moves main.
+  it('is refused on main however its name is written', () => {
+    const root = createGuarded()
+    git(root, 'symbolic-ref', 'HEAD', 'refs/heads/Main')
+    stage(root, 'notes.txt', 'hello\n')
+    refuse(root, ['commit', '-m', 'on Main'], ON_MAIN)
+  })
+
   it('allows the very first commit, but not an orphan main beside other branches', () => {
     const empty = createGuarded({ commit: false })
     git(empty, 'add', '-A')
