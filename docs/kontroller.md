@@ -2,23 +2,29 @@
 
 ## Den hurtige og den fulde kontrol
 
-- **`npm run check:quick`** ser på typerne, leder efter skjulte filer og kører appens egne tests. Den tager 1-2 sekunder.
-- **`npm run check`** kører resten med. Efter en almindelig ændring i appen tager den 15-20 sekunder.
-- **Kontrolprogrammets egne tests** (`tests/scripts/`) tager 80-90 sekunder. `npm run check` springer dem over, når intet, de afhænger af, er ændret, siden de sidst var grønne på denne Mac, og siger det. Alt uden for appen (`src/`, `public/`), appens egne tests og dokumenterne tæller med: `scripts/`, `eslint/`, Git-kontrollerne, indstillingerne, pakkerne, værktøjerne og versionen af Node og Git. Efter en rød kørsel køres de altid igen.
+- **`npm run check:quick`** ser på typerne, leder efter skjulte filer og kører de af appens tests, som ændringerne siden `main` kan påvirke, også når man står på `main`. Uden ændringer på `main` køres alle. Den tager 2-4 sekunder efter en lille ændring og 7-10, når alt er ændret.
+- **`npm run check`** kører resten med. Efter en almindelig ændring i appen tager den ca. 71 sekunder.
+- **Kontrolprogrammets egne tests** (`tests/scripts/`) gør, at den fulde kontrol tager ca. 136 sekunder. `npm run check` springer dem over, når intet, de afhænger af, er ændret, siden de sidst var grønne på denne Mac, og siger det. Alt uden for appen (`src/`, `public/`), appens egne tests og dokumenterne tæller med: `scripts/`, `eslint/`, Git-kontrollerne, indstillingerne, pakkerne, værktøjerne og versionen af Node og Git. Efter en rød kørsel køres de altid igen.
 - **`npm run check -- --all`** springer intet over. Den bruges på GitHub. `.cache/check-full.json` viser under `skipped`, om noget blev sprunget over.
 - **To grænser for tiden:** `npm run check` må tage 90 sekunder, for den venter man på, før arbejde afleveres. `npm run check -- --all` må tage 180, for den er til GitHub og til ændringer af kontrolprogrammet, og de to tunge trin kører med vilje ikke samtidig. Kontrollen skriver, hvilken grænse der gælder.
 - **Delt i to job på GitHub:** `npm run check -- --all --only=scripts` og `npm run check -- --all --except=scripts` dækker tilsammen alt, også trin, der kommer til senere.
 - **På GitHub** kommer CodeQL, nye pakker og SonarQube til. Se [Kontroller på GitHub](#kontroller-på-github).
+- **Når en test er rød,** er svaret kort, fordi Claude læser det hele: højst 15 linjer om hver fejl og kun de fem første forklaret, uden sidens HTML og uden linjer fra pakkerne. Hele teksten ligger i `.cache/` i en fil for hvert trin, f.eks. `red-tests.txt`. Kontrollen skriver hvor. Den fil kan være lang, så søg i den.
+- **`npm run check -- --only=browser`** kører browsertestene alene. I den fulde kontrol venter de på de andre tests og køres ikke, hvis de er røde.
 - Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
 - **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
 - **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. De kører sammen med de andre tests i den fulde kontrol, så deres dækning tæller med. Alle tests kører i tilstanden `e2e` og rører aldrig øvedatabasen. Andre tests af appen, også af komponenter, får en fejl, hvis de prøver at bruge en emulator (`tests/no-emulators.ts`). Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
 - **Browsertests** bruger deres egen udgave af appen i `dist-e2e/`, bygget til emulatorerne. `dist/` er den, brugerne får.
-- **Browsertests** ligger i `tests/browser/` og henter `test` fra `tests/browser/fixtures.ts`. Så fejler de, hvis browseren afviser noget på grund af sikkerhedsheaderne, og ved enhver fejl i konsollen. En fejl, testen selv fremkalder (f.eks. et afvist login), skrives med `expectConsoleError`. Hver test opretter sin egen bruger, for de kører samtidig. De fire brugerforløb og en test af forsiden er alt, der må være (højst fem tests). De ser også efter fejl i tilgængeligheden (axe) i lyst og mørkt tema på reolen, formularen, login og Din konto. Forløbene finder knapper og felter med ordene fra `src/texts/`. Det, flere af dem gør, ligger i `tests/browser/steps.ts`. Trinnet tager 9-15 sekunder (målt 15 gange 2026-12-30 ved belastning 6-12) og 18-22, når Mac'en er travl (belastning 9-43). Grænsen er 20.
+- **Browsertests** ligger i `tests/browser/` og henter `test` fra `tests/browser/fixtures.ts`. Så fejler de, hvis browseren afviser noget på grund af sikkerhedsheaderne, og ved enhver fejl i konsollen. En fejl, testen selv fremkalder (f.eks. et afvist login), skrives med `expectConsoleError`. Hver test opretter sin egen bruger, for de kører samtidig. De fire brugerforløb og en test af forsiden er alt, der må være (højst fem tests). De ser også efter fejl i tilgængeligheden (axe) i lyst og mørkt tema på reolen, formularen, login og Din konto. Forløbene finder knapper og felter med ordene fra `src/texts/`. Det, flere af dem gør, ligger i `tests/browser/steps.ts`. De venter højst 15 sekunder på det, de skal se, og en test må tage 60. Trinnet tager 9-15 sekunder og 18-22, når Mac'en er travl. Målet er højst 20.
 - **Små reoler i browsertests:** højst 150 bøger og æselører tilsammen. Firestores emulator sender kun sine sidste 200 beskeder igen, når browseren spørger en gang til, så en større reol kan mangle sin begyndelse og aldrig blive vist. Af samme grund kan `npm run dev` med en stor reol kræve, at siden genindlæses.
 - **Vagten i `fixtures.ts`** prøves i `tests/scripts/browser-guard.test.ts` på små sider, der skal fejle. Kontrollen `tests-policy` afviser browsertests, der går uden om den: Playwright hentes kun dér, og `bypassCSP`, `newContext`, `browser` og lignende er forbudt. Alle tests skal ligge i `tests/browser/`, og `fixtures.ts` må kun give `test` og `expect` videre. En side fra appens adresse skal komme med præcis de regler, der står i `firebase.test.json`, også når testen selv svarer med `page.route`.
+- **Det eneste, vagten overser med vilje,** er billedet `https://www.google.com/images/cleardot.gif`. Firebase beder om det, når forbindelsen er væk. Sikkerhedsheaderne afviser det stadig, og det skal de blive ved med.
 - **Det ser vagten ikke:** noget, browseren afviser inde i en worker, og fejl, der kommer efter testens sidste linje. Slut derfor med at vente på det, brugeren til sidst skal se.
 - **Den byggede app** (`build-output`) må ikke indeholde noget fra udvikling og tests. Kontrollen leder også efter siden med alle komponenter, på ruten `component-gallery` og titlen `Komponentsiden`.
 - **`src/composables/`** er til tilstand, som flere komponenter deler, uden Firebase. Kun organisms, templates og pages må bruge den, og den må kun hente fra `src/logic/`, `src/data/` og `src/texts/`.
+- **Sider hentes ikke først, når de skal bruges.** En fane, der var åben før en udgivelse, ville bede om en fil, der er væk. En regel for `src/router.ts` afviser det, undtagen for siden med alle komponenter.
+- **Claudes opsætning** (`harness`) ser på `CLAUDE.md`, `.claude/` og `.mcp.json`: ukendte felter, filer, der ikke findes, og længden. Kun navne på filer i kodeskrift bliver slået efter, ikke dem i kodeblokke og links. Et produktnavn, der ligner en fil, skrives uden kodeskrift.
+- **RTK** forkorter det, nogle Git-kommandoer svarer Claude. En lang `git diff` kan derfor mangle noget. Skal alt med, bruges `git diff-tree -p --merge-base`.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
 - **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
 - **Kendt fejl uden forklaring:** 2026-12-30 stoppede en test i `tests/scripts/dev.test.ts` én gang med "Emulatorerne kunne ikke starte", mens Mac'en var hårdt belastet. Den er ikke set i over 30 kørsler siden. Sker det igen, viser testens fejl nu de sidste linjer af loggen.
@@ -47,8 +53,8 @@
 ## Adgangsreglerne til databasen
 
 - **`firestore.rules`** giver kun en bruger adgang til sine egne data og kontrollerer hvert felt, når noget gemmes. `tests/rules/` fejler, hvis felter, grænser eller faste valg ikke passer med `src/logic/`, eller hvis en samling mangler i `USER_COLLECTIONS`.
-- **Det kan reglerne ikke se:** hvad der står inde i `previousReads` (kun at det er en liste på højst 100), værdierne i `goalsByYear` (kun årstallene), og om noget i en liste med id'er er andet end tekst, f.eks. et tal. De to første kan derfor rumme meget lang tekst, op til Firestores grænse på 1 MiB pr. dokument. Der er heller ikke noget loft over antallet af dokumenter. Det gælder kun brugerens egne data.
-- **Plads til flere felter:** Firestore evaluerer højst 1.000 udtryk. En bog med alle felter bruger ca. 730 i emulatoren. I emulatoren tælles hver bog for sig, også når 200 gemmes på én gang. Firebases dokumentation siger ikke, om det også gælder i den rigtige database, så det skal prøves i QA.
+- **Det kan reglerne ikke se:** hvad der står inde i `previousReads` (kun at det er en liste på højst 100), værdierne i `goalsByYear` (kun årstallene), og om noget i en liste med id'er er andet end tekst, f.eks. et tal. De to første kan derfor rumme meget lang tekst, op til Firestores grænse på 1 MiB pr. dokument. Der er heller ikke noget loft over antallet af dokumenter. Det gælder kun brugerens egne data. En anden enhed, der stadig er logget ind, kan skrive i op til en time, efter at kontoen er slettet.
+- **Plads til flere felter:** Firestore evaluerer højst 1.000 udtryk. En bog med alle felter bruger ca. 730 i emulatoren. Målt 2026-12-30 var der plads til 54 små udtryk mere, og et nyt tekstfelt bruger 4 af dem. I emulatoren tælles hver bog for sig, også når 200 gemmes på én gang. Firebases dokumentation siger ikke, om det også gælder i den rigtige database, så det skal prøves i QA.
 
 ## Sikkerhedsheadere
 
@@ -70,17 +76,15 @@ Git kører kontroller fra `.githooks/`, som `npm run setup` slår til:
 - **Mangler gitleaks eller Node,** eller går kontrollen i stykker, afvises det. Kør `npm run setup`.
 - Kontrollerne kan omgås med `--no-verify`, så de er ikke en lås; den rigtige spærring ligger på GitHub.
 
-Målt 2026-12-30 på Mac'en fra forsøgene nedenfor, med Node v26.8.1 (projektet bruger 24.24.0). Mac'en var ikke i ro: emulatorer blev afprøvet i en kopi af projektet, og andre programmer kørte (belastning 5-32).
+Målt 2026-12-30 på Mac'en fra forsøgene nedenfor, mens den var i ro. Er den travl, kan det tage flere gange så længe.
 
-| Måling | Tid | Grænse |
+| Kontrol | Tid | Grænse |
 |---|---|---|
-| Kontrollen ved commit, få filer, tre gange | 0,34-0,40 s | 2 s |
-| Kontrollen ved commit, hele projektet på én gang (265 filer) | 0,54-0,69 s | 2 s |
-| `npm run check:quick`, tre gange (belastning 11-12) | 1,6-1,7 s | 10 s |
-| `npm run check` efter en ændring i appen, to gange (belastning 6) | 16-20 s | 90 s |
-| `npm run check -- --all` (belastning op til 56; 242 s, da den nåede 155) | 129-144 s | 180 s |
-| Kun `--only=scripts` (belastning op til 28) | 89 s | 180 s |
-| Alt andet, `--except=scripts` (belastning op til 17) | 41 s | 180 s |
+| Ved commit | under 1 s | 2 s |
+| `npm run check:quick` efter en lille ændring | 2-4 s | 10 s |
+| `npm run check:quick`, når alt er ændret | 7-10 s | 10 s |
+| `npm run check` efter en ændring i appen | 71 s | 90 s |
+| `npm run check`, også med kontrolprogrammets egne tests | 136 s | 180 s med `--all` |
 
 ## Appen på Mac'en med øvelogin og øvedatabase
 
@@ -105,6 +109,18 @@ Prøvet 2026-12-30 på Mac'en fra forsøgene nedenfor:
 | Også `keeper.mjs` stoppet brat, start igen | Starter uden oprydning, det nyeste er tabt |
 | SIGTERM til alle programmerne på én gang, tre gange (efterligner, at Mac'en slukkes; ikke prøvet med en rigtig nedlukning) | Det nyeste er tabt, den sidst gemte kopi findes, starter uden oprydning |
 | Fra gemt `.vue`-fil til opdateret side i Chromium, fem gange | 189-195 ms |
+
+## Prøver, der mangler
+
+Skriv dato og resultat her, når de er taget. Hvad der skal ske, står i de to dokumenter.
+
+| Prøve | Dato | Resultat |
+|---|---|---|
+| Låsene på GitHub og hos Google, forsøg 1-13 ([flytning.md](flytning.md#8-forsøg)) | ikke prøvet | |
+| Appen i QA ([opsaetning.md](opsaetning.md#5-prøv-i-qa)) | ikke prøvet | |
+
+- **Kendt hul:** Claudes nøgle handler som sin ejer og kan teknisk set godkende en andens ændring i en beskyttet fil.
+- **Ikke bekræftet:** at Google afviser andre branches og tags, før forsøg 6 er taget.
 
 ## Forsøg
 
@@ -135,7 +151,7 @@ Kørt 2026-12-29 på en Mac med Apple M2 (8 kerner, 16 GB), macOS 27.0.1. Node v
 - Opstarten fylder mest. Sonarjs koster ca. 0,15 s, og ifølge `TIMING=8` er selve reglerne kun få hundrededele af et sekund.
 - **Kontrol:** et glemt `await` meldes kun med typer (`no-floating-promises`), så typeoplysningerne var slået til. Med `void` foran: ingen fejl.
 - **Afgør:** hookens konfiguration (`eslint.fast.config.js`) beholder sonarjs og kører uden typeoplysninger. 0,51 s ligger under hookens grænse på 2 s.
-- **Målt igen 2026-12-29 med projektets egne regler** på `src/components/pages/StartPage.vue`, fem kørsler: 0,52 0,61 0,52 0,47 0,48 s, median 0,52 s (`node node_modules/eslint/bin/eslint.js -c eslint.fast.config.js <fil>`).
+- **Målt igen 2026-12-29 med projektets egne regler** på en side i `src/components/pages/`, fem kørsler: 0,52 0,61 0,52 0,47 0,48 s, median 0,52 s (`node node_modules/eslint/bin/eslint.js -c eslint.fast.config.js <fil>`).
 - **Ikke bekræftet:** tiden, når appen er vokset. Regler, der kræver typer, må forventes ikke at virke i hookens konfiguration; de fanges kun af `check`, for `check:quick` kører ikke ESLint.
 
 ### 3. `vue-tsc` med TypeScript 6.0.3
