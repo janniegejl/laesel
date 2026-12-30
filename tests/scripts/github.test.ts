@@ -76,8 +76,17 @@ describe('the key to SonarQube', () => {
       'SonarSource/sonarqube-scan-action',
       'node approved/scripts/checks/sonar-accepted.mjs',
     ])
-    const approved = steps.find((step) => step.with?.path === 'approved')
-    expect(approved?.with).toMatchObject({ ref: 'refs/heads/main', 'persist-credentials': false })
+  })
+
+  // The scan's settings can name another server to send the key to, and another program to start with it.
+  it('is sent where the settings on main say, whatever the branch has written', () => {
+    const approved = steps.findIndex((step) => step.with?.path === 'approved')
+    const scan = steps.findIndex(({ uses }) => uses?.startsWith('SonarSource/'))
+    expect(steps[approved]?.with).toMatchObject({ ref: 'refs/heads/main', 'persist-credentials': false })
+    expect(approved).toBeLessThan(scan)
+    const options = String(steps[scan]?.with?.args).split(/\s+/)
+    expect(options).toContain('-Dproject.settings=approved/sonar-project.properties')
+    expect(options).toContain('-Dsonar.host.url=https://sonarcloud.io')
   })
 
   it('is given to no other job', () => {
