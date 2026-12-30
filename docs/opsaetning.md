@@ -306,7 +306,7 @@ Indtil alt her er gjort, er oprettelse lukket i både QA og produktion. **QA for
 
 ## 7. Login med Apple
 
-**På pause siden 30. december 2026,** se [opgaven](https://github.com/larsbaunwall/laesel/issues/34). Apple kræver [en app i App Store](https://developer.apple.com/sign-in-with-apple/usage-guidelines-for-websites-and-other-platforms/), som [selv bruger Log ind med Apple](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple), før et website må bruge det. Læsel er kun et website. Nogle udviklere fortæller, at det virker med et App ID alene, men det er imod Apples regler og **ikke bekræftet**. Betal derfor ikke for et medlemskab kun for loginets skyld.
+**På pause siden 30. december 2026,** se [opgaven](https://github.com/janniegejl/laesel/issues/34). Apple kræver [en app i App Store](https://developer.apple.com/sign-in-with-apple/usage-guidelines-for-websites-and-other-platforms/), som [selv bruger Log ind med Apple](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple), før et website må bruge det. Læsel er kun et website. Nogle udviklere fortæller, at det virker med et App ID alene, men det er imod Apples regler og **ikke bekræftet**. Betal derfor ikke for et medlemskab kun for loginets skyld.
 
 **Appen kan udgives uden Apple.** Knappen vises kun i et miljø, hvor Apple er slået til i koden, og den er slået fra i QA og produktion. E-mail og Google virker uden. Resten af afsnittet gælder, når kravet er opfyldt.
 
