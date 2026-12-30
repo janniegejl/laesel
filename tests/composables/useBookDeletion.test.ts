@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBookDeletion } from '../../src/composables/useBookDeletion'
 import { useToast } from '../../src/composables/useToast'
 import { AppError } from '../../src/logic/appError'
+import { bookForm } from '../../src/texts/bookForm'
 import { errors } from '../../src/texts/errors'
 
 const { library } = vi.hoisted(() => ({
@@ -37,7 +38,7 @@ describe('deleting a book', () => {
     })
     await removeGarden()
     expect(onHidden).toHaveBeenCalledOnce()
-    expect(toast.message.value).toBe('“Haven” er slettet sammen med bogens æselører.')
+    expect(toast.message.value).toBe(bookForm.messages.deleted(garden.title, 2))
     expect(library.finishDeleting).not.toHaveBeenCalled()
     toast.show('Noget andet')
     // The library only knows the object it gave.

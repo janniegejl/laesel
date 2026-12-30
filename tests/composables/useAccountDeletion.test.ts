@@ -162,8 +162,8 @@ it.each(['popup-closed', 'other-account', 'wrong-credentials', 'offline'] as con
     // Once is enough.
     expect([error.value, stillInterrupted.value]).toEqual([errors['deletion-interrupted'], ''])
     await remove({ method: 'google' })
-    expect(error.value).not.toBe('')
-    expect(error.value).not.toMatch(/ikke slettet/)
+    // The texts for signing in say that nothing is deleted.
+    expect(error.value).toBe(code === 'offline' ? errors.offline : account.deletion.problems[code])
     expect(stillInterrupted.value).toBe(errors['deletion-interrupted'])
     await remove({ method: 'google' })
     expect(stillInterrupted.value).toBe('')

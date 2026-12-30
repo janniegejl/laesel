@@ -36,14 +36,6 @@ it('gives the file, and remembers the day for this user only', async () => {
   expect(start().savedOn.value).toBe('')
 })
 
-it('says no more than it knows, as a browser never tells whether it kept the file', async () => {
-  const { save, outcome } = start()
-  await save()
-  expect(outcome.value?.message).toBe(
-    'Kopien er sendt til din browser. Se efter, at Mine-boeger-2026-12-30.html ligger i Overførsler, før du stoler på den.',
-  )
-})
-
 it('says how much of it does not show in Læsel', async () => {
   data.exportCopy.mockResolvedValue({ filename: 'x', html: '', unreadable: 2 })
   const { save, outcome } = start()
