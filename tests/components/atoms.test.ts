@@ -24,6 +24,21 @@ describe('TextField', () => {
     expect(input.attributes('aria-invalid')).toBe('true')
   })
 
+  it('keeps what the page itself ties to the field, together with the error', async () => {
+    const field = mount(TextField, {
+      props: { label: 'Titel', modelValue: '' },
+      attrs: { 'aria-describedby': 'hint' },
+    })
+    expect(field.get('input').attributes('aria-describedby')).toBe('hint')
+    await field.setProps({ error: 'Bogen skal have en titel.' })
+    expect(field.get('input').attributes('aria-describedby')).toBe(
+      `hint ${field.get('[role="alert"]').attributes('id') ?? ''}`,
+    )
+    const withoutHint: Record<string, undefined> = { 'aria-describedby': undefined }
+    await field.setProps(withoutHint)
+    expect(field.get('input').attributes('aria-describedby')).toBe(field.get('[role="alert"]').attributes('id'))
+  })
+
   it('gives a number back as the text in the field, and settings to the field itself', async () => {
     const field = mount(TextField, {
       props: { label: 'Antal sider', modelValue: '', type: 'number' },
@@ -44,14 +59,26 @@ describe('TextField', () => {
 })
 
 describe('SelectField', () => {
-  it('ties the error to the field and gives the chosen value back', async () => {
+  it('ties the label and the error to the field and gives the chosen value back', async () => {
     const options = [
       { value: 'reading', label: 'Læser nu' },
       { value: 'read', label: 'Læst' },
     ]
-    const field = mount(SelectField, { props: { label: 'Status', modelValue: 'reading', options, error: 'Vælg.' } })
+    const field = mount(SelectField, {
+      props: { label: 'Status', modelValue: 'reading', options },
+      attrs: { 'aria-describedby': 'hint' },
+    })
     const select = field.get('select')
-    expect(field.get(`[id="${select.attributes('aria-describedby') ?? ''}"]`).text()).toBe('Vælg.')
+    expect(field.get('label').attributes('for')).toBe(select.attributes('id'))
+    expect(select.attributes('aria-invalid')).toBeUndefined()
+    expect(select.attributes('aria-describedby')).toBe('hint')
+
+    await field.setProps({ error: 'Vælg.' })
+    expect(select.attributes('aria-invalid')).toBe('true')
+    const error = field.get('[role="alert"]')
+    expect(error.text()).toBe('Vælg.')
+    expect(select.attributes('aria-describedby')).toBe(`hint ${error.attributes('id') ?? ''}`)
+
     await select.setValue('read')
     expect(field.emitted('update:modelValue')).toEqual([['read']])
   })
@@ -78,11 +105,30 @@ describe('buttons', () => {
         .get('button')
         .attributes('aria-pressed')
     expect([pressedState(), pressedState(false), pressedState(true)]).toEqual([undefined, 'false', 'true'])
-    expect(
-      mount(AppChip, { props: { label: 'Hent' } })
+    const selectedState = (selected?: boolean) =>
+      mount(AppChip, { props: { label: 'Hent', selected } })
         .get('button')
-        .attributes(),
-    ).not.toHaveProperty('aria-pressed')
+        .attributes('aria-pressed')
+    expect([selectedState(), selectedState(false), selectedState(true)]).toEqual([undefined, 'false', 'true'])
+  })
+
+  it('only send a form when they are asked to', () => {
+    const type = (props: { type?: 'submit' }) =>
+      mount(AppButton, { props: { variant: 'primary', ...props } })
+        .get('button')
+        .attributes('type')
+    expect([type({}), type({ type: 'submit' })]).toEqual(['button', 'submit'])
+  })
+
+  it('with only an icon are read aloud by their label, also when the tooltip says something else', () => {
+    const button = mount(IconButton, { props: { label: 'Favorit: Den lange rejse', tooltip: 'Fjern hjertet' } })
+    expect(button.get('button').attributes('aria-label')).toBe('Favorit: Den lange rejse')
+    expect(button.get('button').attributes('title')).toBe('Fjern hjertet')
+  })
+
+  it('show how many a filter finds, also none', () => {
+    const text = (count?: number) => mount(AppChip, { props: { label: 'Læst', count } }).text()
+    expect([text(1832), text(0), text()]).toEqual(['Læst · 1.832', 'Læst · 0', 'Læst'])
   })
 })
 
@@ -105,6 +151,7 @@ describe('StarRating', () => {
   // The browser itself moves between radio buttons with the arrow keys when they share a name.
   it('is one group of radio buttons, where no rating can be chosen too', async () => {
     const rating = mount(StarRating, { props: { label: 'Vurdering', modelValue: 3 } })
+    expect(rating.get('fieldset > legend').text()).toBe('Vurdering')
     const buttons = rating.findAll<HTMLInputElement>('input[type="radio"]')
     expect(new Set(buttons.map((button) => button.element.name)).size).toBe(1)
     expect(buttons.map((button) => button.element.checked)).toEqual([false, false, true, false, false, false])

@@ -16,6 +16,10 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
 const id = useId()
 
+// The part that can be clicked. A little more than the ribbon, so a square of 44 pixels fits in it on the
+// narrowest cover with a ribbon, which is 104 pixels wide.
+const CORNER = 'M19 0H133V114Z'
+
 // Drawn on a cover of 133 x 200. `distance` is from the corner to where the middle of the ribbon meets
 // the edges, and `end` is where its lower side does. The ribbon for both is wider, so it lies lower.
 const shape = computed(() => {
@@ -24,7 +28,6 @@ const shape = computed(() => {
   return {
     middle: `translate(${133 - distance / 2} ${distance / 2}) rotate(45)`,
     folds: `M${128 - end} -5L${133 - end} 0H${123 - end}ZM138 ${end + 5}L133 ${end}V${end + 10}Z`,
-    corner: `M${133 - end} 0H133V${end}Z`,
   }
 })
 </script>
@@ -64,7 +67,7 @@ const shape = computed(() => {
           </g>
         </g>
       </g>
-      <path v-if="actionLabel" class="target" :d="shape.corner" />
+      <path v-if="actionLabel" class="target" :d="CORNER" />
     </svg>
   </component>
 </template>

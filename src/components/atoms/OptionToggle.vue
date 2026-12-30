@@ -73,7 +73,7 @@ input {
 }
 
 .option:has(:focus-visible) {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--hover);
   outline-offset: 2px;
 }
 

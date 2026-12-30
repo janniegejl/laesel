@@ -67,6 +67,9 @@ const longChoice = ref('long')
             <RoundButton :label="texts.roundButton.next"><AppIcon name="next" /></RoundButton>
             <RoundButton :label="texts.roundButton.disabled" disabled><AppIcon name="next" /></RoundButton>
             <RoundButton :label="texts.roundButton.shuffle" variant="plum"><AppIcon name="shuffle" /></RoundButton>
+            <RoundButton :label="texts.roundButton.disabled" variant="plum" disabled>
+              <AppIcon name="shuffle" />
+            </RoundButton>
           </div>
         </section>
 
@@ -131,6 +134,14 @@ const longChoice = ref('long')
               rows="4"
               :placeholder="texts.textField.reviewPlaceholder"
             />
+            <TextField
+              v-model="review"
+              class="wide"
+              :label="texts.textField.review"
+              multiline
+              rows="2"
+              :error="texts.textField.reviewError"
+            />
           </div>
         </section>
 
@@ -188,6 +199,8 @@ const longChoice = ref('long')
           <p>{{ texts.cornerRibbon.about }}</p>
           <div class="row">
             <div class="cover"><CornerRibbon kind="reading" :label="texts.cornerRibbon.reading" /></div>
+            <div class="cover"><CornerRibbon kind="club" :label="texts.cornerRibbon.club" /></div>
+            <div class="cover"><CornerRibbon kind="both" :label="texts.cornerRibbon.both" /></div>
             <div class="cover">
               <CornerRibbon kind="club" :label="texts.cornerRibbon.club" :action-label="texts.cornerRibbon.showClub" />
             </div>

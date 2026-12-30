@@ -40,8 +40,9 @@ button {
   cursor: pointer;
 }
 
+/* Not the accent, which is too faint for a ring on the light surfaces. */
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--hover);
   outline-offset: 2px;
 }
 

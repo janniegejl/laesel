@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { useAttrs, useId } from 'vue'
 
 // Everything else, such as required and disabled, is passed on to the field itself. A class goes on the whole.
+// An id is not used: the field needs its own, which the label and the error point to.
 defineOptions({ inheritAttrs: false })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     label: string
     options: readonly { readonly value: string; readonly label: string }[]
@@ -17,6 +18,10 @@ withDefaults(
 const model = defineModel<string>({ required: true })
 
 const id = useId()
+const attrs = useAttrs()
+/** What the page itself ties to the field, and then the error. Not computed: Vue does not follow changes in attrs. */
+const describedBy = () =>
+  [attrs['aria-describedby'], props.error && `${id}-error`].filter(Boolean).join(' ') || undefined
 </script>
 
 <template>
@@ -27,7 +32,7 @@ const id = useId()
       :id="id"
       v-model="model"
       :aria-invalid="error ? true : undefined"
-      :aria-describedby="error ? `${id}-error` : undefined"
+      :aria-describedby="describedBy()"
     >
       <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
     </select>

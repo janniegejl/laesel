@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { useId, useTemplateRef } from 'vue'
+import { useAttrs, useId, useTemplateRef } from 'vue'
 
 // Everything else, such as autocomplete, placeholder, required and rows, is passed on to the field itself. A class goes on the whole.
+// An id is not used: the field needs its own, which the label and the error point to.
 defineOptions({ inheritAttrs: false })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     label: string
+    /** number gives text too. Never use v-model.number: see the model below. */
     type?: 'text' | 'email' | 'password' | 'number' | 'date'
     /** A large field for several lines. */
     multiline?: boolean
@@ -15,10 +17,18 @@ withDefaults(
   }>(),
   { type: 'text', multiline: false, error: '' },
 )
-/** Always text, as it stands in the field, also for a number and a date. */
-const model = defineModel<string>({ required: true })
+/**
+ * Always text, as it stands in the field, also for a number and a date. Never use v-model.number: it would
+ * make the value a number while it is typed. Convert it when it is used, and remember that '' is not 0.
+ * Naming 'trim' here is what makes v-model.number a type error.
+ */
+const model = defineModel<string, 'trim'>({ required: true })
 
 const id = useId()
+const attrs = useAttrs()
+/** What the page itself ties to the field, and then the error. Not computed: Vue does not follow changes in attrs. */
+const describedBy = () =>
+  [attrs['aria-describedby'], props.error && `${id}-error`].filter(Boolean).join(' ') || undefined
 const field = useTemplateRef<HTMLInputElement | HTMLTextAreaElement>('field')
 
 const update = (event: Event) => {
@@ -40,7 +50,7 @@ defineExpose({ focus: () => field.value?.focus() })
       :type="multiline ? undefined : type"
       :value="model"
       :aria-invalid="error ? true : undefined"
-      :aria-describedby="error ? `${id}-error` : undefined"
+      :aria-describedby="describedBy()"
       @input="update"
     />
     <p v-if="error" :id="`${id}-error`" class="error" role="alert">{{ error }}</p>
