@@ -15,6 +15,9 @@ const image = (address: string) => `<img src="${address}" />`
 /** What Firebase asks for when it has lost its connection, with a new number each time. */
 const LOST_CONNECTION = 'https://www.google.com/images/cleardot.gif'
 
+const load = (address: string) => `<script src="${address}"></script>`
+const CHANNEL = '/google.firestore.v1.Firestore/Listen/channel'
+
 const PAGES: Record<string, string> = {
   '/calm': '',
   '/inline': '<script>window.x = 1</script>',
@@ -24,6 +27,11 @@ const PAGES: Record<string, string> = {
   '/other-place': image('https://example.com/images/cleardot.gif'),
   '/more-said': image(`${LOST_CONNECTION}?title=secret`),
   '/not-image': `<script src="${LOST_CONNECTION}"></script>`,
+  // The server below answers with the status that the address asks for.
+  '/forgotten': load(`${CHANNEL}?VER=8&database=x&RID=rpc&SID=abc&status=400`),
+  '/never-opened': load(`${CHANNEL}?VER=8&database=x&RID=1&status=400`),
+  '/broken-channel': load(`${CHANNEL}?VER=8&SID=abc&status=500`),
+  '/other-answer': load('/other/channel?SID=abc&status=400'),
   '/console': script("console.error('said aloud')"),
   '/rejection': script("Promise.reject(new Error('nobody caught it'))"),
 }
@@ -48,6 +56,9 @@ const TRIALS = {
   'other place': open('/other-place'),
   'more said': open('/more-said'),
   'not an image': open('/not-image'),
+  'never opened': open('/never-opened'),
+  'broken channel': open('/broken-channel'),
+  'other answer': open('/other-answer'),
   popup: `${open('/calm')}\n${openPopup('/hidden')}`,
   // The tab is busy for a moment, so its error only counts when that very tab is waited for.
   'second tab': `${open('/calm')}
@@ -67,6 +78,7 @@ const TRIALS = {
   short: `expectConsoleError(' aloud  ')\n${open('/console')}`,
   'calm page': open('/calm'),
   'calm lost connection': open('/lost'),
+  'calm forgotten connection': open('/forgotten'),
   'calm expected': `expectConsoleError('said aloud')\n${open('/console')}`,
   'calm leaving': `${open('/calm')}\nawait page.evaluate(() => { setTimeout(() => { location.href = '/calm?2' }) })`,
   'calm closing': `${open('/calm')}\n${openPopup('/calm')}\nawait popup.evaluate(() => { setTimeout(() => window.close()) })`,
@@ -90,9 +102,9 @@ interface Report {
 const POLICY = "default-src 'none'; script-src 'self'; img-src data:"
 
 const server = createServer(({ url = '' }, answer) => {
-  const path = new URL(url, 'http://localhost').pathname
+  const { pathname: path, searchParams } = new URL(url, 'http://localhost')
   const isScript = path.endsWith('.js')
-  answer.writeHead(200, {
+  answer.writeHead(Number(searchParams.get('status') ?? 200), {
     'Content-Type': isScript ? 'text/javascript' : 'text/html',
     'Content-Security-Policy': POLICY,
   })
@@ -148,6 +160,12 @@ it('is only calm about the one image that Firebase asks for', () => {
   expect(because('other place')).toContain('img-src refused https://example.com/images/cleardot.gif')
   expect(because('more said')).toContain('cleardot.gif?title=secret')
   expect(because('not an image')).toContain('script-src-elem refused https://www.google.com/images/cleardot.gif')
+})
+
+it('is only calm about a connection that the database had numbered and forgot', () => {
+  expect(because('never opened')).toContain('status of 400')
+  expect(because('broken channel')).toContain('status of 500')
+  expect(because('other answer')).toContain('/other/channel')
 })
 
 it('fails on an error in the console, and on one that nobody caught', () => {
