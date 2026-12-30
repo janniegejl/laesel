@@ -85,11 +85,11 @@ describe('the shelf at the top', () => {
     expect(shown).not.toContain(garden.title)
   })
 
-  it('has a book that is being read again once, as it is now', () => {
+  it('has only read books, and one that is being read again stands once, from last time', () => {
     const again: Book = { ...garden, status: 'reading', previousReads: [{ started: '', finished: '2026-02-10' }] }
-    const spines = namesOf(show(booksInYear([again], 2026)), 'button').filter((name) => name.includes(garden.title))
-    expect(spines).toHaveLength(1)
-    expect(spines[0]).toContain(texts.status.reading)
+    const first: Book = { ...garden, id: 'first', title: 'Fyret', status: 'reading' }
+    const shown = titlesOn(show(booksInYear([again, first], 2026)))
+    expect(shown).toEqual([garden.title])
   })
 
   it('is read aloud with what the look of a spine tells: a favourite, and one that is read again', () => {
