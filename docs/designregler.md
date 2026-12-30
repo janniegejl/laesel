@@ -111,7 +111,7 @@ Alle tekster ligger i `src/texts/`.
 
 ## Navne i koden
 
-Komponenterne ligger i `src/components/`. Et navn med **(ny)** findes ikke endnu og skal bruges, når delen bygges efter [flytteplan.md](flytteplan.md).
+Komponenterne ligger i `src/components/`. Et navn med **(ny)** findes ikke endnu og skal bruges, når delen bygges.
 
 | I designet | I koden | Lag |
 |---|---|---|
