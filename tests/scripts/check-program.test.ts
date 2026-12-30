@@ -191,7 +191,7 @@ describe.concurrent('the pinned tools', () => {
 
   it('finds a key in a file, also with a comment that asks to allow it', async () => {
     const allow = ['gitleaks', 'allow'].join(':')
-    const root = createCheckedProject({ 'src/a b.ts': fakeKey().replace('\n', ` // ${allow}\n`) })
+    const root = createCheckedProject({ 'src/a b.ts': fakeKey().replaceAll('\n', ` // ${allow}\n`) })
     const { status, step } = await runSteps(root, 'gitleaks-files')
     expect(status).toBe(1)
     expect(step.findings).toMatchObject([{ file: 'src/a b.ts', line: 1 }])

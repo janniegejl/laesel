@@ -56,7 +56,9 @@ export async function filesWithOwner(github, old, owner) {
     if (!text) throw new Stop(`Filen ${path} findes ikke på main.`)
     files[path] =
       path === OWNERS
-        ? text.replaceAll(/^(\/.*@[\w-]+)$/gm, (line) => (line.includes(`@${owner}`) ? line : `${line} @${owner}`))
+        ? text.replaceAll(/^\/.*@[\w-]+$/gm, (line) =>
+            line.split(' ').includes(`@${owner}`) ? line : `${line} @${owner}`,
+          )
         : text.replaceAll(`${old}/laesel/`, `${owner}/laesel/`)
   }
   return files

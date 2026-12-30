@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { changeThroughPullRequest, filesWithOwner } from '../../scripts/start/lib/changes.mjs'
+import { changeThroughPullRequest, filesWithOwner, ownerInWorkflows } from '../../scripts/start/lib/changes.mjs'
 import { publishing, sonar } from '../../scripts/start/lib/connections.mjs'
 import * as firebase from '../../scripts/start/lib/firebase.mjs'
 import { createGitHub } from '../../scripts/start/lib/gh.mjs'
@@ -477,14 +477,17 @@ describe('the new owner', () => {
 
   it('is put into the real files, and beside the old one in CODEOWNERS', async () => {
     const state = Object.fromEntries([...withAddress, CODEOWNERS].map((path) => [`file:${path}`, read(path)]))
-    const files = (await filesWithOwner(createFake(state).github, 'larsbaunwall', 'jannie')) as Record<string, string>
+    const { github } = createFake(state)
+    // Whoever it is now, so the test holds both before and after the transfer.
+    const old = await ownerInWorkflows(github)
+    const files = (await filesWithOwner(github, old, 'jannie')) as Record<string, string>
     for (const path of withAddress) {
       expect(files[path]).toContain('jannie/laesel/.github/workflows/deploy.yml')
-      expect(files[path]).not.toContain('larsbaunwall')
+      expect(files[path]).not.toContain(`${old}/laesel`)
     }
     const lines = files[CODEOWNERS]?.split('\n').filter((line) => line.startsWith('/')) ?? []
     expect(lines.length).toBeGreaterThan(10)
-    expect(lines.filter((line) => !line.endsWith(' @larsbaunwall @jannie'))).toEqual([])
+    expect(lines.filter((line) => !(line.includes(` @${old} `) && line.endsWith(' @jannie')))).toEqual([])
   })
 
   const change = {

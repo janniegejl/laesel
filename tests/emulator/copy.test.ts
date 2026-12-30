@@ -101,7 +101,10 @@ async function importCopy(text: string) {
   return progress
 }
 
-const dataIn = (html: string) => JSON.parse(/<script[^>]*>([^<]*)<\/script>/.exec(html)?.[1] ?? 'null') as OldCopy
+function dataIn(html: string) {
+  const start = html.indexOf('>', html.indexOf('<script')) + 1
+  return JSON.parse(html.slice(start, html.indexOf('</script>', start))) as OldCopy
+}
 /** The database gives the records in the order of their ids, and so does the copy. */
 const byId = (records: Fields[]) => records.toSorted((a, b) => (String(a.id) < String(b.id) ? -1 : 1))
 /** Without the date, which is the only thing that may differ. */
