@@ -166,8 +166,7 @@ async function focusBook(id: string) {
   const cover = page.value?.querySelector<HTMLElement>(`[data-book="${CSS.escape(id)}"]`)
   ;(cover ?? document.getElementById('page-title'))?.focus()
 }
-async function readOpenedAgain() {
-  const { value: book } = openedBook
+async function readOpenedAgain(book = openedBook.value) {
   if (!book) return
   const { changes, before } = readAgain(book, today.value)
   try {
@@ -178,6 +177,22 @@ async function readOpenedAgain() {
     })
   } catch (problem) {
     toast.show(errorText(problem))
+  }
+}
+
+/** She was adding a book that is on the shelf already, and goes on with that one instead. */
+async function goOnWith(id: string, how: 'readAgain' | 'show' | 'begin') {
+  const book = findBook(id)
+  if (!book) return
+  if (how === 'show') edit(id)
+  else if (how === 'readAgain') await readOpenedAgain(book)
+  else {
+    close()
+    try {
+      await updateBook(id, { status: 'reading', started: today.value })
+    } catch (problem) {
+      toast.show(errorText(problem))
+    }
   }
 }
 
@@ -312,9 +327,11 @@ async function toggleFavorite(id: string) {
         :draft="openForm.draft"
         :today="today"
         :dog-ear-count="dogEarCount"
+        :books="books"
         @save="save"
         @remove="removeOpened"
-        @read-again="readOpenedAgain"
+        @read-again="readOpenedAgain()"
+        @use-existing="goOnWith"
         @cancel="leave"
       />
     </AppDialog>
