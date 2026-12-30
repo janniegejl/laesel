@@ -10,6 +10,7 @@ import { formatDate } from '../../src/logic/dates'
 import type { Book } from '../../src/logic/types'
 import { booksInYear, type Reading } from '../../src/logic/years'
 import { bookshelf as texts } from '../../src/texts/bookshelf'
+import { rating } from '../../src/texts/rating'
 import { afterReading, later } from './clock'
 import { get, has, namesOf, press } from './user'
 
@@ -33,6 +34,13 @@ describe('a cover', () => {
     expect(has(cover, 'button', heart)).toBe(false)
     await cover.setProps({ book: { ...garden, status: 'want', isFavorite: true } })
     expect(get(cover, 'button', heart).attributes('aria-pressed')).toBe('true')
+  })
+
+  it('is read aloud with the stars she has given it', () => {
+    const cover = (book: Partial<Book>) =>
+      namesOf(mount(BookCover, { props: { book: { ...garden, ...book } } }), 'button')
+    expect(cover({ rating: 4 }).join('|')).toContain(rating.outOfFive(4))
+    expect(cover({ rating: 0 }).join('|')).not.toContain(rating.outOfFive(0))
   })
 
   it('says when it is a book for the club, and when the club is reading it now', () => {
