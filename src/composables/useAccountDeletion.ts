@@ -4,6 +4,7 @@ import { useAuth } from '../data/auth'
 import { interruptedDeletionOf } from '../data/interruptedDeletions'
 import { running } from '../data/running'
 import { AppError } from '../logic/appError'
+import type { Provider } from '../logic/signInProviders'
 import { account } from '../texts/account'
 import { errors } from '../texts/errors'
 import { errorText } from '../texts/errorText'
@@ -16,11 +17,12 @@ export interface AccountEnding {
 /** How it went, to be told on the page for signing in until someone does. */
 const ending = shallowRef<AccountEnding | null>(null)
 
-const isWithGoogle = ref(false)
-/** Nobody tells when Google's window is closed, so with that the text is true both before and after. */
+const windowFrom = ref<Provider>()
+/** Nobody tells when the window of Google or Apple is closed, so with that the text is true both before and after. */
 const runningText = computed(() => {
   if (running.value !== 'deletion') return ''
-  return isWithGoogle.value ? account.deletion.runningWithGoogle : account.deletion.running
+  const { running: withPassword, runningWith } = account.deletion
+  return windowFrom.value ? runningWith[windowFrom.value] : withPassword
 })
 
 /** For every page. */
@@ -54,7 +56,7 @@ function problemText(problem: unknown): string {
 }
 
 export interface UseAccountDeletion {
-  /** Call it straight from a click: Google's window is opened at once. Runs again after an interruption. */
+  /** Call it straight from a click: the window of Google or Apple is opened at once. Runs again after an interruption. */
   remove: (credentials: Credentials) => Promise<void>
   /** Empty when nothing went wrong. */
   error: Readonly<Ref<string>>
@@ -82,7 +84,7 @@ export function useAccountDeletion(given: {
   async function remove(credentials: Credentials) {
     if (running.value === 'deletion') return
     error.value = ''
-    isWithGoogle.value = credentials.method === 'google'
+    windowFrom.value = credentials.method === 'password' ? undefined : credentials.method
     const seen = watchForOthers(uid)
     const end = (told: AccountEnding) => {
       hasEnded = true
@@ -92,9 +94,10 @@ export function useAccountDeletion(given: {
     }
     begin()
     try {
-      await deleteAccount(credentials)
+      const { staysAtApple } = await deleteAccount(credentials)
       forget()
-      end({ message: account.deletion.done, isCertain: true })
+      const { done, staysAtApple: appleText } = account.deletion
+      end({ message: staysAtApple ? `${done} ${appleText}` : done, isCertain: true })
     } catch (problem) {
       const code = problem instanceof AppError ? problem.code : 'unknown'
       // Without an answer about the sign-in it can still be there, and then the account has to be deleted again.

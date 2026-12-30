@@ -60,6 +60,8 @@ const WAITS = {
   saving: (ms: number) => ms === 5000,
   /** How long Firebase waits for an answer about a sign-in. */
   signIns: (ms: number) => ms === 30_000 || ms === 60_000,
+  /** How long it waits for the answer to a small question. */
+  short: (ms: number) => ms === 10_000,
   /** How long it waits for the answer to a batch. */
   answers: (ms: number) => ms === 120_000,
 }

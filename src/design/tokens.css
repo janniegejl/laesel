@@ -15,6 +15,9 @@
   --on-plum-muted: #f0d9e3;
   --accent: #ff7a3d;
   --on-accent: #1d1520;
+  /* The only two colours Apple allows for its button. */
+  --apple: light-dark(#000000, #ffffff);
+  --on-apple: light-dark(#ffffff, #000000);
   --hover: light-dark(#c2410c, #ff9a6b);
   --selected: #d4521a;
   --selected-surface: light-dark(#fff0e7, #43271f);
@@ -147,6 +150,7 @@
   --text-reading: 400 17px/1.6 var(--font-text);
   --text-button-primary: 600 16px/1.55 var(--font-text);
   --text-button: 400 16px/1.55 var(--font-text);
+  --text-provider: 500 19px/1.2 var(--font-text);
   --text-option: 500 15px/1.55 var(--font-text);
   --text-menu: 500 16px/1.55 var(--font-text);
   --text-book-title: 700 15px/1.3 var(--font-text);

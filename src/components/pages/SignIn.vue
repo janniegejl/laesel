@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { useAuth } from '../../data/auth'
+import { signInProviders } from '../../data/environment'
 import { AppError } from '../../logic/appError'
 import { auth as authTexts } from '../../texts/auth'
 import { errorText } from '../../texts/errorText'
 import { signIn as texts } from '../../texts/signIn'
 import AppButton from '../atoms/AppButton.vue'
+import ProviderButton from '../atoms/ProviderButton.vue'
 import TextField from '../atoms/TextField.vue'
 import PageLayout from '../templates/PageLayout.vue'
 
 // App.vue takes her to the page she wanted when she is signed in, also when that happens in another tab.
 type Mode = 'sign-in' | 'sign-up' | 'reset'
 
-const { signIn, signUp, signInWithGoogle, sendPasswordReset } = useAuth()
+const { signIn, signUp, signInWith, sendPasswordReset } = useAuth()
 const mode = ref<Mode>('sign-in')
 const email = ref('')
 const passcode = ref('')
@@ -41,7 +43,7 @@ async function giveBackKeyboard(before: Element | null, problem: unknown) {
   else if (before instanceof HTMLElement) before.focus()
 }
 
-/** Calls `work` at once: a browser only lets Google open its window straight from the click. */
+/** Calls `work` at once: a browser only lets Google and Apple open their window straight from the click. */
 async function attempt(work: () => Promise<void>) {
   if (isBusy.value) return
   const before = document.activeElement
@@ -106,11 +108,15 @@ const WORK: Readonly<Record<Mode, () => Promise<void>>> = {
         </AppButton>
       </form>
 
-      <template v-if="mode !== 'reset'">
+      <template v-if="mode !== 'reset' && signInProviders.length > 0">
         <p class="or">{{ texts.or }}</p>
-        <AppButton class="google" variant="ghost" :disabled="isBusy" @click="attempt(signInWithGoogle)">
-          {{ authTexts.signInWithGoogle }}
-        </AppButton>
+        <ProviderButton
+          v-for="provider in signInProviders"
+          :key="provider"
+          :provider="provider"
+          :disabled="isBusy"
+          @click="attempt(() => signInWith(provider))"
+        />
       </template>
 
       <div class="others">

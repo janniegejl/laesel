@@ -34,7 +34,8 @@ vi.mock('../../src/data/account', async () => {
   const { runAlone } = await import('../../src/data/running')
   return {
     signInMethods: data.signInMethods,
-    deleteAccount: (credentials: unknown) => runAlone('deletion', () => data.deleteAccount(credentials)),
+    deleteAccount: (credentials: unknown) =>
+      runAlone('deletion', async () => (await data.deleteAccount(credentials)) ?? { staysAtApple: false }),
   }
 })
 vi.mock('../../src/data/auth', async () => {
@@ -50,6 +51,8 @@ vi.mock('../../src/data/library', async () => {
     loaded: ref(true),
     error: ref(null),
     hasUnsavedChanges: ref(false),
+    refusedChanges: ref([]),
+    hasRefusedChanges: ref(false),
   }
   return { useLibrary: () => library }
 })
@@ -663,27 +666,37 @@ describe('deleting the account', () => {
     expect(app.text()).not.toContain(errors['deletion-interrupted'])
   })
 
-  it('has no field for someone who only uses Google, and opens its window from the last click', async () => {
-    uses(['google'])
-    let stop: (error: AppError) => void = () => {}
-    data.deleteAccount.mockReturnValue(
-      new Promise((_, reject) => {
-        stop = reject
-      }),
-    )
+  it.each(['google', 'apple'] as const)(
+    'has no field for someone who only uses %s, and opens its window from the last click',
+    async (method) => {
+      uses([method])
+      let stop: (error: AppError) => void = () => {}
+      data.deleteAccount.mockReturnValue(
+        new Promise((_, reject) => {
+          stop = reject
+        }),
+      )
+      await open()
+      await press(texts.deletion.start)
+      expect(app.find('input[type=password]').exists()).toBe(false)
+      await press(signInTexts.continueWith[method])
+      expect(data.deleteAccount).not.toHaveBeenCalled()
+      afterReading()
+      button(texts.deletion.confirm).element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(data.deleteAccount).toHaveBeenCalledWith({ method })
+      await settle()
+      expect(isLocked()).toBe(true)
+      expect(app.get('.waiting').text()).toBe(texts.deletion.runningWith[method])
+      stop(new AppError('popup-closed'))
+      await settle()
+      expect(app.text()).toContain(texts.deletion.problems['popup-closed'])
+    },
+  )
+  it('offers every way that belongs to the user', async () => {
+    uses(['password', 'google', 'apple'])
     await open()
     await press(texts.deletion.start)
-    expect(app.find('input[type=password]').exists()).toBe(false)
-    await press(texts.deletion.withGoogle)
-    expect(data.deleteAccount).not.toHaveBeenCalled()
-    afterReading()
-    button(texts.deletion.confirm).element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect(data.deleteAccount).toHaveBeenCalledWith({ method: 'google' })
-    await settle()
-    expect(isLocked()).toBe(true)
-    expect(app.get('.waiting').text()).toBe(texts.deletion.runningWithGoogle)
-    stop(new AppError('popup-closed'))
-    await settle()
-    expect(app.text()).toContain(texts.deletion.problems['popup-closed'])
+    expect(app.find('input[type=password]').exists()).toBe(true)
+    expect(Object.values(signInTexts.continueWith).filter(hasButton)).toHaveLength(2)
   })
 })

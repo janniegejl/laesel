@@ -7,6 +7,7 @@ export type AppErrorCode =
   | 'sign-up-closed'
   | 'too-many-attempts'
   | 'popup-closed'
+  | 'way-not-open'
   | 'offline'
   | 'library-stopped'
   | 'signed-out'

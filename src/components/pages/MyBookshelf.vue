@@ -191,7 +191,12 @@ async function toggleFavorite(id: string) {
 
     <div ref="page" class="my-bookshelf">
       <p v-if="!loaded && hasNoBooks" class="loading" role="status">{{ texts.loading }}</p>
-      <EmptyState v-else-if="hasNoBooks" :title="texts.empty.title" :message="texts.empty.message">
+      <EmptyState
+        v-else-if="hasNoBooks"
+        :title="texts.empty.title"
+        :message="texts.empty.message"
+        :hint="texts.empty.otherUser"
+      >
         <AppButton variant="primary" @click="edit()">{{ texts.empty.add }}</AppButton>
       </EmptyState>
       <template v-else>

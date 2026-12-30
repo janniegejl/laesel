@@ -1,5 +1,6 @@
 // Which copy of the app is running, its version, and which features are switched on.
 import { toEnvironment, type Environment } from './environmentNames'
+import { signInProvidersOf } from './firebaseConfig'
 
 export type { Environment }
 
@@ -9,6 +10,9 @@ export type { Environment }
  * with its value and removes what can never run. With `environment` in the condition the code stays.
  */
 export const environment: Environment = toEnvironment(import.meta.env.MODE)
+
+/** Those that are switched on here. */
+export const signInProviders = signInProvidersOf[environment]
 
 export const appVersion = (import.meta.env.VITE_APP_VERSION as string | undefined) || 'dev'
 

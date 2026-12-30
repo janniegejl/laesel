@@ -2,14 +2,18 @@ import type { AppErrorCode } from '../logic/appError'
 
 /** What happened, and what the user can do. */
 export const errors: Readonly<Record<AppErrorCode, string>> = {
-  'wrong-credentials': 'E-mail og adgangskode passer ikke sammen. Prøv igen, eller få en ny adgangskode.',
-  'email-in-use': 'Der er allerede en bruger med den e-mail. Log ind med din adgangskode i stedet.',
+  'wrong-credentials':
+    'E-mail og adgangskode passer ikke sammen. Prøv igen, få en ny adgangskode, eller log ind på den måde, du plejer.',
+  'email-in-use':
+    'Der er allerede en bruger med den e-mail. Log ind på den måde, du brugte første gang, med adgangskode eller en af de andre knapper.',
   'weak-password': 'Adgangskoden er for let at gætte. Vælg en, der er længere.',
   'invalid-email': 'E-mailen ser ikke rigtig ud. Tjek, om der er en tastefejl.',
-  'sign-up-closed': 'Læsel er ikke åben for nye brugere endnu. Har du allerede en bruger, kan du logge ind.',
+  'sign-up-closed':
+    'Læsel er ikke åben for nye brugere endnu. Har du allerede en bruger, så log ind på den måde, du plejer.',
   'too-many-attempts': 'Der har været for mange forsøg. Vent lidt, og prøv igen.',
   'popup-closed':
-    'Vinduet fra Google blev lukket, før du var logget ind. Prøv igen, og giv browseren lov til at åbne vinduet.',
+    'Vinduet blev lukket eller blokeret, før du var logget ind. Prøv igen, og giv browseren lov til at åbne vinduet.',
+  'way-not-open': 'Den måde at logge ind på er ikke slået til i Læsel. Brug en af de andre.',
   offline: 'Der er ingen forbindelse lige nu. Tjek nettet, og prøv igen.',
   'library-stopped':
     'Forbindelsen til dine bøger er gået i stå, så det kunne ikke lade sig gøre. Genindlæs siden, og prøv igen.',

@@ -11,6 +11,7 @@ import { bookForm } from '../../texts/bookForm'
 import { bookshelf } from '../../texts/bookshelf'
 import { gallery as texts } from '../../texts/gallery'
 import AppButton from '../atoms/AppButton.vue'
+import ProviderButton from '../atoms/ProviderButton.vue'
 import AppChip from '../atoms/AppChip.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import CornerRibbon from '../atoms/CornerRibbon.vue'
@@ -219,6 +220,15 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
             <AppButton variant="ghost"><AppIcon name="download" />{{ texts.button.withIcon }}</AppButton>
             <AppButton variant="primary" disabled>{{ texts.button.disabled }}</AppButton>
             <AppButton variant="ghost" disabled>{{ texts.button.disabled }}</AppButton>
+          </div>
+        </section>
+
+        <section>
+          <h3>{{ texts.providerButton.name }}</h3>
+          <p>{{ texts.providerButton.about }}</p>
+          <div class="row">
+            <ProviderButton provider="google" />
+            <ProviderButton provider="apple" />
           </div>
         </section>
 

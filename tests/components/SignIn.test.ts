@@ -2,10 +2,20 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AppError } from '../../src/logic/appError'
 import { errors } from '../../src/texts/errors'
+import { auth as authTexts } from '../../src/texts/auth'
 import { signIn as texts } from '../../src/texts/signIn'
 
-const { auth } = vi.hoisted(() => ({ auth: { signIn: vi.fn(), signUp: vi.fn(), signInWithGoogle: vi.fn() } }))
-vi.mock('../../src/data/environment', () => ({ environment: 'qa', appVersion: '1.2.3' }))
+const { auth, on } = vi.hoisted(() => ({
+  auth: { signIn: vi.fn(), signUp: vi.fn(), signInWith: vi.fn() },
+  on: { signInProviders: ['google', 'apple'] },
+}))
+vi.mock('../../src/data/environment', () => ({
+  environment: 'qa',
+  appVersion: '1.2.3',
+  get signInProviders() {
+    return on.signInProviders
+  },
+}))
 vi.mock('../../src/data/auth', async () => {
   const { ref } = await import('vue')
   return { useAuth: () => ({ user: ref(null), ready: ref(true), ...auth }) }
@@ -13,7 +23,14 @@ vi.mock('../../src/data/auth', async () => {
 vi.mock('../../src/data/library', async () => {
   const { ref } = await import('vue')
   return {
-    useLibrary: () => ({ books: ref([]), dogEars: ref([]), error: ref(null), hasUnsavedChanges: ref(false) }),
+    useLibrary: () => ({
+      books: ref([]),
+      dogEars: ref([]),
+      error: ref(null),
+      hasUnsavedChanges: ref(false),
+      refusedChanges: ref([]),
+      hasRefusedChanges: ref(false),
+    }),
   }
 })
 const { default: SignIn } = await import('../../src/components/pages/SignIn.vue')
@@ -25,13 +42,28 @@ const buttonOf = (page: ReturnType<typeof show>, text: string) => {
   if (!found) throw new Error(`There is no button "${text}"`)
   return found
 }
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  on.signInProviders = ['google', 'apple']
+})
 
-it('asks Google before the click is over, or the browser would block its window', () => {
-  auth.signInWithGoogle.mockResolvedValue(undefined)
+it.each(['google', 'apple'] as const)(
+  'asks %s before the click is over, or the browser would block its window',
+  (provider) => {
+    auth.signInWith.mockResolvedValue(undefined)
+    const page = show()
+    const button = buttonOf(page, authTexts.continueWith[provider])
+    button.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(auth.signInWith).toHaveBeenCalledExactlyOnceWith(provider)
+    page.unmount()
+  },
+)
+
+it('does not offer a way that is switched off', () => {
+  on.signInProviders = ['google']
   const page = show()
-  buttonOf(page, 'Fortsæt med Google').element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-  expect(auth.signInWithGoogle).toHaveBeenCalledOnce()
+  expect(page.text()).toContain(authTexts.continueWith.google)
+  expect(page.text()).not.toContain(authTexts.continueWith.apple)
   page.unmount()
 })
 

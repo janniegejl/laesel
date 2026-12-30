@@ -2,6 +2,7 @@
 import { FirebaseError } from 'firebase/app'
 import {
   GoogleAuthProvider,
+  OAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -9,9 +10,11 @@ import {
   signInWithPopup,
   signOut as signOutOfFirebase,
   type Auth,
+  type AuthProvider,
 } from 'firebase/auth'
 import { readonly, ref, type DeepReadonly, type Ref } from 'vue'
 import { AppError, type AppErrorCode } from '../logic/appError'
+import type { Provider } from '../logic/signInProviders'
 import { connect } from './firebase'
 
 export interface SignedInUser {
@@ -24,12 +27,13 @@ export interface SignedInUser {
 const FIREBASE_CODES: Readonly<Partial<Record<AppErrorCode, readonly string[]>>> = {
   'wrong-credentials': ['invalid-credential', 'wrong-password', 'user-not-found', 'user-disabled', 'missing-password'],
   'invalid-email': ['invalid-email', 'missing-email'],
-  // The second is Google sign-in with an address that already has a user with a password.
+  // The second is Google or Apple with an address that already has a user who signs in in another way.
   'email-in-use': ['email-already-in-use', 'account-exists-with-different-credential'],
   'weak-password': ['weak-password', 'password-does-not-meet-requirements'],
   'sign-up-closed': ['admin-restricted-operation'],
   'too-many-attempts': ['too-many-requests', 'quota-exceeded'],
   'popup-closed': ['popup-closed-by-user', 'cancelled-popup-request', 'user-cancelled', 'popup-blocked'],
+  'way-not-open': ['operation-not-allowed'],
   offline: ['network-request-failed', 'timeout'],
 }
 
@@ -77,7 +81,21 @@ const signUp = (email: string, password: string) =>
 
 const signIn = (email: string, password: string) => change((auth) => signInWithEmailAndPassword(auth, email, password))
 
-const signInWithGoogle = () => change((auth) => signInWithPopup(auth, new GoogleAuthProvider()))
+const PROVIDERS: Readonly<Record<Provider, () => AuthProvider>> = {
+  google: () => new GoogleAuthProvider(),
+  apple: () => {
+    const apple = new OAuthProvider('apple.com')
+    // The name is not used, so it is not asked for.
+    apple.addScope('email')
+    // Apple's window does not follow languageCode.
+    apple.setCustomParameters({ locale: 'da_DK' })
+    return apple
+  },
+}
+export const newProvider = (provider: Provider): AuthProvider => PROVIDERS[provider]()
+
+/** Call it straight from a click, or the browser blocks the window. */
+const signInWith = (provider: Provider) => change((auth) => signInWithPopup(auth, newProvider(provider)))
 
 /** What is not saved yet waits in this tab until the same user signs in again. Look at hasUnsavedChanges first. */
 const signOut = () => change((auth) => signOutOfFirebase(auth))
@@ -98,12 +116,12 @@ export interface UseAuth {
   ready: Readonly<Ref<boolean>>
   signUp: (email: string, password: string) => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
-  signInWithGoogle: () => Promise<void>
+  signInWith: (provider: Provider) => Promise<void>
   sendPasswordReset: (email: string) => Promise<void>
   signOut: () => Promise<void>
 }
 
 export function useAuth(): UseAuth {
   start()
-  return { user: readonly(user), ready: readonly(ready), signUp, signIn, signInWithGoogle, sendPasswordReset, signOut }
+  return { user: readonly(user), ready: readonly(ready), signUp, signIn, signInWith, sendPasswordReset, signOut }
 }

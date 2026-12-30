@@ -15,6 +15,10 @@ export const gallery = {
     withIcon: 'Hent filmen',
     disabled: 'Kan ikke bruges',
   },
+  providerButton: {
+    name: 'ProviderButton',
+    about: 'Log ind med Google eller Apple. Apple bestemmer selv ordene og farverne på sin knap.',
+  },
   roundButton: {
     name: 'RoundButton',
     about: 'Runde knapper til at finde rundt. Den fyldte trækker et nyt tilfældigt citat.',

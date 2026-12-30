@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import type { Credentials } from '../../logic/signInProviders'
 import { account } from '../../texts/account'
 import { auth } from '../../texts/auth'
 import AppButton from '../atoms/AppButton.vue'
+import ProviderButton from '../atoms/ProviderButton.vue'
 import TextField from '../atoms/TextField.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
-
-type Credentials = { method: 'password'; password: string } | { method: 'google' }
 
 const props = defineProps<{
   /** How she can show that it is her. */
@@ -16,7 +16,7 @@ const props = defineProps<{
   /** Said beside it, when an earlier attempt stopped half way. Can be empty. */
   stillInterrupted: string
 }>()
-/** She has said yes to the last question. It comes straight from the click, as Google needs. */
+/** She has said yes to the last question. It comes straight from the click, as the window of Google or Apple needs. */
 const emit = defineEmits<{ remove: [credentials: Credentials] }>()
 
 const texts = account.deletion
@@ -33,9 +33,9 @@ const isMissing = ref(false)
 /** What the last question is about. */
 const chosen = ref<Credentials>()
 
-const usesGoogle = computed(() => props.methods.includes('google'))
+const providers = computed(() => props.methods.filter((method) => method !== 'password'))
 /** Also when nothing is known, so she is never left without a way. */
-const usesPassword = computed(() => props.methods.includes('password') || !usesGoogle.value)
+const usesPassword = computed(() => props.methods.includes('password') || providers.value.length === 0)
 const isWrongPassword = computed(() => usesPassword.value && props.error === texts.problems['wrong-credentials'])
 const fieldError = computed(() => {
   if (isMissing.value) return texts.missingPassword
@@ -87,9 +87,14 @@ function confirm() {
         />
         <AppButton variant="ghost" type="submit">{{ texts.withPassword }}</AppButton>
       </form>
-      <template v-if="usesGoogle">
-        <p>{{ texts.googleHelp }}</p>
-        <AppButton variant="ghost" @click="chosen = { method: 'google' }">{{ texts.withGoogle }}</AppButton>
+      <template v-if="providers.length > 0">
+        <p>{{ texts.providerHelp }}</p>
+        <ProviderButton
+          v-for="provider in providers"
+          :key="provider"
+          :provider="provider"
+          @click="chosen = { method: provider }"
+        />
       </template>
       <div role="alert">
         <p v-if="error && !isWrongPassword" class="error">{{ error }}</p>

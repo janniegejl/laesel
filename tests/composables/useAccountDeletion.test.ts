@@ -4,7 +4,9 @@ import { AppError } from '../../src/logic/appError'
 import { account } from '../../src/texts/account'
 import { errors } from '../../src/texts/errors'
 
-const { data } = vi.hoisted(() => ({ data: { deleteAccount: vi.fn<(given: unknown) => Promise<void>>() } }))
+const { data } = vi.hoisted(() => ({
+  data: { deleteAccount: vi.fn<(given: unknown) => Promise<{ staysAtApple: boolean }>>() },
+}))
 vi.mock('../../src/data/account', async () => {
   const { runAlone } = await import('../../src/data/running')
   return { deleteAccount: (given: unknown) => runAlone('deletion', () => data.deleteAccount(given)) }
@@ -18,10 +20,12 @@ const { useAuth } = await import('../../src/data/auth')
 const { user } = useAuth() as unknown as { user: { value: { uid: string } | null } }
 const { useAccountDeletion, useAccountEnding } = await import('../../src/composables/useAccountDeletion')
 
+const GONE = { staysAtApple: false }
 const onEnded = vi.fn()
 const start = (uid = 'anna') => useAccountDeletion({ uid, onEnded })
 beforeEach(() => {
   vi.resetAllMocks()
+  data.deleteAccount.mockResolvedValue(GONE)
   user.value = { uid: 'anna' }
   useAccountEnding().ending.value = null
 })
@@ -29,8 +33,8 @@ beforeEach(() => {
 it('asks for Google at once, or the browser would block its window', async () => {
   let finish = () => {}
   data.deleteAccount.mockReturnValue(
-    new Promise<void>((done) => {
-      finish = done
+    new Promise((done) => {
+      finish = () => done(GONE)
     }),
   )
   const { remove, error } = start()
@@ -59,7 +63,7 @@ it('can be run again after it was interrupted, and keeps that for the same user'
   expect(error.value).toBe(errors['deletion-interrupted'])
   expect(start('bo').error.value).toBe('')
   expect(start().error.value).toBe(errors['deletion-interrupted'])
-  data.deleteAccount.mockResolvedValueOnce()
+  data.deleteAccount.mockResolvedValueOnce(GONE)
   await remove({ method: 'google' })
   expect(onEnded).toHaveBeenCalledOnce()
   expect(error.value).toBe('')
@@ -93,7 +97,7 @@ it('remembers that something is deleted when nobody knows about the sign-in, unt
 })
 
 it.each([
-  ['succeeds', () => Promise.resolve(), true],
+  ['succeeds', () => Promise.resolve(GONE), true],
   ['ends without an answer', () => Promise.reject(new AppError('sign-in-unknown')), false],
 ])('tells nobody how it went when another user was signed in before it %s', async (_, end, isCertain) => {
   let finish = () => {}
@@ -103,7 +107,7 @@ it.each([
     })
     // Firebase signs out whoever is there.
     user.value = null
-    await end()
+    return end()
   })
   const { remove } = start()
   const removing = remove({ method: 'google' })
@@ -115,18 +119,27 @@ it.each([
   expect(onEnded).toHaveBeenCalledExactlyOnceWith({ isCertain, wasAlone: false })
 })
 
-it('says what it waits for, which is Google first when she uses that', async () => {
+it('says so when Apple may still have Læsel on its list, as only she can take it away then', async () => {
+  data.deleteAccount.mockResolvedValue({ staysAtApple: true })
+  await start().remove({ method: 'apple' })
+  expect(useAccountEnding().ending.value).toEqual({
+    message: `${account.deletion.done} ${account.deletion.staysAtApple}`,
+    isCertain: true,
+  })
+})
+
+it.each(['google', 'apple'] as const)('says what it waits for, which is the window of %s first', async (method) => {
   const { runningText } = useAccountEnding()
   expect(runningText.value).toBe('')
   let finish = () => {}
   data.deleteAccount.mockImplementation(
     () =>
-      new Promise<void>((done) => {
-        finish = done
+      new Promise((done) => {
+        finish = () => done(GONE)
       }),
   )
-  const first = start().remove({ method: 'google' })
-  expect(runningText.value).toBe(account.deletion.runningWithGoogle)
+  const first = start().remove({ method })
+  expect(runningText.value).toBe(account.deletion.runningWith[method])
   finish()
   await first
   expect(runningText.value).toBe('')
@@ -142,7 +155,7 @@ it.each(['popup-closed', 'other-account', 'wrong-credentials', 'offline'] as con
     data.deleteAccount
       .mockRejectedValueOnce(new AppError('deletion-interrupted'))
       .mockRejectedValueOnce(new AppError(code))
-      .mockResolvedValueOnce()
+      .mockResolvedValueOnce(GONE)
     const { remove, error, stillInterrupted } = start('fie')
     user.value = { uid: 'fie' }
     await remove({ method: 'google' })

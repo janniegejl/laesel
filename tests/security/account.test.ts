@@ -36,10 +36,12 @@ import {
   writeUnchecked,
 } from '../emulator/clients'
 
-// Google's window cannot be opened outside a browser. Everything around it is real.
+// The windows of Google and Apple cannot be opened outside a browser, and the emulator cannot take back what Apple has
+// given. Everything around it is real.
 vi.mock('firebase/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof firebaseAuth>()),
   reauthenticateWithPopup: vi.fn(),
+  revokeAccessToken: vi.fn(),
 }))
 
 const { user, signIn, signOut } = useAuth()
@@ -395,5 +397,65 @@ describe('an account that only uses Google', () => {
     await deleteAccount({ method: 'google' })
     expect(await everything(uid)).toEqual(nothing)
     expect(connect().auth.currentUser).toBeNull()
+  })
+})
+
+describe('an account that uses Apple', () => {
+  const {
+    OAuthProvider,
+    linkWithCredential,
+    reauthenticateWithCredential,
+    reauthenticateWithPopup,
+    revokeAccessToken,
+  } = firebaseAuth
+  const apple = (sub: string) =>
+    new OAuthProvider('apple.com').credential({
+      idToken: JSON.stringify({ sub, email: `${sub}@privaterelay.appleid.com`, email_verified: true }),
+      accessToken: 'made-up-token',
+    })
+  const signUpWithApple = async () => {
+    const sub = `a${crypto.randomUUID()}`
+    const { user: current } = await firebaseAuth.signInWithCredential(connect().auth, apple(sub))
+    uid = current.uid
+    await fill(uid)
+    vi.mocked(reauthenticateWithPopup).mockImplementation((someone) =>
+      reauthenticateWithCredential(someone, apple(sub)),
+    )
+  }
+
+  it('asks Apple to forget Læsel after the data is gone and before the sign-in is', async () => {
+    await signUpWithApple()
+    expect(signInMethods()).toEqual(['apple'])
+    let left: unknown
+    vi.mocked(revokeAccessToken).mockImplementation(async () => {
+      left = [await everything(uid), connect().auth.currentUser?.uid]
+    })
+    expect(await deleteAccount({ method: 'apple' })).toEqual({ staysAtApple: false })
+    expect(vi.mocked(revokeAccessToken).mock.lastCall?.[1]).toBe('made-up-token')
+    expect(left).toEqual([nothing, uid])
+    expect(connect().auth.currentUser).toBeNull()
+  })
+
+  it.each([
+    ['says no', () => Promise.reject(new FirebaseError('auth/operation-not-allowed', 'No key'))],
+    ['never answers', () => new Promise<void>(() => {})],
+  ])('is deleted all the same when Apple %s, which is told', async (_, answer) => {
+    await signUpWithApple()
+    shortenWaits('short')
+    vi.mocked(revokeAccessToken).mockImplementation(answer)
+    expect(await deleteAccount({ method: 'apple' })).toEqual({ staysAtApple: true })
+    expect(await everything(uid)).toEqual(nothing)
+    expect(connect().auth.currentUser).toBeNull()
+  })
+
+  it('can be deleted with the password too, and then Apple is not asked', async () => {
+    const { currentUser } = connect().auth
+    if (!currentUser) throw new Error('Nobody is signed in')
+    await linkWithCredential(currentUser, apple(crypto.randomUUID()))
+    expect(signInMethods()).toEqual(['password', 'apple'])
+    vi.mocked(revokeAccessToken).mockClear()
+    expect(await deleteAccount(withPassword)).toEqual({ staysAtApple: true })
+    expect(revokeAccessToken).not.toHaveBeenCalled()
+    expect(await everything(uid)).toEqual(nothing)
   })
 })

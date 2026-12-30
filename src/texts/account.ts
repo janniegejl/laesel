@@ -61,10 +61,9 @@ export const account = {
     copyFirst:
       'Vil du beholde dine bøger, så gem en kopi først. Åbn filen, og se, at dine bøger er i den, før du går videre. Bagefter kan vi ikke finde dem igen.',
     passwordHelp: 'Skriv din adgangskode, så vi ved, at det er dig.',
-    googleHelp: 'Til sidst åbner et vindue fra Google, så vi ved, at det er dig.',
+    providerHelp: 'Til sidst åbner et vindue, hvor du logger ind igen, så vi ved, at det er dig.',
     missingPassword: 'Skriv din adgangskode.',
     withPassword: 'Fortsæt',
-    withGoogle: 'Fortsæt med Google',
     cancel: 'Annullér',
     askTitle: 'Vil du slette alt?',
     askMessage: 'Dine bøger, æselører og læsemål bliver slettet nu. Det kan ikke fortrydes.',
@@ -73,8 +72,11 @@ export const account = {
     /** Beside errors['deletion-interrupted'] on the other pages. */
     keepAfterAll: 'Jeg beholder min konto',
     running: 'Sletter din konto… Bliv på siden imens.',
-    /** True while Google's window is open, and also after it. */
-    runningWithGoogle: 'Vi sletter din konto, når du har sagt ja i vinduet fra Google. Bliv på siden imens.',
+    /** True while the window is open, and also after it. */
+    runningWith: {
+      google: 'Vi sletter din konto, når du har sagt ja i vinduet fra Google. Bliv på siden imens.',
+      apple: 'Vi sletter din konto, når du har sagt ja i vinduet fra Apple. Bliv på siden imens.',
+    },
     /** Instead of those in errors.ts, which are for signing in. */
     problems: {
       'wrong-credentials':
@@ -82,10 +84,13 @@ export const account = {
       // Nothing here can say that nothing is deleted: an earlier attempt may have stopped half way.
       'other-account': 'Du valgte en anden konto end den, du er logget ind med. Prøv igen.',
       'popup-closed':
-        'Vinduet fra Google blev lukket eller blokeret, før du havde sagt ja. Prøv igen, og giv browseren lov til at åbne vinduet.',
+        'Vinduet blev lukket eller blokeret, før du havde sagt ja. Prøv igen, og giv browseren lov til at åbne vinduet.',
     },
     /** On the page for signing in, afterwards. */
     done: 'Din konto og alt i den er slettet.',
+    /** After `done`, when Apple was not told. The names are those Apple uses. */
+    staysAtApple:
+      'Hos Apple kan Læsel stadig stå på listen over steder, du logger ind. Du kan fjerne det på account.apple.com under “Login og sikkerhed” og “Log ind med Apple”.',
     closeEnding: 'Luk',
   },
 } as const

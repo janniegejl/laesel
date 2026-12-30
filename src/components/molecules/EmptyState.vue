@@ -3,6 +3,8 @@ defineProps<{
   /** Leave it out when one line is enough, as when a search finds nothing. */
   title?: string
   message: string
+  /** One more line, for the few it helps. */
+  hint?: string
 }>()
 </script>
 
@@ -10,6 +12,7 @@ defineProps<{
   <div class="empty-state">
     <h2 v-if="title">{{ title }}</h2>
     <p>{{ message }}</p>
+    <p v-if="hint">{{ hint }}</p>
     <!-- At most one button, which shows how to begin. -->
     <slot />
   </div>
