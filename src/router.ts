@@ -1,10 +1,12 @@
 import { nextTick, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import AccountSettings from './components/pages/AccountSettings.vue'
+import DogEars from './components/pages/DogEars.vue'
 import MyBookshelf from './components/pages/MyBookshelf.vue'
 import SignIn from './components/pages/SignIn.vue'
 import { useAuth } from './data/auth'
-import { ACCOUNT, HOME, redirectFor, SIGN_IN } from './logic/signInPath'
+import { isFeatureOn } from './data/environment'
+import { ACCOUNT, DOG_EARS, HOME, redirectFor, SIGN_IN } from './logic/signInPath'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -21,6 +23,7 @@ export const router = createRouter({
     { path: HOME, component: MyBookshelf },
     { path: SIGN_IN, name: 'sign-in', component: SignIn, meta: { isPublic: true } },
     { path: ACCOUNT, component: AccountSettings },
+    ...(isFeatureOn('dogEars') ? [{ path: DOG_EARS, component: DogEars }] : []),
     { path: '/:unknown(.*)*', redirect: HOME },
   ],
 })

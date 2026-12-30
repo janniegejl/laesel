@@ -1,6 +1,6 @@
 // What the server refused after the app had said that it was saved. It is kept in this tab, so that no text is lost.
 import { shallowRef, toRaw } from 'vue'
-import type { StoredBook } from '../logic/types'
+import type { DogEar, StoredBook } from '../logic/types'
 
 /** One for each user and book. A refused deletion is not here, as the book is on the shelf again. */
 export interface RefusedChange {
@@ -53,7 +53,20 @@ export function dropRefused(seen: RefusedChange) {
   allRefused.value = allRefused.value.filter((kept) => kept !== toRaw(seen))
 }
 
+/** A dog-ear the server refused. Of all users too, and one for each user and dog-ear. */
+export const allRefusedDogEars = shallowRef<readonly { readonly uid: string; readonly dogEar: DogEar }[]>([])
+
+export function dropRefusedDogEar(uid: string, id: string) {
+  allRefusedDogEars.value = allRefusedDogEars.value.filter((kept) => kept.uid !== uid || kept.dogEar.id !== id)
+}
+
+export function keepRefusedDogEar(uid: string, dogEar: DogEar) {
+  dropRefusedDogEar(uid, dogEar.id)
+  allRefusedDogEars.value = [...allRefusedDogEars.value, { uid, dogEar }]
+}
+
 /** When the account is gone. */
 export function dropRefusedOf(uid: string) {
   allRefused.value = allRefused.value.filter((kept) => kept.uid !== uid)
+  allRefusedDogEars.value = allRefusedDogEars.value.filter((kept) => kept.uid !== uid)
 }

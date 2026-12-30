@@ -4,6 +4,7 @@ import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { OWN_COLOR_START } from '../../design/bookColors'
 import { ICONS, type IconName } from '../../design/icons'
 import type { BookDraft } from '../../logic/bookForm'
+import { EMPTY_DRAFT } from '../../logic/dogEars'
 import type { SortOrder } from '../../logic/shelf'
 import type { StoredBook } from '../../logic/types'
 import type { Reading } from '../../logic/years'
@@ -26,6 +27,7 @@ import AppToast from '../molecules/AppToast.vue'
 import BookCover from '../molecules/BookCover.vue'
 import BookSpine from '../molecules/BookSpine.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
+import DogEarCard from '../molecules/DogEarCard.vue'
 import EmptyState from '../molecules/EmptyState.vue'
 import PaperList from '../molecules/PaperList.vue'
 import SearchAndSort from '../molecules/SearchAndSort.vue'
@@ -34,6 +36,7 @@ import YearPicker from '../molecules/YearPicker.vue'
 import AppDialog from '../organisms/AppDialog.vue'
 import BookForm from '../organisms/BookForm.vue'
 import BookShelf from '../organisms/BookShelf.vue'
+import DogEarForm from '../organisms/DogEarForm.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
 import TopMenu from '../organisms/TopMenu.vue'
@@ -57,6 +60,7 @@ const audiobook = ref(false)
 const bookClub = ref(false)
 const pill = ref(true)
 const stars = ref(3)
+const dogEarDraft = ref({ ...EMPTY_DRAFT })
 const longText = ref<string>(texts.long.word)
 const longChoice = ref('long')
 
@@ -383,6 +387,17 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
               <CornerRibbon kind="both" :label="texts.cornerRibbon.both" :action-label="texts.cornerRibbon.showClub" />
             </div>
           </div>
+        </section>
+
+        <section>
+          <h3>{{ texts.dogEar.name }}</h3>
+          <p>{{ texts.dogEar.about }}</p>
+          <DogEarCard
+            :dog-ear="{ id: 'example', bookId: 'example', kind: 'quote', text: texts.dogEar.text, page: 12 }"
+            :title="titles.short"
+            is-new
+          />
+          <DogEarForm v-model="dogEarDraft" :books="[]" :saved="[]" />
         </section>
 
         <section>

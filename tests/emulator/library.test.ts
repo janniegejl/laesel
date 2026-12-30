@@ -518,3 +518,28 @@ describe('a change of user', () => {
     expect(told).toEqual([null])
   })
 })
+
+describe('a dog-ear', () => {
+  it('is saved, changed without losing what the form does not know, and deleted', async () => {
+    const { uid } = await signUpNew()
+    await eventually(() => expect(loaded.value).toBe(true))
+    await addBook(garden)
+    const { saveDogEar, deleteDogEar } = useLibrary()
+
+    await saveDogEar({ ...gardenNote, page: 4 })
+    await eventually(async () => expect(await onServer(uid, 'dogEars/garden-note')).toMatchObject({ page: 4 }))
+
+    await saveDogEar(gardenNote)
+    await eventually(async () => expect(await onServer(uid, 'dogEars/garden-note')).toStrictEqual(gardenNote))
+
+    // Only what she changed is sent, so a text written elsewhere since she opened it survives.
+    await saveDogEar({ ...gardenNote, text: 'Nyere tekst.' })
+    await saveDogEar({ ...gardenNote, isFavorite: true }, gardenNote)
+    await eventually(async () =>
+      expect(await onServer(uid, 'dogEars/garden-note')).toMatchObject({ text: 'Nyere tekst.', isFavorite: true }),
+    )
+
+    await deleteDogEar(gardenNote.id)
+    await eventually(async () => expect(await onServer(uid, 'dogEars/garden-note')).toBeUndefined())
+  })
+})

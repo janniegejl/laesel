@@ -30,6 +30,8 @@ export function noticesOf(
     const isWaiting = found.every((problem) => problem.kind === 'not-loaded' && problem.isWaiting)
     if (isWaiting) return [{ kind, text: libraryProblems.waiting }]
     if (kind !== 'not-saved') return [{ kind, text: libraryProblems[kind] }]
+    const isOfDogEars = found.every((problem) => 'collection' in problem && problem.collection === 'dogEars')
+    if (isOfDogEars) return [{ kind, text: libraryProblems.dogEarNotSaved }]
     const titles = found.map((problem) => ('id' in problem ? titleOf(problem.id) : undefined))
     return [{ kind, text: `${libraryProblems[kind]}${concerns(titles.filter((title) => title !== undefined))}` }]
   })
