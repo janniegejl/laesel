@@ -51,6 +51,7 @@
 - **Klar til main kan ikke gøres grøn ved at fjerne et job.** Listen over job står både i workflowet, i `scripts/github/all-checks.mjs` og i `tests/scripts/github.test.ts`.
 - **Et accepteret fund i SonarQube** skrives i `sonar-accepted.json` med regel, fil, besked og grund. Filen er beskyttet. To ens fund skal stå der to gange.
 - **Låsene i workflows** (`workflow-locks`): Kun jobbet, der udgiver, må bede Google om adgang. De tre workflows, der udgiver, kalder `deploy.yml` på `main` hos repoets ejer. `pull_request_target` og `workflow_run` er forbudt, og intet gemmes mellem kørsler.
+- **Hvor pakkerne kommer fra** (`packages`): Hver pakke i `package-lock.json` skal hentes fra npm under sit eget navn og sin egen version og have en kontrolsum. Fire pakker må ligge under et andet navn, og de står i kontrollen. `package.json` må kun have kendte felter og bestemte versioner. På GitHub kører den, før noget installeres. `.npmrc` får desuden npm selv til at afvise alt andet end npm.
 - **Beskyttede filer** står i `scripts/protected-files.json` og i `.github/CODEOWNERS`. En test fejler, hvis de er forskellige, eller hvis en ny indstillingsfil i roden mangler.
 - **To undtagelser i `.github/zizmor.yml`:** `deploy.yml` kaldes på `main` og ikke på et fast nummer, for andet afviser Google. Og `./` bruges i stedet for `$/`, til `actionlint` kender `$/`.
 - **Efter en udgivelse** ser `verify-live.mjs` på den rigtige adresse: version, commit, miljø, sikkerhedsheadere, og at siden og dens filer kan hentes.

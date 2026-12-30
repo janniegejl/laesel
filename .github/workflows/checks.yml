@@ -43,6 +43,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      # Before anything is installed: is each package the one its name says?
+      - run: node scripts/check.mjs --only=packages
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node node_modules/@playwright/test/cli.js install-deps chromium
       - run: node scripts/setup.mjs --yes --only=java,gitleaks,actionlint,zizmor,osv-scanner,chromium,emulator
@@ -69,6 +71,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      # Before anything is installed: is each package the one its name says?
+      - run: node scripts/check.mjs --only=packages
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node node_modules/@playwright/test/cli.js install-deps chromium
       - run: node scripts/setup.mjs --yes --only=java,gitleaks,actionlint,zizmor,osv-scanner,chromium,emulator
