@@ -1,7 +1,7 @@
 # Læsel som web app: design
 
 Dato: 29. december 2026
-Status: godkendt af Lars 29. december 2026
+Status: godkendt af Lars 29. december 2026. Rettet 30. december 2026: login med Apple er kommet til
 
 ## 1. Formål
 
@@ -66,7 +66,7 @@ Det koster Firebase os: Login-data behandles i USA, backup og billedupload kræv
 |---|---|
 | Sprog | TypeScript |
 | App | Vue 3 (`<script setup>`), Vite, Vue Router |
-| Login | Firebase Authentication: e-mail med adgangskode og Google. Egne danske skærmbilleder i designsystemet. |
+| Login | Firebase Authentication: e-mail med adgangskode, Apple og Google, og aldrig anonymt (Lars, 30. december 2026). Egne danske skærmbilleder i designsystemet. En måde, der ikke er slået til i et miljø, vises ikke. Apple kræver et betalt medlemskab og kan komme senere. |
 | Database | Cloud Firestore i EU (`eur3`). Placeringen kan ikke ændres senere. |
 | Hosting | Firebase Hosting |
 | Adgang | Firestore-regler i `firestore.rules` |
@@ -590,7 +590,7 @@ Indtil punkterne er opfyldt, er oprettelse af nye brugere slået fra i både QA 
 
 **Lars gør:**
 1. Opretter to Firebase-projekter, QA og produktion, og vælger `eur3` til databasen.
-2. Slår login med e-mail og Google til, slår oprettelse af nye brugere fra og opretter Jannies konti.
+2. Slår login med e-mail og Google til (Apple kan vente, se `docs/opsaetning.md`), slår oprettelse af nye brugere fra og opretter Jannies konti.
 3. Giver GitHub adgang til at udgive efter `docs/opsaetning.md`. Intet hemmeligt skrives i chatten.
 4. Gennemgår repoet, gør det offentligt og flytter det til Jannies konto, før SonarQube og Google kobles på.
 5. Gør Jannie til ejer af begge Firebase-projekter, så hun ikke er afhængig af Lars' konto, og forbliver selv samarbejdspartner på repoet.
@@ -610,7 +610,7 @@ QA og produktion udgiver først noget, når projekterne er sat op. Indtil da spr
 - Hver spærring er afprøvet med en bevidst fejl, blandt andet push til `main`, en pull request, der svækker en kontrol, et ændret udgivelsesworkflow på en branch, en falsk nøgle, en for åben adgangsregel og en oversprunget test og et forsøg på at udgive gennem Firebase-serveren. Resultaterne står i `docs/kontroller.md`.
 - Harness-kontrollen er grøn, og alle beskeder i `docs/harness-proeve.md` er prøvet i nye samtaler. Afvigelser er rettet eller skrevet ned.
 - En person, der kun læser guiden, kan følge vejen fra idé til release.
-- Låsen på `main`, Googles afvisning af fremmede workflows, QA, produktion og Google-login afprøves sammen med Lars, når repoet er offentligt og flyttet, og Firebase-projekterne findes. Indtil da er de **ikke** bekræftet.
+- Låsen på `main`, Googles afvisning af fremmede workflows, QA, produktion og login med Google og Apple afprøves sammen med Lars, når repoet er offentligt og flyttet, og Firebase-projekterne findes. Indtil da er de **ikke** bekræftet.
 
 ## 13. Overladt til den, der bygger
 

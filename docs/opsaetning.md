@@ -14,6 +14,7 @@ Tiderne er anslået.
 | 4. [Googles adgang til GitHub](#4-googles-adgang-til-github) | Lars hos Google, Jannie hos GitHub | 1 time |
 | 5. [Prøv i QA](#5-prøv-i-qa) | Lars og Jannie | 1-2 timer |
 | 6. [Før andre lukkes ind](#6-før-andre-lukkes-ind) | Begge | Når det bliver aktuelt |
+| 7. [Login med Apple](#7-login-med-apple). **Kan vente** | Jannie hos Apple, Lars hos Firebase | 1 time, når Apple har godkendt medlemskabet |
 
 Trin 3 skal komme før trin 4. Google-adgangen er bundet til ejerens navn, og kun repoets ejer kan lave GitHubs miljøer. På en gratis konto kan [miljøer kun sættes op i et offentligt repo](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
 
@@ -68,7 +69,7 @@ Trin 1-7 laves to gange: én gang for QA og én gang for produktion. Brug to ads
    - Skriv projekt-id og projektnummer ned. Begge står under **Project settings**. Id'et kan ikke ændres.
 2. **Opret databasen i `eur3`.** Vælg **Databases & Storage → Firestore → Create database**, Standard edition, database-id `(default)`, placering `eur3` og **production mode**. ([Firebase](https://firebase.google.com/docs/firestore/quickstart), [placeringer](https://firebase.google.com/docs/firestore/locations))
    - **Gør det før alt andet, og se, at der står `eur3`.** Placeringen kan aldrig ændres. Mangler databasen, når Firebases værktøj udgiver reglerne, prøver det selv at oprette den. `firebase.json` beder om `eur3`, men uden den linje er standarden `nam5` i USA.
-3. **Slå login til.** Under **Security → Authentication → Sign-in method** slås **Email/Password** og **Google** til. Lad login uden adgangskode (e-mail-link) være slået fra. ([e-mail](https://firebase.google.com/docs/auth/web/password-auth), [Google](https://firebase.google.com/docs/auth/web/google-signin))
+3. **Slå login til.** Der er tre måder at logge ind på: e-mail med adgangskode, Google og Apple. Slå aldrig **Anonymous** eller andre til. Apple [kan vente](#7-login-med-apple). Under **Security → Authentication → Sign-in method** slås **Email/Password** og **Google** til. Lad login uden adgangskode (e-mail-link) være slået fra. ([e-mail](https://firebase.google.com/docs/auth/web/password-auth), [Google](https://firebase.google.com/docs/auth/web/google-signin))
    - Det virkede, når begge står som slået til på listen.
 4. **Luk for nye brugere, men ikke for sletning.** Under **Settings → User actions** i Authentication er der to valg, ét for at oprette og ét for at slette. Slå kun **oprette** fra. Slås sletning fra, virker "Slet min konto" ikke. ([Google](https://docs.cloud.google.com/identity-platform/docs/concepts-manage-users))
    - Valgenes præcise navne i Firebase-konsollen er **ikke bekræftet**. I Googles API hedder de `disabledUserSignup` og `disabledUserDeletion`, og [de er uafhængige](https://docs.cloud.google.com/identity-platform/docs/reference/rest/v2/Config). Det endelige bevis er forsøget i trin 5.
@@ -222,6 +223,7 @@ Emulatoren svarer ikke som Google i alt. Indtil et punkt er prøvet, er det **ik
 - [ ] Slet en testkonto i appen. Den forsvinder fra **Users**, og dens bøger er væk fra Firestore.
 - [ ] Log ind med Google på en testkonto, der begyndte med adgangskode. Er det samme reol, og virker adgangskoden stadig? Prøv det, før Jannie gør det med sin egen.
 - [ ] "Glemt adgangskode?" sender en mail, der virker.
+- [ ] Opret en testkonto med adgangskode uden at bekræfte adressen, og log derefter ind med Google på samme adresse. Se, hvad der sker med den gamle adgangskode, og om den, der allerede var logget ind, bliver smidt ud med det samme. En gammel adgang kan leve i op til en time. Det betyder noget, hvis en fremmed har oprettet en konto med en andens adresse. Afgør så, om adressen skal bekræftes, før man kan bruge appen.
 
 **Google-login og headere**
 
@@ -229,6 +231,16 @@ Emulatoren svarer ikke som Google i alt. Indtil et punkt er prøvet, er det **ik
 - [ ] Google-login virker i Safari på en iPhone.
 - [ ] Appen starter på en iPhone, også på et langsomt net.
 - [ ] En fil, der ikke findes i `assets/`, svarer 404 med `Cache-Control: no-store`: `curl -sI https://<site-id>.web.app/assets/findes-ikke.js`
+
+**Login med Apple,** når det er slået til
+
+- [ ] Virker på en computer, og browserens konsol viser ingen afvisninger.
+- [ ] Virker i Safari på en iPhone, både når telefonen er logget ind med en Apple-konto, og når den ikke er.
+- [ ] En Apple-konto, der ikke er oprettet, afvises, så længe der er lukket for nye brugere. Den står ikke under **Users** bagefter.
+- [ ] Med **Skjul min e-mail** kommer en ny, tom konto, og appen forklarer hvorfor. "Slet min konto" virker også for den.
+- [ ] Log ind med Apple på en testkonto, der begyndte med adgangskode eller Google, og del den samme adresse. Er det samme reol?
+- [ ] Efter "Slet min konto" er brugeren væk fra **Users**, bøgerne er væk, og Læsel står ikke længere på telefonen under **Log ind med Apple** i indstillingerne for Apple-kontoen.
+- [ ] En mail fra Firebase når frem til en skjult adresse.
 
 **Bøger**
 
@@ -260,3 +272,58 @@ Indtil alt her er gjort, er oprettelse lukket i både QA og produktion. **QA for
 - [ ] **Kendte huller** er accepteret eller lukket: En anden åben fane eller enhed kan skrive i op til en time, efter at kontoen er slettet, og der er intet loft over, hvor mange dokumenter én bruger kan lægge ind.
 - [ ] **Eget domæne** er valgfrit. Det kræver, at `authDomain` og `frame-src` tænkes igennem igen. ([Firebase](https://firebase.google.com/docs/hosting/custom-domain))
 - [ ] **Til sidst: åbn for oprettelse,** kun i produktion, og opret en testbruger for at se det virke.
+
+## 7. Login med Apple
+
+**Appen kan udgives uden Apple.** Knappen vises kun i et miljø, hvor Apple er slået til i koden. E-mail og Google virker uden. Gå kun i gang, når I vil betale for det.
+
+**Prisen** er [99 dollar om året](https://developer.apple.com/help/account/membership/program-enrollment/) for Apple Developer Program. Beløbet i kroner vises ved tilmeldingen. En gratis udviklerkonto er ikke nok: [Firebase kræver medlemskabet](https://firebase.google.com/docs/auth/web/apple).
+
+### Hvem skal eje medlemskabet?
+
+**Jannie, fra første dag.** Tilmeld dig ikke som Lars for at flytte det senere:
+
+- Apple kan kun flytte en app, der [har været i App Store](https://developer.apple.com/help/app-store-connect/transfer-an-app/app-transfer-criteria/). Læsel er en webapp, så den vej er lukket.
+- Et personligt medlemskab [skifter kun ejer med Apples hjælp og i få tilfælde](https://developer.apple.com/help/account/membership/updating-your-account-information/).
+- Apple giver hver bruger [et nummer og en skjult adresse, der hører til ejerens medlemskab](https://developer.apple.com/documentation/signinwithapple/transferring-your-apps-and-users-to-another-team). Skifter ejeren, ligner alle, der bruger Apple, nye brugere med en tom reol.
+
+Et personligt medlemskab er nok. Det kræver Jannies rigtige navn, eget betalingskort og en Apple-konto med totrinslogin. Kun ejeren har adgang til siderne nedenfor, så sid sammen ved Jannies Mac.
+
+### Sådan gør I
+
+Lav trin 2-7 to gange, én gang for QA og én gang for produktion. Så kan en nøgle skiftes ét sted uden at røre det andet. Alt hos Apple ligger under [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources).
+
+1. **Jannie melder sig ind** hos [Apple](https://developer.apple.com/programs/enroll/) som **Individual**, og slår **Auto-renew** til under **Membership details**, hvis det kan vælges.
+   - Det virkede, når **Membership details** viser et **Team ID** på 10 tegn. Skriv det ned.
+2. **Lav et App ID:** **Identifiers → + → App IDs**, type **App**. Skriv en beskrivelse, vælg **Explicit**, og giv det et navn som `<omvendt-domæne>.laesel.qa`. Sæt hak ved **Sign in with Apple**. ([Apple](https://developer.apple.com/help/account/identifiers/register-an-app-id/))
+   - Der kommer ingen app i App Store. Apple kræver bare, at en webside hører til et App ID.
+3. **Lav et Services ID:** **Identifiers → + → Services IDs**, for eksempel `<omvendt-domæne>.laesel.qa.web`. Skriv `Læsel` som beskrivelse. ([Apple](https://developer.apple.com/help/account/identifiers/register-a-services-id/))
+4. **Forbind det med adressen:** Åbn dit Services ID, sæt hak ved **Sign in with Apple**, klik **Configure**, og vælg App ID'et fra trin 2. ([Apple](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/))
+
+   | Miljø | Domæne | Return URL |
+   |---|---|---|
+   | QA | `<projekt-id for QA>.firebaseapp.com` | `https://<projekt-id for QA>.firebaseapp.com/__/auth/handler` |
+   | Produktion | `<projekt-id for produktion>.firebaseapp.com` | `https://<projekt-id for produktion>.firebaseapp.com/__/auth/handler` |
+
+   - Det er projektets adresse hos Firebase og ikke appens `web.app`-adresse. Den skal være den samme som `authDomain` i `src/data/firebaseConfig.ts`.
+   - Det virkede, når adresserne stadig står der, efter at I har klikket **Continue** og **Save** og åbnet siden igen.
+5. **Lav en nøgle:** **Keys → +**, sæt hak ved **Sign in with Apple**, vælg App ID'et, og hent filen. Skriv nøglens **Key ID** ned. ([Apple](https://developer.apple.com/help/account/capabilities/create-a-sign-in-with-apple-private-key/))
+   - **Filen kan kun hentes én gang.** Den må kun komme ét sted hen: i Firebase-konsollen i næste trin. Aldrig i repoet, i en chat eller på GitHub.
+6. **Lars slår Apple til i Firebase:** **Security → Authentication → Sign-in method → Apple**. Skriv Services ID, Team ID og Key ID, og indsæt nøglens indhold. ([Firebase](https://firebase.google.com/docs/auth/web/apple))
+   - Slet derefter filen fra Mac'en, og tøm papirkurven. Går nøglen tabt, laver I en ny.
+   - Det virkede, når Apple står som slået til på listen.
+7. **Fortæl Apple, hvem der sender mails:** **Services → Sign in with Apple for Email Communication → Configure → +**, og tilføj adressen `noreply` hos `<projekt-id>.firebaseapp.com`, skrevet som en almindelig mailadresse. ([Apple](https://developer.apple.com/help/account/capabilities/configure-private-email-relay-service/))
+   - Uden det når "Glemt adgangskode?" og andre mails fra Firebase ikke frem til den, der har valgt **Skjul min e-mail**.
+   - Det virkede, når adressen har bestået SPF-kontrollen på listen. Skifter I afsender i Firebase, skal den nye også ind her.
+8. **Vis knappen:** Tilføj `'apple'` for miljøet i `signInProvidersOf` i `src/data/firebaseConfig.ts` gennem en pull request. Gør det for QA, [prøv det](#5-prøv-i-qa), og gør det så for produktion.
+   - Det virkede, når knappen er der, og en testkonto kan logge ind.
+
+### Det udløber
+
+| Hvad | Hvornår | Så sker der |
+|---|---|---|
+| Medlemskabet | Hvert år. Det kan [fornyes fra 30 dage før](https://developer.apple.com/help/account/membership/renewal/) | I mister adgangen til siderne ovenfor. Om login holder op med at virke, er **ikke bekræftet**, så regn med det |
+| Apples vilkår | Når Apple ændrer dem | Jannie får besked og skal sige ja for at beholde [adgangen til siderne](https://developer.apple.com/help/account/access/roles/) |
+| Nøglen | Apple skriver ingen udløbsdato (**ikke bekræftet**) | Er den sluppet ud, så lav først en ny, sæt den i Firebase, og [tilbagekald derefter den gamle](https://developer.apple.com/help/account/capabilities/create-a-sign-in-with-apple-private-key/). Der kan højst være to pr. App ID |
+
+Skriv datoen for medlemskabet i kalenderen. Vil I holde op med Apple, så husk, at de, der kun har Apple, ikke kan komme ind bagefter. De skal have en anden vej ind, før det slås fra.

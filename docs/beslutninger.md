@@ -23,6 +23,12 @@ De valg, der er svære at se i koden, med grunden og det, der kunne ændre dem. 
 | **Ingen AI i appen** (Lars). Kontrollen `no-ai` afviser det | Det koster penge for hver brug og sender brugernes tekster til endnu et firma | Lars og Jannie sammen. Se [flytteplan.md](flytteplan.md#kræver-en-beslutning) |
 | **Offentligt repo uden åben licens** | Låse og kørsler er gratis. Koden kan læses, men andre må ikke genbruge kode, tegninger eller navn | Lars og Jannie kan vælge en licens senere |
 
+## Login
+
+- **Tre måder at logge ind på: e-mail med adgangskode, Google og Apple** (Lars, 30. december 2026). Aldrig anonymt: en reol uden login kan ikke hentes frem igen på en anden enhed.
+- **En måde, der ikke er slået til i et miljø, vises ikke.** Apple kræver et betalt medlemskab, så appen kan udgives uden.
+- **Jannie skal eje medlemskabet hos Apple.** Det kan i praksis ikke flyttes, og brugerne ville miste vejen til deres reol. Se [opsaetning.md](opsaetning.md#7-login-med-apple).
+
 ## Teknik
 
 - **TypeScript, npm og låste versioner.** Node står i `.node-version`. En ny version prøves med GitHubs login til Google, før den bruges.
