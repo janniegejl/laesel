@@ -11,9 +11,16 @@ const props = defineProps<{
   books: readonly Reading[]
   /** Puts a heading over the books of each year, when there are several. Only when the books stand by date. */
   groupByYear?: boolean
+  /** On the page of the book club, where every book has the ribbon. */
+  hideClubRibbon?: boolean
 }>()
 /** Only the id: the books here are display copies of readings, so look the stored one up before saving. */
-const emit = defineEmits<{ open: [id: string]; toggleFavorite: [id: string] }>()
+const emit = defineEmits<{
+  open: [id: string]
+  toggleFavorite: [id: string]
+  showAuthor: [name: string]
+  showClub: []
+}>()
 
 const id = useId()
 
@@ -54,13 +61,23 @@ const readOn = ({ status, finished, rereadNumber }: Reading) =>
             <BookCover
               :book="book"
               show-reading
+              :club="hideClubRibbon ? 'hidden' : 'link'"
+              @show-club="emit('showClub')"
               @open="emit('open', $event)"
               @toggle-favorite="emit('toggleFavorite', $event)"
             />
           </div>
           <div class="caption">
             <component :is="group.heading ? 'h4' : 'h3'" class="book-title">{{ book.title }}</component>
-            <div v-if="book.author" class="author">{{ book.author }}</div>
+            <button
+              v-if="book.author"
+              type="button"
+              class="author"
+              :aria-label="texts.filtered.author(book.author)"
+              @click="emit('showAuthor', book.author)"
+            >
+              {{ book.author }}
+            </button>
             <div v-if="readOn(book)">{{ readOn(book) }}</div>
           </div>
         </li>
@@ -70,6 +87,21 @@ const readOn = ({ status, finished, rereadNumber }: Reading) =>
 </template>
 
 <style scoped>
+button.author {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.author:hover {
+  color: var(--selected);
+}
+
 .top {
   display: flex;
   flex-wrap: wrap;

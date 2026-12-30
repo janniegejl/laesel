@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import { useChosenYear } from '../../composables/useChosenYear'
 import { useToast } from '../../composables/useToast'
 import { useLibrary } from '../../data/library'
+import type { FilterKind } from '../../logic/shelfFilter'
+import { HOME } from '../../logic/signInPath'
 import { countryBars, goalOf, statsOf, statYears } from '../../logic/stats'
 import { shownYear } from '../../logic/years'
 import { bookkeeping as texts } from '../../texts/bookkeeping'
@@ -18,6 +21,7 @@ import PageLayout from '../templates/PageLayout.vue'
 
 const { books, goals, saveGoal, loaded } = useLibrary()
 const toast = useToast()
+const router = useRouter()
 const failed = ref(0)
 const chosen = useChosenYear()
 const today = new Date().toLocaleDateString('sv-SE')
@@ -60,12 +64,22 @@ const periods = computed(() =>
   stats.value.periods.map(({ name, count }) => ({
     name: year.value === 'all' ? name : (texts.months.short[Number(name) - 1] ?? name),
     count,
+    ...(year.value !== 'all' && { key: name }),
   })),
 )
 const genders = computed(() =>
-  stats.value.genders.map(({ name, count }) => ({ name: texts.genders.names[name] ?? name, count })),
+  stats.value.genders.map(({ name, count }) => ({ name: texts.genders.names[name] ?? name, count, key: name })),
 )
-const countries = computed(() => countryBars(stats.value.countries))
+const countries = computed(() => {
+  const { bars, rest } = countryBars(stats.value.countries)
+  return { bars: bars.map((country) => ({ ...country, key: country.name })), rest }
+})
+/** To the shelf with the books behind a number, for the year she looks at. */
+const booksOf = (by: FilterKind, value: string) => ({
+  path: HOME,
+  query: { by, value, year: String(year.value) },
+})
+const showBooks = (by: FilterKind, value: string) => void router.push(booksOf(by, value))
 const mostOfAGenre = computed(() => Math.max(1, ...stats.value.genres.map(({ count }) => count)))
 
 async function setGoal(goal: number) {
@@ -104,19 +118,19 @@ async function setGoal(goal: number) {
         <div class="charts">
           <section class="panel">
             <h3>{{ year === 'all' ? texts.months.allTitle : texts.months.title(year) }}</h3>
-            <ColumnChart :columns="periods" />
+            <ColumnChart :columns="periods" @choose="showBooks('month', $event)" />
             <p v-if="stats.withoutMonth > 0" class="quiet">{{ texts.months.without(stats.withoutMonth) }}</p>
           </section>
           <section class="panel">
             <h3>{{ texts.genders.title }}</h3>
-            <RingChart v-if="genders.length > 0" :parts="genders" />
+            <RingChart v-if="genders.length > 0" :parts="genders" @choose="showBooks('gender', $event)" />
             <p v-else class="quiet">{{ texts.nothing }}</p>
           </section>
           <section class="panel">
             <h3>{{ texts.genres }}</h3>
             <ul v-if="stats.genres.length > 0" class="genres">
               <li v-for="genre in stats.genres" :key="genre.name">
-                <span>{{ genre.name }}</span>
+                <RouterLink :to="booksOf('genre', genre.name)">{{ genre.name }}</RouterLink>
                 <i aria-hidden="true" :style="{ width: `${(genre.count / mostOfAGenre) * 100}%` }"></i>
                 <strong>{{ genre.count }}</strong>
               </li>
@@ -128,11 +142,18 @@ async function setGoal(goal: number) {
         <div class="last">
           <section class="panel">
             <h3>{{ texts.countries }}</h3>
-            <ColumnChart v-if="countries.bars.length > 0" class="countries" :columns="countries.bars" />
+            <ColumnChart
+              v-if="countries.bars.length > 0"
+              class="countries"
+              :columns="countries.bars"
+              @choose="showBooks('country', $event)"
+            />
             <p v-else class="quiet">{{ texts.nothing }}</p>
             <p v-if="countries.rest.length > 0" class="quiet">
               {{ texts.otherCountries }}
-              {{ countries.rest.map(({ name, count }) => texts.columnValue(name, count)).join(', ') }}
+              <RouterLink v-for="{ name, count } in countries.rest" :key="name" :to="booksOf('country', name)">
+                {{ texts.columnValue(name, count) }}
+              </RouterLink>
             </p>
           </section>
           <section class="panel">
@@ -156,6 +177,16 @@ async function setGoal(goal: number) {
 </template>
 
 <style scoped>
+.genres a,
+.quiet a {
+  color: inherit;
+}
+
+.quiet a {
+  display: inline-block;
+  margin-right: var(--space-10);
+}
+
 .figures {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
