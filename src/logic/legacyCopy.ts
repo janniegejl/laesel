@@ -4,7 +4,7 @@ import type { z } from 'zod'
 import { writePage } from './copyPage'
 import { LIMITS } from './limits'
 import { bookSchema, dogEarSchema, goalsSchema } from './schemas'
-import type { Book, DogEar, LegacyValues, Rejection, UserLibrary } from './types'
+import type { Book, DogEar, Goals, LegacyValues, Rejection, UserLibrary } from './types'
 
 /**
  * A parsed JSON object. New ones are only made with fromEntries or spread, never with fields[name] = value:
@@ -124,7 +124,7 @@ function readBook(old: Fields, format: Format, values: LegacyValues): Read<Book>
 function readDogEar(old: Fields, format: Format, values: LegacyValues, bookIds: Set<unknown>): Read<DogEar> {
   const { id, bookId, kind, text, characterName } = values.dogEarFields
   if (!hasValidId(old[id])) return { reason: 'invalid-id' }
-  if (toOurs(values.dogEarKinds, old[kind]) === undefined) return { reason: 'unknown-status' }
+  if (toOurs(values.dogEarKinds, old[kind]) === undefined) return { reason: 'unknown-kind' }
   if (!old[text] && !old[characterName]) return { reason: 'empty' }
   if (!bookIds.has(old[bookId])) return { reason: 'missing-book' }
   const dogEar = dogEarSchema.safeParse(translateRecord(old, format))
@@ -148,47 +148,54 @@ function readRecords<Item extends { id: string }>({ records, read, report }: Rea
       continue
     }
     const earlier = accepted.get(result.item.id)
-    if (earlier && JSON.stringify(earlier.item) !== JSON.stringify(result.item)) report(earlier.old, 'invalid-id')
+    if (earlier && JSON.stringify(earlier.item) !== JSON.stringify(result.item)) report(earlier.old, 'duplicate-id')
     accepted.set(result.item.id, { old, item: result.item })
   }
   return [...accepted.values()].map(({ item }) => item)
 }
 
-/** The yearly goals. A year that cannot be used is reported. */
-function readYears(old: Fields, rejected: Rejection[]): Record<string, number> {
-  const years: [string, number][] = []
-  for (const [year, value] of Object.entries(old)) {
-    const goal = toNumber(value)
-    if (!/^\d{4}$/.test(year)) rejected.push({ kind: 'goal', id: year, title: '', reason: 'invalid-id' })
-    else if (typeof goal === 'number' && Number.isFinite(goal) && goal > 0) years.push([year, goal])
-    else rejected.push({ kind: 'goal', id: year, title: '', reason: 'empty' })
-  }
-  return Object.fromEntries(years)
+/** Why a goal cannot be used, or undefined when it can. */
+function goalProblem(goal: unknown): Reason | undefined {
+  if (goal === 0) return 'empty'
+  return goalsSchema.safeParse({ currentGoal: goal }).success ? undefined : 'invalid-value'
 }
 
-/** The goals, and the outer fields that are neither goals nor anything else we know. */
-function readRest(copy: Fields, values: LegacyValues, rejected: Rejection[]) {
-  const { savedOn, books, dogEars, currentGoal, goalsByYear } = values.copyFields
-  const used = new Set([values.mark, savedOn, books, dogEars])
+/** The goals that can be used. The others are reported. */
+function readGoals(copy: Fields, { copyFields }: LegacyValues, rejected: Rejection[]): Goals | null {
+  const report = (id: string, reason: Reason) => rejected.push({ kind: 'goal', id, title: '', reason })
   const goals: Fields = {}
-  const goal = toNumber(copy[currentGoal])
-  if (goalsSchema.shape.currentGoal.safeParse(goal).success) {
-    goals.currentGoal = goal
-    used.add(currentGoal)
+
+  if (Object.hasOwn(copy, copyFields.currentGoal)) {
+    const goal = toNumber(copy[copyFields.currentGoal])
+    const problem = goalProblem(goal)
+    if (problem) report(copyFields.currentGoal, problem)
+    else goals.currentGoal = goal
   }
-  const years = copy[goalsByYear]
+
+  const years = copy[copyFields.goalsByYear]
   if (isFields(years)) {
-    goals.goalsByYear = readYears(years, rejected)
-    used.add(goalsByYear)
+    const usable = Object.entries(years).filter(([year, value]) => {
+      const isYear = goalsSchema.safeParse({ goalsByYear: Object.fromEntries([[year, LIMITS.goal.min]]) }).success
+      const problem = isYear ? goalProblem(toNumber(value)) : 'invalid-value'
+      if (problem) report(year, problem)
+      return !problem
+    })
+    goals.goalsByYear = Object.fromEntries(usable.map(([year, value]) => [year, toNumber(value)]))
+  } else if (years !== undefined) {
+    report(copyFields.goalsByYear, years === null ? 'empty' : 'invalid-value')
   }
-  const unknown = Object.entries(copy).filter(([name]) => !used.has(name))
-  const extra = unknown.length > 0 ? JSON.stringify(Object.fromEntries(unknown)) : null
-  const fits = extra === null || extra.length <= LIMITS.legacy
-  if (!fits) rejected.push({ kind: 'goal', id: 'extra', title: '', reason: 'too-large' })
-  return {
-    goals: Object.keys(goals).length > 0 ? goalsSchema.parse(goals) : null,
-    extra: fits ? extra : null,
-  }
+  return Object.keys(goals).length > 0 ? goalsSchema.parse(goals) : null
+}
+
+/** The outer fields we do not know, as JSON text. */
+function readExtra(copy: Fields, { mark, copyFields }: LegacyValues, rejected: Rejection[]): string | null {
+  const known = new Set([mark, ...Object.values(copyFields)])
+  const unknown = Object.entries(copy).filter(([name]) => !known.has(name))
+  if (unknown.length === 0) return null
+  const extra = JSON.stringify(Object.fromEntries(unknown))
+  if (extra.length <= LIMITS.legacy) return extra
+  rejected.push({ kind: 'extra', id: '', title: '', reason: 'too-large' })
+  return null
 }
 
 /** The html copy is only searched as text and never opened as a page. Its data never contains "<". */
@@ -215,8 +222,13 @@ function parseCopy(text: string, values: LegacyValues) {
   return { copy, oldBooks: oldBooks as unknown[], oldDogEars: oldDogEars as unknown[] }
 }
 
+export interface ReadOptions {
+  /** The books already on the shelf. Dog-ears for them are accepted although the file lacks the book. */
+  knownBookIds?: ReadonlySet<string>
+}
+
 /** Reads a copy, both the html file and its JSON. Throws NotACopyError when the file is something else. */
-export function readCopy(text: string, values: LegacyValues): CopyContent {
+export function readCopy(text: string, values: LegacyValues, { knownBookIds }: ReadOptions = {}): CopyContent {
   const { copy, oldBooks, oldDogEars } = parseCopy(text, values)
   const rejected: Rejection[] = []
   const { bookFields, dogEarFields } = values
@@ -229,7 +241,7 @@ export function readCopy(text: string, values: LegacyValues): CopyContent {
       rejected.push({ kind: 'book', id: toLabel(old[bookFields.id]), title: toLabel(old[bookFields.title]), reason }),
   })
 
-  const bookIds = new Set<unknown>(books.map(({ id }) => id))
+  const bookIds = new Set<unknown>([...books.map(({ id }) => id), ...(knownBookIds ?? [])])
   const dogEarFormat = { names: dogEarFields, translations: dogEarTranslations(values), shape: dogEarSchema.shape }
   const dogEars = readRecords({
     records: oldDogEars,
@@ -240,7 +252,8 @@ export function readCopy(text: string, values: LegacyValues): CopyContent {
     },
   })
 
-  const { goals, extra } = readRest(copy, values, rejected)
+  const goals = readGoals(copy, values, rejected)
+  const extra = readExtra(copy, values, rejected)
   const savedOn = copy[values.copyFields.savedOn]
   return {
     library: { books, dogEars, goals, extra },

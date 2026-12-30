@@ -94,7 +94,13 @@ export const dogEarSchema = z.strictObject({
   legacy: optional(legacy),
 })
 
+const goal = z.int().min(LIMITS.goal.min).max(LIMITS.goal.max)
+const goalYear = z
+  .string()
+  .regex(/^\d{4}$/)
+  .refine((year) => Number(year) >= LIMITS.goalYear.min && Number(year) <= LIMITS.goalYear.max)
+
 export const goalsSchema = z.strictObject({
-  currentGoal: optional(z.number().min(0)),
-  goalsByYear: optional(z.record(z.string().regex(/^\d{4}$/), z.number().positive())),
+  currentGoal: optional(goal),
+  goalsByYear: optional(z.record(goalYear, goal)),
 })

@@ -8,4 +8,6 @@ export const LIMITS = {
   previousReads: 100,
   rating: 5,
   pages: 100_000,
+  goal: { min: 1, max: 10_000 },
+  goalYear: { min: 1000, max: 9999 },
 } as const

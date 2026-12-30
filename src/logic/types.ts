@@ -15,17 +15,21 @@ export interface UserLibrary {
 
 /** Something in a copy that cannot come along. */
 export interface Rejection {
-  /** 'goal' is a yearly goal, or with the id "extra" the unknown parts outside books and dog-ears. */
-  kind: 'book' | 'dogEar' | 'goal'
+  /** 'extra' is everything unknown outside the books, dog-ears and goals, taken together. */
+  kind: 'book' | 'dogEar' | 'goal' | 'extra'
+  /** For a goal the year, or the old name of the field when all of it is unusable. Empty for 'extra'. */
   id: string
   /** Enough for the user to recognise it: the title of a book, the start of the text of a dog-ear. */
   title: string
   reason:
-    | 'invalid-id' // also an earlier record with the same id as a later, different one
+    | 'invalid-id'
+    | 'duplicate-id' // a later, different record has the same id
     | 'missing-title'
-    | 'unknown-status' // also an unknown kind of dog-ear
+    | 'unknown-status'
+    | 'unknown-kind'
     | 'missing-book'
     | 'empty'
+    | 'invalid-value' // a goal, or the year of a goal
     | 'too-large'
 }
 

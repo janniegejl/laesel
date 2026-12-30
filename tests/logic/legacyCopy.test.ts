@@ -95,7 +95,7 @@ describe('the sample copy', () => {
       { kind: 'dogEar', id: 'e5', title: 'Bogen findes ikke.', reason: 'missing-book' },
       { kind: 'dogEar', id: 'e6', title: '', reason: 'empty' },
       { kind: 'dogEar', id: 'e7', title: 'Bogen kom ikke med.', reason: 'missing-book' },
-      { kind: 'dogEar', id: 'e8', title: 'En ukendt slags.', reason: 'unknown-status' },
+      { kind: 'dogEar', id: 'e8', title: 'En ukendt slags.', reason: 'unknown-kind' },
       { kind: 'goal', id: '2024', title: '', reason: 'empty' },
     ])
   })
@@ -167,17 +167,40 @@ describe('data that must not be lost', () => {
     })
   })
 
-  it('keeps goals of a wrong type, and reports years it cannot use', () => {
-    expect(roundTrip({ goal: 'mange', goals: [1] })).toMatchObject({ goal: 'mange', goals: [1] })
-    const { library, rejected } = read({ goal: '12', goals: { 2026: '30', soon: 5, 2025: 'mange' } })
-    expect(library.goals).toStrictEqual({ currentGoal: 12, goalsByYear: { 2026: 30 } })
-    expect(rejected).toStrictEqual([
-      { kind: 'goal', id: '2025', title: '', reason: 'empty' },
-      { kind: 'goal', id: 'soon', title: '', reason: 'invalid-id' },
-    ])
+  it('reports every goal it cannot use, and why', () => {
+    const invalid = (id: string) => ({ kind: 'goal', id, title: '', reason: 'invalid-value' })
+    const empty = (id: string) => ({ kind: 'goal', id, title: '', reason: 'empty' })
+    const years = { 1000: 1, 9999: 10_000, 2026: '30' }
+    const unusable = { soon: 5, '0999': 5, 2021: 0, 2022: 10_001, 2023: 2.5, 2024: -1, 2025: 'mange' }
+    const { library, rejected } = read({ goal: '12', goals: { ...years, ...unusable } })
+    expect(library.goals).toStrictEqual({ currentGoal: 12, goalsByYear: { 1000: 1, 2026: 30, 9999: 10_000 } })
+    expect(rejected).toHaveLength(7)
+    expect(rejected).toEqual(
+      expect.arrayContaining([empty('2021'), ...['soon', '0999', '2022', '2023', '2024', '2025'].map(invalid)]),
+    )
+
+    const wrong = read({ goal: 'mange', goals: [1] })
+    expect(wrong.library).toMatchObject({ goals: null, extra: null })
+    expect(wrong.rejected).toStrictEqual([invalid('goal'), invalid('goals')])
+    expect(read({ goal: 0, goals: null }).rejected).toStrictEqual([empty('goal'), empty('goals')])
+    expect(read({ goal: 10_001 }).rejected).toStrictEqual([invalid('goal')])
+    expect(read({}).rejected).toStrictEqual([])
+
     // JSON can hold a number so large that it becomes Infinity.
     const endless = readCopy(copyOf({ goals: { 2027: 1 } }).replace('"2027":1', '"2027":1e999'), values)
-    expect(endless.rejected).toStrictEqual([{ kind: 'goal', id: '2027', title: '', reason: 'empty' }])
+    expect(endless.rejected).toStrictEqual([invalid('2027')])
+  })
+
+  it('accepts dog-ears for books that are already on the shelf', () => {
+    const ears = ['b1', 'b2', 'b3'].map((book, index) => ({ id: `e${index}`, book, kind: 'note', text: 'Ny' }))
+    const text = copyOf({ books: [plain, { ...plain, id: 'b2', status: 'paused' }], ears })
+    const { library, rejected } = readCopy(text, values, { knownBookIds: new Set(['b2']) })
+    expect(library.dogEars.map(({ bookId }) => bookId)).toStrictEqual(['b1', 'b2'])
+    expect(rejected).toMatchObject([
+      { id: 'b2', reason: 'unknown-status' },
+      { id: 'e2', reason: 'missing-book' },
+    ])
+    expect(readCopy(text, values).library.dogEars).toHaveLength(1)
   })
 
   it('accepts a record at each limit and rejects it one over, without shortening', () => {
@@ -211,7 +234,7 @@ describe('data that must not be lost', () => {
     expect(read({ books: [plain], ears: [ear] }).rejected).toMatchObject([{ kind: 'dogEar', reason: 'too-large' }])
     expect(read({ other: text(50_000) })).toMatchObject({
       library: { extra: null },
-      rejected: [{ kind: 'goal', id: 'extra', reason: 'too-large' }],
+      rejected: [{ kind: 'extra', id: '', title: '', reason: 'too-large' }],
     })
   })
 
@@ -233,8 +256,8 @@ describe('data that must not be lost', () => {
     expect(library.books).toStrictEqual([plain])
     expect(library.dogEars).toMatchObject([{ text: 'Ny' }])
     expect(rejected).toStrictEqual([
-      { kind: 'book', id: 'b1', title: 'Gammel', reason: 'invalid-id' },
-      { kind: 'dogEar', id: 'e1', title: 'Gammel note', reason: 'invalid-id' },
+      { kind: 'book', id: 'b1', title: 'Gammel', reason: 'duplicate-id' },
+      { kind: 'dogEar', id: 'e1', title: 'Gammel note', reason: 'duplicate-id' },
     ])
   })
 })
@@ -248,7 +271,7 @@ describe('a file made to do harm', () => {
     expect(Object.getPrototypeOf(library.books[0])).toBe(Object.prototype)
     expect(library.books[0]?.legacy).toBe(`{"__proto__":${evil}}`)
     expect(library.extra).toBe(`{"__proto__":${evil}}`)
-    expect(rejected).toStrictEqual([{ kind: 'goal', id: '__proto__', title: '', reason: 'invalid-id' }])
+    expect(rejected).toStrictEqual([{ kind: 'goal', id: '__proto__', title: '', reason: 'invalid-value' }])
     const { json } = write(library)
     expect(json.split(`"__proto__":${evil}`)).toHaveLength(3)
     expect(({} as Fields).polluted).toBeUndefined()
@@ -260,7 +283,7 @@ describe('a file made to do harm', () => {
     expect(books[0]).toMatchObject({ genre: 'other', customGenre: 'constructor' })
     expect(roundTrip({ books: [odd] }).books).toStrictEqual([odd])
     const ear = { id: 'e1', book: 'b1', kind: 'constructor', text: 'x' }
-    expect(read({ books: [plain], ears: [ear] }).rejected).toMatchObject([{ reason: 'unknown-status' }])
+    expect(read({ books: [plain], ears: [ear] }).rejected).toMatchObject([{ reason: 'unknown-kind' }])
   })
 })
 
@@ -339,7 +362,7 @@ it('round-trips many made-up libraries without a single change', () => {
       gemt: TODAY,
       books,
       ears,
-      goal: random(50),
+      goal: 1 + random(50),
       goals: { 2026: 1 + random(50) },
       more: pick(oddities),
     }
