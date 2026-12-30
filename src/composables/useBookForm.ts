@@ -25,6 +25,14 @@ export interface FormInUse {
   readDraft: () => { isDirty: boolean; draft: BookDraft }
 }
 
+/** What she wrote, and where it belongs. */
+interface Draft {
+  uid: string
+  bookId: string | undefined
+  newId: string | undefined
+  draft: BookDraft
+}
+
 export interface UseBookForm {
   /** Undefined when no form is open. */
   openForm: Readonly<ShallowRef<OpenForm | undefined>>
@@ -34,8 +42,8 @@ export interface UseBookForm {
   save: (changes: Partial<StoredBook>) => Promise<void>
   /** For `cancel` from the form. */
   leave: (isDirty: boolean, draft: BookDraft) => void
-  /** For when the page goes away with the form open. True when there was something to keep. */
-  keepOpenDraft: () => boolean
+  /** For when the page goes away with the form open. What was kept, or undefined when nothing was written. */
+  keepOpenDraft: () => Draft | undefined
 }
 
 let lastKey = 0
@@ -45,9 +53,11 @@ export function useBookForm(given: {
   uid: string
   form: Readonly<ShallowRef<FormInUse | null>>
   /** Of useToast. */
-  show: (message: string, options?: { undo: () => void }) => void
+  show: (message: string) => void
   /** Keeps what she wrote. The page opens the form with it again when it can. */
-  keep: (draft: { uid: string; bookId: string | undefined; newId: string | undefined; draft: BookDraft }) => void
+  keep: (draft: Draft) => void
+  /** Offers her to go on with it, after she has left the form. */
+  offer: (draft: Draft) => void
   onSaved: (book: StoredBook) => void
 }): UseBookForm {
   const { books, addBook, updateBook } = useLibrary()
@@ -93,19 +103,20 @@ export function useBookForm(given: {
     }
   }
 
-  const keep = ({ bookId, newId }: OpenForm, draft: BookDraft) => given.keep({ uid: given.uid, bookId, newId, draft })
+  const draftFor = ({ bookId, newId }: OpenForm, draft: BookDraft): Draft => ({ uid: given.uid, bookId, newId, draft })
 
   function leave(isDirty: boolean, draft: BookDraft) {
     const left = openForm.value
     close()
-    if (left && isDirty) given.show(bookForm.messages.unsaved, { undo: () => keep(left, draft) })
+    if (left && isDirty) given.offer(draftFor(left, draft))
   }
 
   function keepOpenDraft() {
     const { isDirty = false, draft } = given.form.value?.readDraft() ?? {}
-    if (!openForm.value || !draft || !isDirty) return false
-    keep(openForm.value, draft)
-    return true
+    if (!openForm.value || !draft || !isDirty) return undefined
+    const kept = draftFor(openForm.value, draft)
+    given.keep(kept)
+    return kept
   }
 
   return { openForm, open, close, save, leave, keepOpenDraft }

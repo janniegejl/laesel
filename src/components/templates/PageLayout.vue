@@ -46,9 +46,16 @@ const MS_BEFORE_NOT_SAVED = 2000
 const route = useRoute()
 const { user } = useAuth()
 const { books, error, hasUnsavedChanges } = useLibrary()
-const { drafts } = useKeptDrafts()
+const { drafts, hasText, secure } = useKeptDrafts()
 const toast = useToast()
-const exit = useSafeExit({ clearMessage: toast.clear, hasDraft: () => drafts.value.length > 0 })
+const exit = useSafeExit({
+  clearMessage: () => {
+    // Until it is known whether she leaves. App.vue takes care of it then.
+    secure()
+    toast.clear()
+  },
+  hasDraft: () => hasText.value,
+})
 const { isWaiting, question } = exit
 const { ending } = useAccountEnding()
 
@@ -57,7 +64,7 @@ const notices = computed(() => noticesOf(error.value, (id) => books.value.find((
 /** Her own are opened by Min bogreol as soon as it can. */
 const hasOtherDraft = computed(() => drafts.value.some(({ uid }) => uid !== user.value?.uid))
 /** Something here is not saved by being online again, only by the one who wrote it. */
-const isKeeping = computed(() => drafts.value.length > 0 || notices.value.some(({ kind }) => kind === 'unsent'))
+const isKeeping = computed(() => hasText.value || notices.value.some(({ kind }) => kind === 'unsent'))
 
 watchEffect(() => {
   document.title = texts.tabTitle(props.title)

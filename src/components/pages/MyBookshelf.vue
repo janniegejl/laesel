@@ -70,12 +70,13 @@ const hasNoBooks = computed(
 )
 
 const form = useTemplateRef('form')
-const { drafts, keep, drop } = useKeptDrafts()
+const { drafts, keep, drop, offer, take, letGo } = useKeptDrafts()
 const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
   uid,
   form,
   show: toast.show,
-  keep: keepAndShow,
+  keep,
+  offer: offerBack,
   onSaved: (book) => (choice.value = afterSaving(choice.value, book)),
 })
 const openedBook = computed(() => findBook(openForm.value?.bookId))
@@ -90,10 +91,15 @@ useBackCloses(
 )
 useCloseWarning(() => form.value?.readDraft().isDirty ?? false)
 
-/** Also from Fortryd in a message that was shown here and is pressed on another page. */
-function keepAndShow(draft: KeptDraft) {
-  keep(draft)
+/** Fortryd opens the form again, also when it is pressed on another page. */
+function takeBack(draft: KeptDraft) {
+  take(draft)
   if (router.currentRoute.value.path !== HOME) void router.push(HOME)
+}
+function offerBack(draft: KeptDraft) {
+  offer(draft)
+  const message = formTexts.messages.unsaved(draft.draft.values.title)
+  toast.show(message, { undo: () => takeBack(draft), whenGone: () => letGo(draft), comesBack: true })
 }
 const canOpen = ({ bookId }: KeptDraft) => bookId === undefined || loaded.value || findBook(bookId) !== undefined
 /** The form must know the stored book from the beginning, so it waits for it. Nothing can be saved during a deletion. */
@@ -112,8 +118,9 @@ watch(
 )
 onBeforeUnmount(() => {
   // Signed out in another tab, the sign-in page tells her. Otherwise she has left this page, and is told here.
-  if (keepOpenDraft() && user.value?.uid === uid) {
-    toast.show(formTexts.messages.unsaved, { undo: () => void router.push(HOME) })
+  const kept = keepOpenDraft()
+  if (kept && user.value?.uid === uid) {
+    toast.show(formTexts.messages.unsaved(kept.draft.values.title), { undo: () => void router.push(HOME) })
   }
 })
 
@@ -130,13 +137,20 @@ async function focusBook(id: string) {
 async function removeOpened() {
   const { value: book } = openedBook
   if (!book) return
-  const written = form.value?.readDraft()
+  const { isDirty = false, draft } = form.value?.readDraft() ?? {}
+  // What she had written before she deleted the book comes back with it, and goes with it.
+  const written = isDirty && draft ? { uid, bookId: book.id, newId: undefined, draft } : undefined
   await remove(book, dogEarCount.value, {
-    onHidden: close,
+    onHidden: () => {
+      close()
+      if (written) offer(written, { isBookDeleted: true })
+    },
     onRestored: () => {
-      // What she had written before she deleted the book comes back with it.
-      if (written?.isDirty) keep({ uid, bookId: book.id, newId: undefined, draft: written.draft })
+      if (written) take(written)
       else void focusBook(book.id)
+    },
+    onGone: () => {
+      if (written) letGo(written)
     },
   })
 }

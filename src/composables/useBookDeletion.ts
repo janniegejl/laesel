@@ -11,6 +11,8 @@ interface Steps {
   onHidden: Action
   /** She has taken it back, and the book is on the shelf again. */
   onRestored: Action
+  /** It can no longer be taken back. */
+  onGone?: Action
 }
 
 export interface BookDeletion {
@@ -28,15 +30,22 @@ export function useBookDeletion(given: {
   const { deleteBook, restoreBook, finishDeleting } = useLibrary()
   const tell = (error: unknown) => given.show(errorText(error))
 
-  async function remove({ id, title }: StoredBook, dogEarCount: number, { onHidden, onRestored }: Steps) {
+  async function remove({ id, title }: StoredBook, dogEarCount: number, { onHidden, onRestored, onGone }: Steps) {
     try {
       const deleted = await deleteBook(id)
       onHidden()
       // The keyboard is placed on Fortryd only when the book that had it is gone from the page.
       await nextTick()
       given.show(bookForm.messages.deleted(title, dogEarCount), {
-        undo: () => void restoreBook(deleted).then(onRestored, tell),
-        whenGone: () => void finishDeleting(deleted).catch(tell),
+        undo: () =>
+          void restoreBook(deleted).then(onRestored, (error: unknown) => {
+            onGone?.()
+            tell(error)
+          }),
+        whenGone: () => {
+          onGone?.()
+          void finishDeleting(deleted).catch(tell)
+        },
       })
     } catch (error) {
       tell(error)

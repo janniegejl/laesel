@@ -55,6 +55,7 @@ const { default: App } = await import('../../src/App.vue')
 const { router } = await import('../../src/router')
 const { useAuth } = await import('../../src/data/auth')
 const { useKeptDrafts } = await import('../../src/composables/useKeptDrafts')
+const { useToast } = await import('../../src/composables/useToast')
 const { user } = useAuth() as unknown as { user: { value: { uid: string; email: string } | null } }
 
 const anna = { uid: 'anna', email: 'anna@example.com' }
@@ -319,6 +320,40 @@ describe('deleting the account', () => {
     await press(texts.deletion.closeEnding)
     expect(app.text()).not.toContain(errors['sign-in-unknown'])
     expect(document.activeElement?.id).toBe('page-title')
+  })
+
+  it('tells nobody else about it, when another user is signed in by then', async () => {
+    let finish = () => {}
+    data.deleteAccount.mockReturnValue(
+      new Promise<void>((done) => {
+        finish = done
+      }),
+    )
+    await open()
+    await ask()
+    await press(texts.deletion.confirm)
+    user.value = null
+    await settle()
+    user.value = { uid: 'bo', email: 'bo@example.com' }
+    await settle()
+    await router.push('/account?fra=mail')
+    finish()
+    await settle()
+    expect(router.currentRoute.value.fullPath).toBe('/account?fra=mail')
+    user.value = null
+    await settle()
+    expect(app.text()).not.toContain(texts.deletion.done)
+  })
+
+  it('keeps the text that is offered in a message when she chooses a copy', async () => {
+    const { offer, letGo, drafts, dropAllOf } = useKeptDrafts()
+    const text = { uid: 'anna', bookId: undefined, newId: 'x', draft: newDraft(undefined, '2026-12-30') }
+    offer(text)
+    useToast().show('Dine rettelser er ikke gemt.', { undo: () => {}, whenGone: () => letGo(text) })
+    await open()
+    await choose()
+    expect(drafts.value).toEqual([text])
+    dropAllOf('anna')
   })
 
   it('keeps the text she was writing when the account is still there', async () => {

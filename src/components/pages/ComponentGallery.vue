@@ -197,7 +197,7 @@ function saveForm(changes: Partial<StoredBook>) {
 function leaveForm(isDirty: boolean, draft: BookDraft) {
   const bookId = openForm.value?.bookId
   openForm.value = undefined
-  if (isDirty) toast.show(bookForm.messages.unsaved, { undo: () => showForm(bookId, draft) })
+  if (isDirty) toast.show(bookForm.messages.unsaved('Haven'), { undo: () => showForm(bookId, draft) })
 }
 </script>
 

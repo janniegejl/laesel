@@ -26,7 +26,7 @@ const { user } = useAuth()
 const uid = user.value?.uid ?? ''
 const router = useRouter()
 const { clear } = useToast()
-const { dropAllOf } = useKeptDrafts()
+const { dropAllOf, secure, release } = useKeptDrafts()
 const { ending } = useAccountEnding()
 
 /** Long enough for the browser to have taken the file, also a large one. */
@@ -46,7 +46,13 @@ function saveFrom(place: 'copy' | 'deletion') {
   void save()
 }
 
-const { state, choose, confirm, close } = useCopyIn({ uid, clearMessage: clear })
+/** Text that was offered in the message is not lost with it: the form on Min bogreol opens with it. */
+function clearMessage() {
+  secure()
+  clear()
+  release()
+}
+const { state, choose, confirm, close } = useCopyIn({ uid, clearMessage })
 const picker = useTemplateRef('picker')
 function readChosen() {
   const { value: input } = picker
@@ -61,6 +67,8 @@ const { remove, error } = useAccountDeletion({
   onEnded: (told) => {
     if (told.isCertain) forget()
     dropAllOf(uid)
+    // Another user can have signed in here meanwhile. It is not about them, and they stay where they are.
+    if (user.value && user.value.uid !== uid) return
     ending.value = told
     // Without the address of this page, which the next one to sign in has not asked for.
     void router.replace(HOME)

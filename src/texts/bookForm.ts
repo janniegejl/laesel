@@ -118,8 +118,9 @@ export const bookForm = {
   },
 
   messages: {
-    /** With Fortryd, which opens the form again. */
-    unsaved: 'Dine rettelser er ikke gemt.',
+    /** With Fortryd, which opens the form again. A new book can be without a title. */
+    unsaved: (title: string) =>
+      title.trim() ? `Dine rettelser i “${title.trim()}” er ikke gemt.` : 'Dine rettelser er ikke gemt.',
     updated: 'Bogen er opdateret.',
     added: (title: string) => `“${title}” er sat på reolen.`,
     deleted: (title: string, dogEarCount: number) =>

@@ -25,6 +25,7 @@ vi.mock('../../src/data/library', async () => {
   const hasUnsavedChanges = ref(false)
   const library = {
     all,
+    hidden,
     loaded,
     error,
     hasUnsavedChanges,
@@ -67,6 +68,7 @@ const { user, ready } = useAuth() as unknown as {
 }
 const library = useLibrary() as unknown as {
   all: { value: StoredBook[] }
+  hidden: { value: string[] }
   loaded: { value: boolean }
   hasUnsavedChanges: { value: boolean }
   error: { value: LibraryProblem[] | null }
@@ -87,6 +89,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   user.value = anna
   library.all.value = [garden, fyret]
+  library.hidden.value = []
   library.loaded.value = true
   library.error.value = null
   await router.replace('/')
@@ -96,6 +99,7 @@ beforeEach(async () => {
 afterEach(async () => {
   toast.clear()
   app.unmount()
+  useKeptDrafts().dropAllOf('anna')
   await settle()
 })
 
@@ -117,6 +121,11 @@ const fieldOf = (label: string) => {
 const openBook = async (id: string) => {
   await app.get(`[data-book="${id}"]`).trigger('click')
   await settle()
+}
+const isAsking = () => {
+  const closing = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(closing)
+  return closing.defaultPrevented
 }
 const isFormOpen = () => app.find('.app-dialog').exists()
 const messages = () =>
@@ -247,7 +256,7 @@ describe('what she is writing', () => {
     await router.replace('/')
     await settle()
     expect(isFormOpen()).toBe(false)
-    expect(messages()[0]).toContain('Dine rettelser er ikke gemt.')
+    expect(messages()[0]).toContain('Dine rettelser i “Haven” er ikke gemt.')
     await press('Fortryd')
     expect(fieldOf('Anmeldelse').element.value).toBe('En lang tanke')
     expect(router.currentRoute.value.query).toEqual({ form: 'open' })
@@ -265,6 +274,96 @@ describe('what she is writing', () => {
     expect(fieldOf('Anmeldelse').element.value).toBe('Den anden tanke')
     await press('Fortryd')
     expect(fieldOf('Anmeldelse').element.value).toBe('Den første tanke')
+  })
+
+  const write = async (id: string, text: string) => {
+    await openBook(id)
+    await fieldOf('Anmeldelse').setValue(text)
+  }
+  const signOutElsewhere = async () => {
+    user.value = null
+    await settle()
+  }
+  const signInAgain = async () => {
+    user.value = anna
+    await settle()
+  }
+
+  it('is asked about before the page is closed, as long as it is only in the message', async () => {
+    await write('a', 'En lang tanke')
+    await press('Annullér')
+    expect(isAsking()).toBe(true)
+    toast.clear()
+    await settle()
+    expect(isAsking()).toBe(false)
+  })
+
+  it('waits for her when she is signed out in another tab while it is only in the message', async () => {
+    await write('a', 'En lang tanke')
+    await press('Annullér')
+    await signOutElsewhere()
+    expect(messages()).toEqual([])
+    expect(app.text()).toContain('Nogen var ved at skrive i en bog her')
+    await signInAgain()
+    expect(fieldOf('Anmeldelse').element.value).toBe('En lang tanke')
+  })
+
+  it('waits for her too when she signs out herself', async () => {
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    await write('a', 'En lang tanke')
+    await press('Annullér')
+    await press('Log ud')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'))
+    await settle()
+    expect(app.text()).toContain('Nogen var ved at skrive i en bog her')
+    expect(assign).not.toHaveBeenCalled()
+    await signInAgain()
+    expect(fieldOf('Anmeldelse').element.value).toBe('En lang tanke')
+  })
+
+  it('is asked about before the page is loaded again, and is in the form when she stays', async () => {
+    library.error.value = [{ kind: 'not-loaded', collection: 'books' }]
+    await write('a', 'En lang tanke')
+    await press('Annullér')
+    await press('Genindlæs siden')
+    await vi.waitFor(() => expect(button('Bliv her')).toBeDefined())
+    await press('Bliv her')
+    expect(fieldOf('Anmeldelse').element.value).toBe('En lang tanke')
+  })
+
+  it('comes back with a book she had deleted, when she is signed out before that is over', async () => {
+    await write('a', 'En lang tanke')
+    await app.get('[aria-label="Slet bogen"]').trigger('click')
+    await press('Ja, slet')
+    expect(isAsking()).toBe(true)
+    await signOutElsewhere()
+    // The deletion never came through.
+    library.hidden.value = []
+    await signInAgain()
+    expect(fieldOf('Anmeldelse').element.value).toBe('En lang tanke')
+  })
+
+  it('goes with a book that is deleted for good', async () => {
+    await write('a', 'En lang tanke')
+    await app.get('[aria-label="Slet bogen"]').trigger('click')
+    await press('Ja, slet')
+    toast.clear()
+    await settle()
+    expect(isAsking()).toBe(false)
+  })
+
+  it('can be reached for both books when she has left two', async () => {
+    await write('a', 'Den første tanke')
+    await press('Annullér')
+    await write('b', 'Den anden tanke')
+    await press('Annullér')
+    expect(messages()[0]).toContain('“Fyret”')
+    await press('Fortryd')
+    expect(fieldOf('Anmeldelse').element.value).toBe('Den anden tanke')
+    expect(messages()[0]).toContain('“Haven”')
+    await press('Fortryd')
+    expect(fieldOf('Anmeldelse').element.value).toBe('Den første tanke')
+    expect(messages()[0]).toContain('“Fyret”')
   })
 
   it('stays in the form when a list stops, or the books go away', async () => {
@@ -335,11 +434,6 @@ describe('pages', () => {
   })
 
   it('ask before they are closed while she is writing, and only then', async () => {
-    const isAsking = () => {
-      const closing = new Event('beforeunload', { cancelable: true })
-      window.dispatchEvent(closing)
-      return closing.defaultPrevented
-    }
     await openBook('a')
     expect(isAsking()).toBe(false)
     await fieldOf('Anmeldelse').setValue('En lang tanke')

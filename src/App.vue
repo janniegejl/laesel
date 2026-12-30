@@ -16,16 +16,18 @@ const route = useRoute()
 const router = useRouter()
 const { user } = useAuth()
 const { hasUnsavedChanges } = useLibrary()
-const { drafts } = useKeptDrafts()
+const { hasText, release, keepOffered } = useKeptDrafts()
 const { clear } = useToast()
 const { ending } = useAccountEnding()
-const { isLeaving, stay } = useSafeExit({ clearMessage: clear, hasDraft: () => drafts.value.length > 0 })
+const { isWaiting, question, isLeaving, stay } = useSafeExit({ clearMessage: clear, hasDraft: () => hasText.value })
 
 // She can also be signed in or out in another tab. The page is never loaded again for that: what is not saved is only here.
 watch(
   () => user.value?.uid,
   (uid) => {
     if (uid) ending.value = null
+    // Before the message is taken away: it can be the only place that has what she wrote.
+    keepOffered()
     if (isLeaving.value) return
     stay()
     clear()
@@ -34,9 +36,14 @@ watch(
     if (matched.length > 0) void router.replace({ path, query, hash, force: true })
   },
 )
-useCloseWarning(
-  () => !isLeaving.value && (hasUnsavedChanges.value || drafts.value.length > 0 || running.value !== null),
+// She was about to leave, and is still here. What stood behind Fortryd in the message is opened again.
+watch(
+  () => isWaiting.value || question.value !== null || isLeaving.value,
+  (isGoing) => {
+    if (!isGoing) release()
+  },
 )
+useCloseWarning(() => !isLeaving.value && (hasUnsavedChanges.value || hasText.value || running.value !== null))
 
 /** Finding out whether she is signed in is mostly too quick to be told about. */
 const isSlow = useDelayed(() => route.matched.length === 0, 700)

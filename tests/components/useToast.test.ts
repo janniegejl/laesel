@@ -280,3 +280,42 @@ describe('whenGone', () => {
     expect(nextIsGone).toHaveBeenCalledOnce()
   })
 })
+
+describe('a message that comes back', () => {
+  it('waits while another is shown, and is only gone when its own time is over', async () => {
+    const whenGone = vi.fn()
+    toast.show('Den første', { undo: () => {}, whenGone, comesBack: true })
+    await wait(3)
+    toast.show('Den anden')
+    await wait(5.9)
+    expect(layout.text()).toBe('Den anden')
+    expect(whenGone).not.toHaveBeenCalled()
+    await wait(0.1)
+    expect(layout.text()).toContain('Den første')
+    await wait(5.9)
+    expect(whenGone).not.toHaveBeenCalled()
+    await wait(0.1)
+    expect(layout.text()).toBe('')
+    expect(whenGone).toHaveBeenCalledOnce()
+  })
+
+  it('is there again when the other one is undone, the newest first', async () => {
+    const undone: string[] = []
+    for (const name of ['A', 'B', 'C']) toast.show(name, { undo: () => undone.push(name), comesBack: true })
+    toast.undo()
+    toast.undo()
+    toast.undo()
+    await nextTick()
+    expect(undone).toEqual(['C', 'B', 'A'])
+    expect(layout.text()).toBe('')
+  })
+
+  it('is gone too when all messages are cleared', () => {
+    const gone: string[] = []
+    toast.show('A', { whenGone: () => gone.push('A'), comesBack: true })
+    toast.show('B', { whenGone: () => gone.push('B') })
+    toast.clear()
+    expect(toast.message.value).toBe('')
+    expect(gone).toEqual(['B', 'A'])
+  })
+})

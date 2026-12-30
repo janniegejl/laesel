@@ -1,4 +1,4 @@
-import { shallowRef, type ShallowRef } from 'vue'
+import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import type { BookDraft } from '../logic/bookForm'
 
 /** What stood in a book form that was closed without being saved. */
@@ -26,16 +26,81 @@ const drop = (draft: KeptDraft) => {
   drafts.value = drafts.value.filter((other) => other !== draft)
 }
 
+interface Offer {
+  draft: KeptDraft
+  /** It was written in the form of a book that she has deleted, so it goes with the book. */
+  isBookDeleted: boolean
+}
+
+/** Text that is only behind Fortryd in a message. It opens no form, but it is just as easy to lose. */
+const offers = shallowRef<readonly Offer[]>([])
+/** The message was taken away for her, and not because its time was over. */
+let isSecured = false
+
+const hasText = computed(() => drafts.value.length > 0 || offers.value.length > 0)
+
+const offer = (draft: KeptDraft, { isBookDeleted = false } = {}) => {
+  offers.value = [...offers.value, { draft, isBookDeleted }]
+}
+const withdraw = (draft: KeptDraft) => {
+  offers.value = offers.value.filter((other) => other.draft !== draft)
+}
+const take = (draft: KeptDraft) => {
+  withdraw(draft)
+  keep(draft)
+}
+const letGo = (draft: KeptDraft) => {
+  const found = offers.value.find((other) => other.draft === draft)
+  if (!isSecured || found?.isBookDeleted) withdraw(draft)
+}
+const secure = () => {
+  isSecured = true
+}
+const keepOffered = () => {
+  isSecured = false
+  drafts.value = [...drafts.value, ...offers.value.map(({ draft }) => draft)]
+  offers.value = []
+}
+const release = () => {
+  if (isSecured) keepOffered()
+}
+
 /** The account is gone, so nobody can come back for them. */
 const dropAllOf = (uid: string) => {
   drafts.value = drafts.value.filter((draft) => draft.uid !== uid)
+  offers.value = offers.value.filter(({ draft }) => draft.uid !== uid)
 }
 
 export interface KeptDrafts {
+  /** The form opens with them as soon as it can. */
   drafts: Readonly<ShallowRef<readonly KeptDraft[]>>
   keep: (draft: KeptDraft) => void
   drop: (draft: KeptDraft) => void
   dropAllOf: (uid: string) => void
+  /** Also what is only offered. The page must not be closed or loaded again without a question. */
+  hasText: ComputedRef<boolean>
+  /** It is shown in a message, with `take` on Fortryd and `letGo` when the message is gone. */
+  offer: (draft: KeptDraft, options?: { isBookDeleted?: boolean }) => void
+  take: (draft: KeptDraft) => void
+  letGo: (draft: KeptDraft) => void
+  /** Call it before the message is taken away for her. Then `letGo` loses nothing until `release` or `keepOffered`. */
+  secure: () => void
+  /** Keeps what was secured, so the form opens with it. Does nothing when nothing was. */
+  release: () => void
+  /** The user changes, so nobody can press Fortryd any more. */
+  keepOffered: () => void
 }
 
-export const useKeptDrafts = (): KeptDrafts => ({ drafts, keep, drop, dropAllOf })
+export const useKeptDrafts = (): KeptDrafts => ({
+  drafts,
+  keep,
+  drop,
+  dropAllOf,
+  hasText,
+  offer,
+  take,
+  letGo,
+  secure,
+  release,
+  keepOffered,
+})

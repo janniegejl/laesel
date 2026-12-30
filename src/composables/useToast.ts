@@ -11,10 +11,15 @@ export interface ToastOptions {
    */
   undo?: Action
   /**
-   * What was done can no longer be undone: the time is over, another message has taken the place, or clear() was
-   * called. Runs exactly once, and never after undo. As with undo, it must handle its own errors.
+   * What was done can no longer be undone: the time is over, another message has taken the place (see comesBack), or
+   * clear() was called. Runs exactly once, and never after undo. As with undo, it must handle its own errors.
    */
   whenGone?: Action
+  /**
+   * Another message does not end this one. It waits, and is shown again with all of its time when the other is gone.
+   * For what is lost with the message, such as text that was not saved.
+   */
+  comesBack?: boolean
   /** How long the message stays: 6 seconds, unless something was deleted. Longer while it is held, see hold. */
   seconds?: number
 }
@@ -25,14 +30,14 @@ const SECONDS = 6
 /** The pointer or the keyboard can keep a message this long in all. What waits for whenGone must not wait for ever. */
 const MOST_SECONDS_HELD = 60
 
-interface Toast {
+interface Toast extends ToastOptions {
   id: number
   message: string
-  undo: Action | undefined
-  whenGone: Action | undefined
 }
 
 const current = shallowRef<Toast | null>(null)
+/** Those that come back, the newest first. */
+let waiting: readonly Toast[] = []
 const message = computed(() => current.value?.message ?? '')
 const messageId = computed(() => current.value?.id ?? 0)
 const canUndo = computed(() => current.value?.undo !== undefined)
@@ -53,32 +58,54 @@ function takeAway() {
   return toast
 }
 
-/** For when nobody is to see or undo it any more, such as before the user is signed out. */
+/** For when nobody is to see or undo it any more, such as before the user is signed out. Also those that wait. */
 function clear() {
-  takeAway()?.whenGone?.()
+  const gone = [takeAway(), ...waiting]
+  waiting = []
+  gone.forEach((toast) => toast?.whenGone?.())
 }
 
 /** Only one of the two times runs. The message goes when either is over. */
 function run() {
   runningSince = Date.now()
-  timer = setTimeout(clear, isHeld ? heldLeft : left)
+  timer = setTimeout(end, isHeld ? heldLeft : left)
 }
 
-/** Takes the place of the message before, which can then no longer be undone. */
-function show(text: string, { undo, whenGone, seconds = SECONDS }: ToastOptions = {}) {
-  const before = takeAway()
+function put({ message: text, ...options }: Omit<Toast, 'id'>) {
   lastId += 1
-  current.value = { id: lastId, message: text, undo, whenGone }
-  left = seconds * 1000
+  current.value = { ...options, id: lastId, message: text }
+  left = (options.seconds ?? SECONDS) * 1000
   heldLeft = MOST_SECONDS_HELD * 1000
   run()
+}
+
+/** Unless what was done to the last message has already shown another. */
+function showWaiting() {
+  const [next, ...others] = waiting
+  if (!next || current.value) return
+  waiting = others
+  put(next)
+}
+
+/** Its time is over. */
+function end() {
+  takeAway()?.whenGone?.()
+  showWaiting()
+}
+
+/** Takes the place of the message before, which can then no longer be undone, unless it comes back. */
+function show(text: string, options: ToastOptions = {}) {
+  const before = takeAway()
+  put({ ...options, message: text })
+  if (before?.comesBack) waiting = [before, ...waiting]
   // Last, so a message that this shows is the newest.
-  before?.whenGone?.()
+  else before?.whenGone?.()
 }
 
 /** Takes the message away first, so what is undone can show a new one. */
 function undo() {
   takeAway()?.undo?.()
+  showWaiting()
 }
 
 /** While it is held its own time stands still, for a minute at most. Afterwards the rest of it runs. */

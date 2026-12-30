@@ -18,12 +18,13 @@ library.books = computed(() => books.value)
 
 const show = vi.fn<(message: string, options?: { undo?: () => void }) => void>()
 const keep = vi.fn()
+const offer = vi.fn()
 const onSaved = vi.fn()
 const form = shallowRef<{
   cancel: () => void
   readDraft: () => { isDirty: boolean; draft: ReturnType<typeof newDraft> }
 } | null>(null)
-const start = () => useBookForm({ uid: 'anna', form, show, keep, onSaved })
+const start = () => useBookForm({ uid: 'anna', form, show, keep, offer, onSaved })
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -92,7 +93,7 @@ describe('leaving', () => {
     open({ bookId: 'a' })
     leave(false, draft)
     expect(openForm.value).toBeUndefined()
-    expect(show).not.toHaveBeenCalled()
+    expect(offer).not.toHaveBeenCalled()
   })
 
   it('offers what she wrote back, for the same book', () => {
@@ -100,9 +101,7 @@ describe('leaving', () => {
     open()
     const newId = openForm.value?.newId
     leave(true, draft)
-    expect(show).toHaveBeenCalledWith(texts.messages.unsaved, expect.anything())
-    show.mock.calls[0]?.[1]?.undo?.()
-    expect(keep).toHaveBeenCalledWith({ uid: 'anna', bookId: undefined, newId, draft })
+    expect(offer).toHaveBeenCalledExactlyOnceWith({ uid: 'anna', bookId: undefined, newId, draft })
   })
 
   it('leaves the form that is open before it opens another, with a new key', () => {
@@ -111,7 +110,7 @@ describe('leaving', () => {
     const { key } = openForm.value ?? {}
     form.value = { cancel: () => leave(true, draft), readDraft: () => ({ isDirty: true, draft }) }
     open({ newId: 'b2' })
-    expect(show).toHaveBeenCalledWith(texts.messages.unsaved, expect.anything())
+    expect(offer).toHaveBeenCalledOnce()
     expect(openForm.value).toMatchObject({ newId: 'b2' })
     expect(openForm.value?.key).not.toBe(key)
   })
