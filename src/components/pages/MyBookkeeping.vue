@@ -1,0 +1,277 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useChosenYear } from '../../composables/useChosenYear'
+import { useToast } from '../../composables/useToast'
+import { useLibrary } from '../../data/library'
+import { countryBars, goalOf, statsOf, statYears } from '../../logic/stats'
+import { shownYear } from '../../logic/years'
+import { bookkeeping as texts } from '../../texts/bookkeeping'
+import { genreNames } from '../../texts/bookForm'
+import { errorText } from '../../texts/errorText'
+import { rating as ratingTexts } from '../../texts/rating'
+import ColumnChart from '../molecules/ColumnChart.vue'
+import EmptyState from '../molecules/EmptyState.vue'
+import GoalCard from '../molecules/GoalCard.vue'
+import RingChart from '../molecules/RingChart.vue'
+import YearPicker from '../molecules/YearPicker.vue'
+import PageLayout from '../templates/PageLayout.vue'
+
+const { books, goals, saveGoal, loaded } = useLibrary()
+const toast = useToast()
+const failed = ref(0)
+const chosen = useChosenYear()
+const today = new Date().toLocaleDateString('sv-SE')
+
+const years = computed(() => statYears(books.value, today))
+/** It opens on the newest year with a read book. */
+const year = computed({
+  get: () => (chosen.value !== null && years.value.includes(Number(chosen.value)) ? chosen.value : null) ?? fallback(),
+  set: (one) => (chosen.value = one),
+})
+const fallback = () => (chosen.value === 'all' ? 'all' : shownYear(books.value, null, today))
+
+const stats = computed(() => statsOf(books.value, year.value, genreNames))
+const best = computed(() => {
+  const all = statsOf(books.value, 'all', genreNames)
+  return Math.max(0, ...all.periods.map(({ count }) => count))
+})
+
+const figures = computed(() => {
+  const { pages, rating, allRead, reading } = stats.value
+  const stars =
+    rating === null
+      ? texts.figures.noRating
+      : rating.toLocaleString('da-DK', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const isAll = year.value === 'all'
+  return [
+    {
+      value: pages.toLocaleString('da-DK'),
+      about: year.value === 'all' ? texts.figures.pagesAll : texts.figures.pagesIn(year.value),
+    },
+    { value: stars, about: texts.figures.rating },
+    isAll
+      ? { value: best.value.toLocaleString('da-DK'), about: texts.figures.best }
+      : { value: allRead.toLocaleString('da-DK'), about: texts.figures.allRead },
+    { value: reading.toLocaleString('da-DK'), about: texts.figures.reading(reading) },
+  ]
+})
+
+const periods = computed(() =>
+  stats.value.periods.map(({ name, count }) => ({
+    name: year.value === 'all' ? name : (texts.months.short[Number(name) - 1] ?? name),
+    count,
+  })),
+)
+const genders = computed(() =>
+  stats.value.genders.map(({ name, count }) => ({ name: texts.genders.names[name] ?? name, count })),
+)
+const countries = computed(() => countryBars(stats.value.countries))
+const mostOfAGenre = computed(() => Math.max(1, ...stats.value.genres.map(({ count }) => count)))
+
+async function setGoal(goal: number) {
+  if (year.value === 'all') return
+  try {
+    await saveGoal(year.value, goal)
+  } catch (problem) {
+    // A new card, so the field does not keep a number that was not saved.
+    failed.value += 1
+    toast.show(errorText(problem))
+  }
+}
+</script>
+
+<template>
+  <PageLayout :title="texts.title">
+    <template v-if="loaded">
+      <EmptyState v-if="books.length === 0" :title="texts.empty.title" :message="texts.empty.message" />
+      <template v-else>
+        <YearPicker v-model="year" :years="years" />
+        <div class="figures" :class="{ 'with-goal': year !== 'all' }">
+          <GoalCard
+            v-if="year !== 'all'"
+            :key="failed"
+            class="goal"
+            :year="year"
+            :read="stats.read"
+            :goal="goalOf(goals, year)"
+            @change="setGoal"
+          />
+          <p v-for="figure in figures" :key="figure.about" class="panel figure">
+            <strong>{{ figure.value }}</strong> <span>{{ figure.about }}</span>
+          </p>
+        </div>
+
+        <div class="charts">
+          <section class="panel">
+            <h3>{{ year === 'all' ? texts.months.allTitle : texts.months.title(year) }}</h3>
+            <ColumnChart :columns="periods" />
+            <p v-if="stats.withoutMonth > 0" class="quiet">{{ texts.months.without(stats.withoutMonth) }}</p>
+          </section>
+          <section class="panel">
+            <h3>{{ texts.genders.title }}</h3>
+            <RingChart v-if="genders.length > 0" :parts="genders" />
+            <p v-else class="quiet">{{ texts.nothing }}</p>
+          </section>
+          <section class="panel">
+            <h3>{{ texts.genres }}</h3>
+            <ul v-if="stats.genres.length > 0" class="genres">
+              <li v-for="genre in stats.genres" :key="genre.name">
+                <span>{{ genre.name }}</span>
+                <i aria-hidden="true" :style="{ width: `${(genre.count / mostOfAGenre) * 100}%` }"></i>
+                <strong>{{ genre.count }}</strong>
+              </li>
+            </ul>
+            <p v-else class="quiet">{{ texts.nothing }}</p>
+          </section>
+        </div>
+
+        <div class="last">
+          <section class="panel">
+            <h3>{{ texts.countries }}</h3>
+            <ColumnChart v-if="countries.bars.length > 0" class="countries" :columns="countries.bars" />
+            <p v-else class="quiet">{{ texts.nothing }}</p>
+            <p v-if="countries.rest.length > 0" class="quiet">
+              {{ texts.otherCountries }}
+              {{ countries.rest.map(({ name, count }) => texts.columnValue(name, count)).join(', ') }}
+            </p>
+          </section>
+          <section class="panel">
+            <h3>{{ texts.top }}</h3>
+            <ol v-if="stats.top.length > 0" class="top">
+              <li v-for="book in stats.top" :key="book.id">
+                <span
+                  >{{ book.title }} <small v-if="book.author">· {{ book.author }}</small></span
+                >
+                <span class="stars" role="img" :aria-label="ratingTexts.outOfFive(book.rating ?? 0)">
+                  {{ '★'.repeat(book.rating ?? 0) }}
+                </span>
+              </li>
+            </ol>
+            <p v-else class="quiet">{{ texts.nothing }}</p>
+          </section>
+        </div>
+      </template>
+    </template>
+  </PageLayout>
+</template>
+
+<style scoped>
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
+}
+
+.goal {
+  grid-column: 1 / -1;
+}
+
+.panel {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-18) var(--space-20);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.figure strong {
+  display: block;
+  font: var(--text-number-large);
+  overflow-wrap: anywhere;
+}
+
+.figure span,
+.quiet {
+  color: var(--muted);
+  font: var(--text-small);
+}
+
+.charts,
+.last {
+  display: grid;
+  gap: var(--space-16);
+  margin-bottom: var(--space-16);
+}
+
+h3 {
+  margin: 0 0 var(--space-16);
+  font: var(--text-panel-title);
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.genres li {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) 1fr 2em;
+  align-items: center;
+  gap: var(--space-10);
+  min-height: 36px;
+}
+
+.genres i {
+  display: block;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--plum-line);
+}
+
+.genres strong {
+  text-align: right;
+}
+
+.countries {
+  --column-color: var(--plum-line);
+}
+
+.top li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-10) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.top li:last-child {
+  border-bottom: 0;
+}
+
+small {
+  color: var(--muted);
+}
+
+.stars {
+  flex: none;
+  color: var(--selected);
+}
+
+@media (min-width: 700px) {
+  .figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Three rows: the figures, then months, gender and genres, then countries and the best. */
+@media (min-width: 1100px) {
+  .figures.with-goal {
+    grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
+  }
+
+  .with-goal .goal {
+    grid-column: auto;
+  }
+
+  .charts {
+    grid-template-columns: 1.7fr 1fr 1.35fr;
+  }
+
+  .last {
+    grid-template-columns: 1.1fr 1fr;
+  }
+}
+</style>

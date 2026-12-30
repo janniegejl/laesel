@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useBackCloses } from '../../composables/useBackCloses'
 import { useBookDeletion } from '../../composables/useBookDeletion'
 import { useBookForm } from '../../composables/useBookForm'
+import { useChosenYear } from '../../composables/useChosenYear'
 import { useCloseWarning } from '../../composables/useCloseWarning'
 import { useKeptDrafts, type KeptDraft } from '../../composables/useKeptDrafts'
 import { useSortOrder } from '../../composables/useSortOrder'
@@ -46,7 +47,13 @@ lookAtClock()
 onMounted(() => document.addEventListener('visibilitychange', lookAtClock))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookAtClock))
 
-const choice = ref({ ...START })
+/** The year follows her to Bogholderi and Æselører. */
+const chosenYear = useChosenYear()
+const choice = ref({ ...START, year: chosenYear.value })
+watch(
+  () => choice.value.year,
+  (chosen) => (chosenYear.value = chosen),
+)
 const order = useSortOrder()
 const view = computed(() =>
   shelfView(books.value, choice.value, { order: order.value, today: today.value, genreNames }),

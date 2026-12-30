@@ -12,6 +12,8 @@ export type AppErrorCode =
   | 'library-stopped'
   | 'signed-out'
   | 'invalid-book'
+  | 'invalid-dog-ear'
+  | 'invalid-goal'
   | 'book-not-found'
   | 'book-unreadable'
   | 'other-account'
