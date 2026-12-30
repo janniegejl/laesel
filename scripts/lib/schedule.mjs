@@ -1,8 +1,8 @@
 // Runs steps at the same time without using more than a fixed share of the machine.
 
 /**
- * Each step is { name, weight, needs }. A step starts when the steps in `needs` are done and
- * there is room for its weight. `work(step, results)` must not throw. Returns a Map by name.
+ * Each step is { name, weight, needs, after }. A step starts when the steps in `needs` are done, and
+ * those in `after` that are here at all, and there is room for its weight. `work(step, results)` must not throw. Returns a Map by name.
  */
 export async function schedule(steps, limit, work) {
   const results = new Map()
@@ -10,7 +10,8 @@ export async function schedule(steps, limit, work) {
   const running = new Map()
   let used = 0
 
-  const isReady = (step) => (step.needs ?? []).every((name) => results.has(name))
+  const isHere = (name) => steps.some((step) => step.name === name)
+  const isReady = ({ needs = [], after = [] }) => [...needs, ...after.filter(isHere)].every((name) => results.has(name))
   const weightOf = (step) => Math.min(step.weight ?? 1, limit)
   const start = (step) => {
     waiting.splice(waiting.indexOf(step), 1)

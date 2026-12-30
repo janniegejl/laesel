@@ -92,7 +92,7 @@ async function runStep(step, results, context) {
 }
 
 async function findProblems(step, results, context) {
-  const red = step.needs?.find((name) => results.get(name).status === RED)
+  const red = [...(step.needs ?? []), ...(step.after ?? [])].find((name) => results.get(name)?.status === RED)
   if (red) return { status: RED, findings: [{ message: `Kunne ikke køre, fordi "${red}" er rød. Ret den først.` }] }
 
   const folderFindings = checkFolders(step)

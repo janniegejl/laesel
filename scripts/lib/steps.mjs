@@ -24,7 +24,8 @@ const module = (name) => async () => {
 
 /**
  * weight: roughly how many processor cores the step keeps busy.
- * needs: steps that must be green first.
+ * needs: steps that must be green first. They run even when only this one is asked for.
+ * after: the same, but only when they run anyway.
  * folders: what the step looks at. See NOT_CREATED_YET in step-tools.mjs.
  */
 export const STEPS = [
@@ -44,8 +45,8 @@ export const STEPS = [
   { name: 'format', label: 'Opsætning af koden', run: format },
   { name: 'build', label: 'Bygning af appen', run: build },
   { name: 'build-output', label: 'Den byggede app', needs: ['build'], run: module('build-output') },
-  // It waits for the tests, since they use the same emulators.
-  { name: 'browser', label: 'Browsertests', weight: 2, needs: ['tests'], folders: ['tests/browser'], run: browser },
+  // The tests use the same emulators.
+  { name: 'browser', label: 'Browsertests', weight: 2, after: ['tests'], folders: ['tests/browser'], run: browser },
   {
     name: 'harness',
     label: 'Claudes opsætning',

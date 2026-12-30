@@ -5,6 +5,7 @@ import { byCode } from '../../scripts/lib/files.mjs'
 import { checkProgramFingerprint, fingerprint } from '../../scripts/lib/fingerprint.mjs'
 import { runCommand } from '../../scripts/lib/run-command.mjs'
 import { schedule } from '../../scripts/lib/schedule.mjs'
+import { STEPS } from '../../scripts/lib/steps.mjs'
 import {
   createCheckedProject,
   createProject,
@@ -356,6 +357,23 @@ describe.concurrent('running tests', () => {
     expect(stdout).toMatch(/Langsomste tests:\n.*works \(tests\/a\.test\.js\)/)
   })
 
+  it('runs only what a change can affect on main too, as soon as something is changed there', async () => {
+    const root = createTested(passing)
+    write(root, 'tests/b.test.js', passing.replace('works', 'is new'))
+    const added = await runTests(root)
+    expect(added.stdout).toContain('Kun tests, som ændringerne')
+    expect(added.stdout).toContain('is new (tests/b.test.js)')
+    expect(added.stdout).not.toContain('works (tests/a.test.js)')
+
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'test')
+    write(root, 'tests/a.test.js', `${passing}\n`)
+    git(root, 'add', '.')
+    const staged = await runTests(root)
+    expect(staged.stdout).toContain('works (tests/a.test.js)')
+    expect(staged.stdout).not.toContain('is new (tests/b.test.js)')
+  })
+
   it('runs everything when there is no main, and does not claim to know what has changed', async () => {
     const root = createTested(passing)
     git(root, 'branch', '-m', 'main', 'work/other')
@@ -446,6 +464,69 @@ describe.concurrent('running tests', () => {
     const { status, stdout } = await runTests(createTested(test))
     expect(status).toBe(1)
     expect(stdout).toContain(message)
+  })
+})
+
+describe.concurrent('what a red test says', () => {
+  const config = "export default { test: { projects: [{ test: { name: 'unit', include: ['tests/*.test.js'] } }] } }\n"
+  const page = `<form>\n${'  <div class="field"><label>Titel</label></div>\n'.repeat(300)}</form>`
+
+  async function outputOf(files: Record<string, string>) {
+    const root = createCheckedProject({ 'vitest.config.mjs': config, 'src/data/a.js': '', ...files })
+    const { stdout } = await run(root, ['scripts/check.mjs', '--quick', '--only=tests'])
+    const saved = join(root, '.cache', 'red-tests.txt')
+    return { root, stdout, saved: existsSync(saved) ? readFileSync(saved, 'utf8') : '' }
+  }
+
+  it('is short, says where, and leaves the page out, which is in a file', async () => {
+    const { root, stdout, saved } = await outputOf({
+      'tests/a.test.js': `import { it } from 'vitest'
+        import { mount } from '@vue/test-utils/nowhere'\n`,
+      'tests/b.test.js': `import { expect, it } from 'vitest'
+        const page = ${JSON.stringify(page)}
+        it('finds', () => { throw new Error('Unable to get [id=""] within: ' + page) })
+        it('compares', () => { expect(page.replaceAll('\\n', '')).toBe('') })
+        it('is long', () => { throw new Error('a line\\n'.repeat(500)) })\n`,
+    })
+    expect(stdout).toContain('Unable to get [id=""] within: (siden er udeladt)')
+    expect(stdout).not.toContain('</label></div>')
+    expect(stdout.match(/tests\/b\.test\.js:\d+:\d+/g)).toHaveLength(3)
+    expect(stdout).not.toContain(root)
+    expect(stdout).not.toMatch(/at .*(node_modules|node:|<anonymous>)/)
+    expect(stdout).toContain('Testfilen kunne ikke køre')
+    expect(Math.max(...stdout.split('\n').map((line) => line.length))).toBeLessThan(220)
+    const blocks = stdout.split('fejler.').slice(1)
+    expect(Math.max(...blocks.map((block) => block.split('    tests/')[0]?.split('\n').length ?? 0))).toBeLessThan(18)
+    expect(stdout).toContain('Hele teksten: .cache/red-tests.txt')
+    expect(saved).toContain(page)
+    expect(saved).toContain('node_modules')
+  })
+
+  it('is under 2 kB for one error', async () => {
+    const { stdout } = await outputOf({
+      'tests/a.test.js': `import { it } from 'vitest'
+        it('finds', () => { throw new Error('Unable to get [id=""] within: ' + ${JSON.stringify(page)}) })\n`,
+    })
+    expect(stdout).toContain('Testen "finds" fejler.')
+    expect(Buffer.byteLength(stdout)).toBeLessThan(2000)
+  })
+
+  it('explains the first few, and only names the rest', async () => {
+    const { stdout, saved } = await outputOf({
+      'tests/a.test.js': `import { it } from 'vitest'
+        it.each([1, 2, 3, 4, 5, 6, 7, 8])('number %i', (n) => { throw new Error('broken ' + n) })\n`,
+    })
+    expect(stdout.match(/at .*tests\/a\.test\.js/g)).toHaveLength(5)
+    expect(stdout).toContain('Testen "number 8" fejler. Error: broken 8')
+    expect(saved).toContain('broken 8')
+  })
+
+  it('goes away with the file when the tests are green again', async () => {
+    const { root, saved } = await outputOf({ 'tests/a.test.js': '' })
+    expect(saved).not.toBe('')
+    write(root, 'tests/a.test.js', "import { it } from 'vitest'\nit('works', () => {})\n")
+    expect((await runSteps(root, 'tests')).status).toBe(0)
+    expect(existsSync(join(root, '.cache', 'red-tests.txt'))).toBe(false)
   })
 })
 
@@ -572,7 +653,7 @@ describe('the step format', () => {
     const { status, step } = await runSteps(root, 'format')
     expect([status, step.findings]).toEqual([
       1,
-      [{ file: 'src/a.ts', message: expect.stringContaining('npm run format') as string }],
+      [{ file: 'src/a.ts', message: expect.stringContaining('npx prettier --write src/a.ts') as string }],
     ])
     write(root, 'src/a.ts', 'const = {\n')
     expect((await runSteps(root, 'format')).messages).toContain('Prettier kunne ikke køre')
@@ -580,6 +661,26 @@ describe('the step format', () => {
 })
 
 describe('the step browser', () => {
+  const twoSteps = (outcome: string) => `const step = (findings) => async () => ({ findings })
+    export const STEPS = [
+      { name: 'tests', label: 'Tests', run: step(${outcome}) },
+      { name: 'browser', label: 'Browser', after: ['tests'], run: step([]) },
+    ]\n`
+
+  it('runs alone when it is asked for alone, and otherwise not after red tests', async () => {
+    const root = createCheckedProject()
+    write(root, 'scripts/lib/steps.mjs', twoSteps("[{ message: 'red' }]"))
+    const alone = await runSteps(root, 'browser')
+    expect([alone.status, alone.report.steps.map(({ name }) => name)]).toEqual([0, ['browser']])
+    const both = await runSteps(root, 'tests,browser')
+    expect(both.report.steps.map(({ status }) => status)).toEqual(['rød', 'rød'])
+    expect(both.messages).toContain('fordi "tests" er rød')
+  })
+
+  it('has that order in the project', () => {
+    expect(STEPS.find(({ name }) => name === 'browser')).toMatchObject({ after: ['tests'] })
+  })
+
   it('serves a build of its own, made for the emulators, and leaves the one for users alone', async () => {
     const root = createCheckedProject(
       {
@@ -695,6 +796,20 @@ describe('schedule', () => {
     expect(most).toBe(3)
     expect(order).toHaveLength(5)
     expect(order.indexOf('last')).toBeGreaterThan(order.indexOf('heavy'))
+  })
+
+  it('starts a step after another only when both are there', async () => {
+    const order: string[] = []
+    const work = async ({ name, wait = 0 }: { name: string; wait?: number }) => {
+      await new Promise((done) => {
+        setTimeout(done, wait)
+      })
+      order.push(name)
+    }
+    const later = { name: 'later', after: ['earlier'] }
+    await schedule([later, { name: 'earlier', wait: 20 }], 3, work)
+    await schedule([later], 3, work)
+    expect(order).toEqual(['earlier', 'later', 'later'])
   })
 
   it('refuses a step that needs something unknown', async () => {

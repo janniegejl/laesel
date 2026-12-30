@@ -2,14 +2,14 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { stripVTControlCharacters } from 'node:util'
 import { checkProgramFingerprint, isCheckProgram, readProof, removeProof, writeProof } from './fingerprint.mjs'
 import { git } from './files.mjs'
 import { isTestHostingCurrent } from '../make-test-hosting.mjs'
+import { shortenDetails } from './red-tests.mjs'
 import { failed, isNotCreatedYet, localPath, node, root, withTemporaryFolder } from './step-tools.mjs'
 
 const FIVE_MINUTES = 300_000
-/** Tests in these folders run in the project "emulator" in vitest.config.ts. */
+/** Tests in these folders run in the projects "emulator" and "emulator-alone" in vitest.config.ts. */
 export const EMULATOR_TESTS = ['tests/rules', 'tests/security', 'tests/emulator']
 
 const vitest = (projects, workers, args) => [
@@ -49,7 +49,12 @@ export async function format() {
   if (result.problem || result.code > 1 || (!result.ok && files.length === 0)) {
     return { findings: [failed('.prettierrc.json', 'Prettier kunne ikke køre.', result)] }
   }
-  return { findings: files.map((file) => ({ file, message: 'Filen er ikke sat rigtigt op. Kør: npm run format' })) }
+  return {
+    findings: files.map((file) => ({
+      file,
+      message: `Filen er ikke sat rigtigt op. Kør: npx prettier --write ${file}`,
+    })),
+  }
 }
 
 export async function lint() {
@@ -76,7 +81,10 @@ async function changedSinceMain() {
   const hash = (name) => git(root, 'rev-parse', '--verify', '--quiet', name).catch(() => undefined)
   const [main, head] = await Promise.all([hash('refs/heads/main'), hash('HEAD')])
   if (!main) return { args: [], note: 'Alle tests er kørt, fordi branchen main ikke findes her.' }
-  if (main === head) return { args: [], note: 'Alle tests er kørt, fordi du står på main.' }
+  // Work that is not on a branch yet is also only a few files.
+  if (main === head && !(await git(root, 'status', '--porcelain'))) {
+    return { args: [], note: 'Alle tests er kørt, fordi du står på main uden ændringer.' }
+  }
   // Vitest cannot tell which tests used a file that is gone.
   const gone = await git(root, 'diff', '--name-only', '--no-renames', '--diff-filter=D', 'main')
   if (gone) return { args: [], note: 'Alle tests er kørt, fordi der er slettet eller flyttet filer.' }
@@ -102,15 +110,19 @@ export async function tests({ quick, workers }) {
   if (!quick) return allTests(workers)
   const { args, note } = await changedSinceMain()
   const command = vitest(['unit', 'components'], workers, args)
-  const report = await runVitest(command, { mayBeEmpty: args.includes('--changed') })
-  return { ...report, notes: [note, ...(await checkProgramNote())] }
+  const report = await runVitest('tests', command, { mayBeEmpty: args.includes('--changed') })
+  return { ...report, notes: [...report.notes, note, ...(await checkProgramNote())] }
 }
 
 /** One run for all of them, so the coverage also counts what only the tests with emulators reach. */
 async function allTests(workers) {
   const folders = EMULATOR_TESTS.filter((folder) => existsSync(join(root, folder)))
-  const command = vitest(['unit', 'components', ...(folders.length > 0 ? ['emulator'] : [])], workers, ['--coverage'])
-  const report = await runVitest(folders.length > 0 ? withEmulators('auth,firestore', command) : command)
+  const command = vitest(
+    ['unit', 'components', ...(folders.length > 0 ? ['emulator', 'emulator-alone'] : [])],
+    workers,
+    ['--coverage'],
+  )
+  const report = await runVitest('tests', folders.length > 0 ? withEmulators('auth,firestore', command) : command)
   // Among the other tests nobody would notice that these did not run.
   const isSilent = (folder) => !report.tests.some(({ file }) => file.startsWith(`${folder}/`))
   const silent = report.tests ? folders.filter(isSilent) : []
@@ -121,7 +133,7 @@ async function allTests(workers) {
       ...report.findings,
       ...silent.map((file) => ({ file, message: 'Der blev ikke kørt nogen tests i mappen.' })),
     ],
-    notes: missing.length > 0 ? [`Findes ikke endnu: ${missing.join(', ')}.`] : [],
+    notes: [...report.notes, ...(missing.length > 0 ? [`Findes ikke endnu: ${missing.join(', ')}.`] : [])],
   }
 }
 
@@ -140,26 +152,35 @@ export async function scripts({ workers, mayReuse }) {
     return { findings: [], skipped: true, notes: [`${reason} Kør dem alligevel: npm run check -- --all`] }
   }
   await removeProof(SCRIPTS_PROOF)
-  const report = await runVitest(vitest(['scripts'], workers, []))
+  const report = await runVitest('scripts', vitest(['scripts'], workers, []))
   if (report.findings.length === 0 && before === (await checkProgramFingerprint())) {
     await writeProof(SCRIPTS_PROOF, { fingerprint: before })
   }
   return report
 }
 
-/** Runs a command from vitest() and reads its report. */
-async function runVitest(command, { mayBeEmpty = false } = {}) {
-  return withTemporaryFolder(async (folder) => {
+/** For tests that never began, or ended wrong. The reason is the last a program said. */
+const stopped = (file, message, { problem, stderr, stdout }) => ({
+  file,
+  message,
+  details: [stderr.trim() || stdout.trim(), problem].filter(Boolean).join('\n'),
+  isEnd: true,
+})
+
+/** Runs a command from vitest() and reads its report. `name` is that of the step. */
+async function runVitest(name, command, { mayBeEmpty = false } = {}) {
+  const report = await withTemporaryFolder(async (folder) => {
     const file = join(folder, 'tests.json')
     const output = ['--reporter=json', `--outputFile=${file}`]
     const result = await node([...command, ...output], { timeout: FIVE_MINUTES })
-    const report = await readFile(file, 'utf8').then(JSON.parse, () => undefined)
-    if (!report) {
+    const answer = await readFile(file, 'utf8').then(JSON.parse, () => undefined)
+    if (!answer) {
       const nothingToRun = mayBeEmpty && result.ok
-      return { findings: nothingToRun ? [] : [failed('tests', 'Testene kunne ikke køre.', result)] }
+      return { findings: nothingToRun ? [] : [stopped('tests', 'Testene kunne ikke køre.', result)] }
     }
-    return readReport(report, result, mayBeEmpty)
+    return readReport(answer, result, mayBeEmpty)
   })
+  return shortenDetails(name, report)
 }
 
 function readReport(report, result, mayBeEmpty) {
@@ -170,19 +191,18 @@ function readReport(report, result, mayBeEmpty) {
     .filter(({ status }) => status !== 'passed')
     .map(({ status, file, fullName, failureMessages }) => ({
       file,
-      message:
-        status === 'failed'
-          ? `Testen "${fullName}" fejler.\n${(failureMessages?.[0] ?? '').split('\n').slice(0, 8).join('\n')}`
-          : `Testen "${fullName}" blev ikke kørt (${status}).`,
+      ...(status === 'failed'
+        ? { message: `Testen "${fullName}" fejler.`, details: failureMessages?.[0] ?? '' }
+        : { message: `Testen "${fullName}" blev ikke kørt (${status}).` }),
     }))
   for (const { name, status, assertionResults, message } of report.testResults) {
     if (status !== 'passed' && assertionResults.every((test) => test.status === 'passed')) {
-      findings.push({ file: localPath(name), message: `Testfilen kunne ikke køre.\n${message}` })
+      findings.push({ file: localPath(name), message: 'Testfilen kunne ikke køre.', details: message })
     }
   }
   if (all.length === 0 && !mayBeEmpty) findings.push({ file: 'tests', message: 'Der blev ikke kørt nogen tests.' })
   if (!result.ok && findings.length === 0) {
-    findings.push(failed('tests', 'Testene lykkedes, men kørslen fejlede. Det kan være for lav dækning.', result))
+    findings.push(stopped('tests', 'Testene lykkedes, men kørslen fejlede. Det kan være for lav dækning.', result))
   }
   return { findings, tests: all.map(({ file, fullName, duration }) => ({ file, name: fullName, ms: duration ?? 0 })) }
 }
@@ -200,7 +220,7 @@ export async function browser() {
   const result = await node(withEmulators('auth,firestore,hosting', [...command, ...options]), {
     timeout: FIVE_MINUTES,
   })
-  return readBrowserReport(result)
+  return shortenDetails('browser', readBrowserReport(result))
 }
 
 const testsIn = ({ file, specs = [], suites = [] }) => [
@@ -208,8 +228,7 @@ const testsIn = ({ file, specs = [], suites = [] }) => [
   ...suites.flatMap(testsIn),
 ]
 
-const explain = (errors) =>
-  errors.map(({ message }) => stripVTControlCharacters(message).split('\n').slice(0, 15).join('\n')).join('\n')
+const textOf = (errors) => errors.map(({ message }) => message).join('\n')
 
 function readBrowserReport(result) {
   // Without a report the tests never began, and what the programs said is the best explanation there is.
@@ -224,13 +243,18 @@ function readBrowserReport(result) {
     .filter(({ status }) => status !== 'passed')
     .map(({ file, name, status, errors }) => ({
       file,
-      message: `Browsertesten "${name}" fejler (${status}).\n${explain(errors)}`,
+      message: `Browsertesten "${name}" fejler (${status}).`,
+      details: textOf(errors),
     }))
   if (report.errors.length > 0) {
-    findings.push({ file: 'tests/browser', message: `Browsertestene kunne ikke køre.\n${explain(report.errors)}` })
+    findings.push({
+      file: 'tests/browser',
+      message: 'Browsertestene kunne ikke køre.',
+      details: textOf(report.errors),
+    })
   }
   if (findings.length === 0 && (!result.ok || all.length === 0)) {
-    findings.push(failed('tests/browser', 'Browsertestene kunne ikke køre.', result))
+    findings.push(stopped('tests/browser', 'Browsertestene kunne ikke køre.', result))
   }
   return { findings, tests: all.map(({ file, name, duration }) => ({ file, name, ms: duration })) }
 }
