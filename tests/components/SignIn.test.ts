@@ -13,6 +13,7 @@ const on = vi.hoisted(() => ({ signInProviders: ['google', 'apple'] }))
 vi.mock('../../src/data/environment', () => ({
   environment: 'qa',
   appVersion: VERSION,
+  isFeatureOn: () => true,
   get signInProviders() {
     return on.signInProviders
   },

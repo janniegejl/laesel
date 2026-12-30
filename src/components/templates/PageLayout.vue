@@ -9,13 +9,15 @@ import { useRoomBelow } from '../../composables/useRoomBelow'
 import { useSafeExit } from '../../composables/useSafeExit'
 import { useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
-import { appVersion, environment } from '../../data/environment'
+import { appVersion, environment, isFeatureOn } from '../../data/environment'
 import { interruptedDeletionOf } from '../../data/interruptedDeletions'
 import { useLibrary, type RefusedChange } from '../../data/library'
-import { ACCOUNT, HOME } from '../../logic/signInPath'
+import { ACCOUNT, BOOKKEEPING, DOG_EARS, HOME } from '../../logic/signInPath'
 import { account } from '../../texts/account'
 import { auth } from '../../texts/auth'
 import { bookshelf } from '../../texts/bookshelf'
+import { bookkeeping as bookkeepingTexts } from '../../texts/bookkeeping'
+import { dogEars as dogEarTexts } from '../../texts/dogEars'
 import { errors } from '../../texts/errors'
 import { errorText } from '../../texts/errorText'
 import { layout as texts } from '../../texts/layout'
@@ -44,7 +46,11 @@ const props = defineProps<{
 const emit = defineEmits<{ restart: [] }>()
 
 /** Only the pages that exist. A new one gets its line here. */
-const PAGES = [{ label: bookshelf.menu.bookshelf, to: HOME }]
+const PAGES = [
+  { label: bookshelf.menu.bookshelf, to: HOME },
+  ...(isFeatureOn('bookkeeping') ? [{ label: bookkeepingTexts.title, to: BOOKKEEPING }] : []),
+  ...(isFeatureOn('dogEars') ? [{ label: dogEarTexts.title, to: DOG_EARS }] : []),
+]
 const MS_BEFORE_NOT_SAVED = 2000
 
 const route = useRoute()
