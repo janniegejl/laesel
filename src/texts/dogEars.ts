@@ -38,6 +38,10 @@ export const dogEars = {
     keep: 'Behold',
     delete: 'Ja, slet',
   },
+  refused: {
+    title: 'Smid teksten væk?',
+    message: 'Den blev ikke gemt, og den findes kun her.',
+  },
   deleted: 'Æseløret er slettet.',
   saved: 'Æseløret er foldet.',
   updated: 'Æseløret er gemt.',

@@ -6,7 +6,7 @@ import { bookshelf } from '../../src/texts/bookshelf'
 import { common } from '../../src/texts/common'
 import { dogEars as texts } from '../../src/texts/dogEars'
 import { anna, user } from './fakeAuth'
-import { calls, ears, startWith } from './fakeLibrary'
+import { calls, ears, refusedEars, startWith } from './fakeLibrary'
 import { errorsOn, fill, press, settle, submit, valueOf } from './user'
 
 vi.mock('../../src/data/auth', () => import('./fakeAuth'))
@@ -108,5 +108,45 @@ describe('deleting a dog-ear', () => {
     await press(app, bookshelf.undo)
 
     expect(ears.value).toStrictEqual([quote])
+  })
+})
+
+describe('text that is not saved', () => {
+  it('is kept when she closes a dog-ear she was changing', async () => {
+    ears.value = [quote]
+    await settle()
+    await press(app, texts.edit('Haven'))
+    await fill(app, texts.form.text.quote, 'Vandet løb.')
+    await press(app, common.back)
+    await press(app, texts.edit('Haven'))
+
+    expect(valueOf(app, texts.form.text.quote)).toBe('Vandet løb.')
+  })
+
+  it('is still there when she has been on another page', async () => {
+    await press(app, texts.fold)
+    await fill(app, texts.form.text.quote, 'Halvt skrevet')
+    await press(app, common.back)
+    await router.replace('/')
+    await settle()
+    await router.replace('/dog-ears')
+    await settle()
+    await press(app, texts.fold)
+
+    expect(valueOf(app, texts.form.text.quote)).toBe('Halvt skrevet')
+  })
+
+  it('is opened again when the server refused it, and can be let go', async () => {
+    refusedEars.value = [quote]
+    await settle()
+    expect(valueOf(app, texts.form.text.quote)).toBe(quote.text)
+
+    vi.useFakeTimers({ toFake: ['performance'] })
+    await press(app, common.back)
+    vi.advanceTimersByTime(1000)
+    await press(app, texts.confirm.delete)
+
+    expect(refusedEars.value).toEqual([])
+    expect(calls.saveDogEar).not.toHaveBeenCalled()
   })
 })

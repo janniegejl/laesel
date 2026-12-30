@@ -532,6 +532,13 @@ describe('a dog-ear', () => {
     await saveDogEar(gardenNote)
     await eventually(async () => expect(await onServer(uid, 'dogEars/garden-note')).toStrictEqual(gardenNote))
 
+    // Only what she changed is sent, so a text written elsewhere since she opened it survives.
+    await saveDogEar({ ...gardenNote, text: 'Nyere tekst.' })
+    await saveDogEar({ ...gardenNote, isFavorite: true }, gardenNote)
+    await eventually(async () =>
+      expect(await onServer(uid, 'dogEars/garden-note')).toMatchObject({ text: 'Nyere tekst.', isFavorite: true }),
+    )
+
     await deleteDogEar(gardenNote.id)
     await eventually(async () => expect(await onServer(uid, 'dogEars/garden-note')).toBeUndefined())
   })

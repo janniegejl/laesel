@@ -9,6 +9,7 @@ import { user } from './fakeAuth'
 /** What the server has. A test changes it as another device would. */
 export const stored = shallowRef<StoredBook[]>([])
 export const ears = shallowRef<DogEar[]>([])
+export const refusedEars = shallowRef<DogEar[]>([])
 /** Deleted here, and can still be brought back. */
 export const hidden = shallowRef<string[]>([])
 export const loaded = ref(true)
@@ -48,7 +49,10 @@ export const calls = {
 export const useLibrary = (): UseLibrary => ({
   books: computed(() => stored.value.filter(({ id }) => !hidden.value.includes(id))),
   dogEars: computed(() => ears.value),
-  refusedDogEars: computed(() => []),
+  refusedDogEars: computed(() => refusedEars.value),
+  forgetRefusedDogEar: (id) => {
+    refusedEars.value = refusedEars.value.filter((other) => other.id !== id)
+  },
   loaded: computed(() => loaded.value),
   error: computed(() => problems.value),
   hasUnsavedChanges: computed(() => isUnsaved.value),
@@ -64,6 +68,7 @@ export const useLibrary = (): UseLibrary => ({
 export function startWith(books: StoredBook[]) {
   stored.value = books
   ears.value = []
+  refusedEars.value = []
   hidden.value = []
   loaded.value = true
   problems.value = null

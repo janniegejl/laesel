@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useBackCloses } from '../../composables/useBackCloses'
 import { useCloseWarning } from '../../composables/useCloseWarning'
+import { useKeptDrafts } from '../../composables/useKeptDrafts'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { useLibrary } from '../../data/library'
@@ -21,7 +22,8 @@ import PageLayout from '../templates/PageLayout.vue'
 
 const { user } = useAuth()
 const uid = user.value?.uid ?? ''
-const { books, dogEars, loaded, saveDogEar, deleteDogEar, refusedDogEars } = useLibrary()
+const { books, dogEars, loaded, saveDogEar, deleteDogEar, refusedDogEars, forgetRefusedDogEar } = useLibrary()
+const { keepDogEar, keptDogEar, dropDogEar } = useKeptDrafts()
 const toast = useToast()
 
 const titles = computed(() => new Map(books.value.map(({ id, title }) => [id, title])))
@@ -55,11 +57,9 @@ const groups = computed(() =>
 )
 const isEmpty = computed(() => groups.value.length === 0)
 
-/** The dog-ear that is open. Without `saved` it is a new one. */
-const open = shallowRef<{ saved?: DogEar }>()
+/** The dog-ear that is open. Without `saved` it is a new one. A refused one was never taken by the server. */
+const open = shallowRef<{ saved?: DogEar; isRefused?: boolean }>()
 const draft = ref<DogEarDraft>({ ...EMPTY_DRAFT })
-/** What she left without saving, by user, for as long as the tab is open. */
-const kept = new Map<string, DogEarDraft>()
 const isSaved = ref(false)
 const isDirty = () => {
   const before = open.value?.saved ? draftOf(open.value.saved) : EMPTY_DRAFT
@@ -67,17 +67,33 @@ const isDirty = () => {
 }
 
 function fold() {
+  isSaved.value = false
   open.value = {}
-  draft.value = { ...(kept.get(uid) ?? EMPTY_DRAFT) }
+  draft.value = { ...(keptDogEar(uid, '') ?? EMPTY_DRAFT) }
 }
 function edit(saved: DogEar) {
+  isSaved.value = false
   open.value = { saved }
-  draft.value = draftOf(saved)
+  draft.value = { ...(keptDogEar(uid, saved.id) ?? draftOf(saved)) }
 }
+/** What she has not saved stays for as long as the tab is open. */
+function keepText() {
+  if (!open.value || open.value.isRefused || isSaved.value) return
+  const id = open.value.saved?.id ?? ''
+  if (isDirty()) keepDogEar(uid, id, draft.value)
+  else dropDogEar(uid, id)
+}
+/** The refused text that she is asked about, before it is thrown away. */
+const toForget = ref('')
 function close() {
-  if (open.value && !open.value.saved && !isSaved.value) kept.set(uid, draft.value)
+  if (open.value?.isRefused && !isSaved.value) toForget.value = open.value.saved?.id ?? ''
+  keepText()
   open.value = undefined
   isSaved.value = false
+}
+function forget() {
+  forgetRefusedDogEar(toForget.value)
+  toForget.value = ''
 }
 useBackCloses(() => open.value !== undefined, close)
 useCloseWarning(() => open.value !== undefined && isDirty())
@@ -88,6 +104,7 @@ const CLOSE_MS = 750
 let closing = 0
 let fading = 0
 onBeforeUnmount(() => {
+  keepText()
   clearTimeout(closing)
   clearTimeout(fading)
 })
@@ -102,15 +119,16 @@ async function save() {
   const written = toDogEar(draft.value, saved?.id ?? createId(), saved?.addedAt ?? Date.now())
   const dogEar: DogEar = { ...others, ...written }
   try {
-    await saveDogEar(dogEar)
+    await saveDogEar(dogEar, current.isRefused ? undefined : saved)
   } catch (problem) {
     toast.show(errorText(problem))
     return
   }
-  if (!saved) kept.delete(uid)
+  dropDogEar(uid, saved?.id ?? '')
   isSaved.value = true
   closing = window.setTimeout(() => {
-    close()
+    // She can have gone back and opened another one in the meantime.
+    if (open.value === current) close()
     toast.show(saved ? texts.updated : texts.saved)
     if (saved) return
     newId.value = dogEar.id
@@ -119,12 +137,15 @@ async function save() {
   }, CLOSE_MS)
 }
 
-/** What the server refused is opened again, so nothing she wrote is lost. */
+/** What the server refused is opened again, so nothing she wrote is lost. Each one once while she is on the page. */
+const offered = new Set<DogEar>()
 watch(
-  () => refusedDogEars.value.at(-1),
-  (refused) => {
-    if (!refused || open.value) return
-    open.value = {}
+  () => [open.value === undefined && toForget.value === '', refusedDogEars.value] as const,
+  ([isFree, list]) => {
+    const refused = list.find((one) => !offered.has(one))
+    if (!isFree || !refused) return
+    offered.add(refused)
+    open.value = { saved: refused, isRefused: true }
     draft.value = draftOf(refused)
   },
   { immediate: true },
@@ -137,6 +158,7 @@ async function remove() {
   if (!gone) return
   try {
     await deleteDogEar(gone.id)
+    dropDogEar(uid, gone.id)
     toast.show(texts.deleted, {
       seconds: SECONDS_AFTER_DELETING,
       undo: () => void saveDogEar(gone).catch((problem: unknown) => toast.show(errorText(problem))),
@@ -148,7 +170,7 @@ async function remove() {
 
 async function toggleFavorite(dogEar: DogEar) {
   try {
-    await saveDogEar({ ...dogEar, isFavorite: !dogEar.isFavorite })
+    await saveDogEar({ ...dogEar, isFavorite: !dogEar.isFavorite }, dogEar)
   } catch (problem) {
     toast.show(errorText(problem))
   }
@@ -214,6 +236,16 @@ async function toggleFavorite(dogEar: DogEar) {
       prominent="cancel"
       @cancel="toRemove = undefined"
       @confirm="remove"
+    />
+    <ConfirmDialog
+      v-if="toForget"
+      :title="texts.refused.title"
+      :message="texts.refused.message"
+      :cancel-label="texts.confirm.keep"
+      :confirm-label="texts.confirm.delete"
+      prominent="cancel"
+      @cancel="toForget = ''"
+      @confirm="forget"
     />
   </PageLayout>
 </template>
