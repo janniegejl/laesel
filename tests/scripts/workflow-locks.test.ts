@@ -28,6 +28,14 @@ describe('deploy.yml', () => {
     expect(job('checks').with?.rollback).toBe(['$', '{{ inputs.rollback }}'].join(''))
   })
 
+  it('installs nothing but the locked folder where Google can be asked for access', () => {
+    const steps = job('deploy').steps ?? []
+    const installs = steps.filter(({ run }) => run?.includes('npm '))
+    expect(installs.map((step) => step['working-directory'])).toEqual(['scripts/firebase-tools'])
+    const program = 'scripts/firebase-tools/node_modules/firebase-tools/lib/bin/firebase.js'
+    expect(job('deploy').env?.FIREBASE).toBe(program)
+  })
+
   it('publishes only after every check on the same commit', () => {
     expect(job('deploy').needs).toEqual(['verify', 'checks', 'build'])
     // Without all three it could run after a red check. Without the condition, a skipped check would skip it.

@@ -23,13 +23,17 @@ const KNOWN = new Set([
   'vitest.config.ts',
   '.github/codeql.yml',
   '.github/zizmor.yml',
+  // Only for the deploy: see packages.mjs.
+  'scripts/firebase-tools/.npmrc',
+  'scripts/firebase-tools/package.json',
+  'scripts/firebase-tools/package-lock.json',
 ])
 
 const SETTINGS = [
   // Such as eslint.config.mjs, vitest.workspace.ts and playwright-ct.config.ts.
   /^(?:eslint|vite|vitest|playwright|prettier|postcss|babel)\b.*\.(?:config|workspace|projects)\.\w+$/,
   /^(?:eslint|vite|vitest|playwright|prettier|postcss|babel)\.(?:config|workspace|projects)\.\w+$/,
-  /^\.(?:eslint|prettier|postcss|babel|swc|browserslist|nyc|c8)rc(?:\.\w+)?$/,
+  /^\.(?:eslint|prettier|postcss|babel|swc|browserslist|nyc|c8|firebase)rc(?:\.\w+)?$/,
   /^\.(?:eslintignore|prettierignore|gitleaksignore|editorconfig|browserslistrc|npmrc|gitleaks\.toml)$/,
   /^[jt]sconfig\b.*\.json$/,
   /^package(?:-lock)?\.(?:json5?|ya?ml)$|^npm-shrinkwrap\.json$/,

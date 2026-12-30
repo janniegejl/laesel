@@ -138,7 +138,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
       FIREBASE_HOSTING_SITE: ${{ vars.FIREBASE_HOSTING_SITE }}
-      FIREBASE: node_modules/firebase-tools/lib/bin/firebase.js
+      FIREBASE: scripts/firebase-tools/node_modules/firebase-tools/lib/bin/firebase.js
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,8 +154,10 @@ jobs:
         env:
           GOOGLE_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
           GOOGLE_SERVICE_ACCOUNT: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
+      # Not the packages of the app: only what publishes it, from a list that is protected as a whole.
       - if: steps.settings.outputs.address != ''
         run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: scripts/firebase-tools
       - if: steps.settings.outputs.address != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

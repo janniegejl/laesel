@@ -4,7 +4,7 @@
 // saved. Types and tests are left alone, so work in progress can always be saved on a branch.
 // push: never to main, and no version tags. Git lists what is being pushed on standard input.
 import { dirname, join } from 'node:path'
-import { KEY_FILE, LOCK_FILE, MAX_BYTES } from '../checks/public-content.mjs'
+import { KEY_FILE, LOCK_FILES, MAX_BYTES } from '../checks/public-content.mjs'
 import { runCommand } from './run-command.mjs'
 import { searchContents } from './safety-steps.mjs'
 import { withTemporaryFolder } from './step-tools.mjs'
@@ -97,7 +97,7 @@ async function sizeProblems(files) {
   const answers = (await git(['cat-file', '--batch-check'], { input: asInput(files) })).split('\n')
   return files.flatMap(({ file }, index) => {
     const size = Number(answers[index].split(' ')[2])
-    if (size <= MAX_BYTES || file === LOCK_FILE) return []
+    if (size <= MAX_BYTES || LOCK_FILES.includes(file)) return []
     return [`${file}: Filen fylder ${Math.round(size / 1000)} KB, og grænsen er ${MAX_BYTES / 1000} KB.`]
   })
 }

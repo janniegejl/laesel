@@ -72,6 +72,7 @@ describe('settings-files', () => {
     'src/tsconfig.json',
     'src/package.json',
     'sub/.npmrc',
+    '.firebaserc',
     'actionlint.yaml',
   ])('refuses %s', async (file) => {
     const root = createOrdinary()
@@ -227,10 +228,14 @@ describe('public-content, with files made here so they are never stored', () => 
     expect(filesIn(await publicContent({ root }))).toEqual(['src/large.txt'])
   })
 
-  it('accepts a large package-lock.json, but only in the root', async () => {
-    const lock = 'x'.repeat(600_000)
-    const root = createProject({ 'package-lock.json': lock, 'src/package-lock.json': lock })
-    expect(filesIn(await publicContent({ root }))).toEqual(['src/package-lock.json'])
+  it('accepts size and addresses in the two lists that npm writes, but in no other', async () => {
+    const lock = `${'x'.repeat(600_000)} somebody${'@'}example.org`
+    const root = createProject({
+      'package-lock.json': lock,
+      'scripts/firebase-tools/package-lock.json': lock,
+      'src/package-lock.json': lock,
+    })
+    expect(new Set(filesIn(await publicContent({ root })))).toEqual(new Set(['src/package-lock.json']))
   })
 
   it('rejects an image outside the two folders for images', async () => {

@@ -2,9 +2,13 @@
 // installed, so it may only use what Node has itself.
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 
 const LOCK = 'package-lock.json'
+// The deploy installs firebase-tools from here, beside the access to Google. The folder is protected, so the
+// packages it brings along cannot change without a person, as they can in the root.
+const DEPLOY = 'scripts/firebase-tools'
+const DEPLOY_TOOL = 'firebase-tools'
 // npm would use this one instead and never look at the other.
 const OTHER_LOCK = 'npm-shrinkwrap.json'
 const REGISTRY = 'https://registry.npmjs.org'
@@ -50,14 +54,13 @@ function checkLockFile({ lockfileVersion, packages }) {
 /** What checks, builds and publishes the app is changed by a person, who writes the new version here first. */
 const TOOLS = new Map(Object.entries(JSON.parse(readFileSync(new URL('../check-tools.json', import.meta.url), 'utf8'))))
 
-function checkTools({ devDependencies = {} }, { packages = {} }, tools) {
+function checkTools({ dependencies = {}, devDependencies = {} }, { packages = {} }, tools, isDeploy) {
+  const wanted = isDeploy ? dependencies : devDependencies
   return [...tools]
-    .filter(([name, version]) =>
-      [devDependencies[name], packages[`node_modules/${name}`]?.version].some((at) => at !== version),
-    )
+    .filter(([name, version]) => [wanted[name], packages[`node_modules/${name}`]?.version].some((at) => at !== version))
     .map(
       ([name, version]) =>
-        `${name} skal være version ${version} både her og i ${LOCK}. Den er et værktøj til kontrollerne, og en ny version kræver, at Lars retter scripts/check-tools.json.`,
+        `${name} skal være version ${version} både her og i ${LOCK} ved siden af. Den er et værktøj til kontrollerne, og en ny version kræver, at Lars retter scripts/check-tools.json.`,
     )
 }
 
@@ -72,12 +75,18 @@ function checkPackageFile({ dependencies, devDependencies, ...others }) {
 
 export async function run({ root, tools = TOOLS }) {
   const at = (file, messages) => messages.map((message) => ({ file, message }))
-  const manifest = await readJson(root, 'package.json')
-  const lock = await readJson(root, LOCK)
-  return [
-    ...at(OTHER_LOCK, existsSync(join(root, OTHER_LOCK)) ? [`Filen gælder i stedet for ${LOCK}. Slet den.`] : []),
-    ...at('package.json', checkPackageFile(manifest)),
-    ...at('package.json', checkTools(manifest, lock, tools)),
-    ...at(LOCK, checkLockFile(lock)),
-  ]
+  const checkFolder = async (folder, toolsHere) => {
+    const [own, lockFile, otherLock] = ['package.json', LOCK, OTHER_LOCK].map((name) => posix.join(folder, name))
+    const manifest = await readJson(root, own)
+    const lock = await readJson(root, lockFile)
+    return [
+      ...at(otherLock, existsSync(join(root, otherLock)) ? [`Filen gælder i stedet for ${LOCK}. Slet den.`] : []),
+      ...at(own, checkPackageFile(manifest)),
+      ...at(own, checkTools(manifest, lock, toolsHere, folder === DEPLOY)),
+      ...at(lockFile, checkLockFile(lock)),
+    ]
+  }
+  const found = await checkFolder('', tools)
+  if (!tools.has(DEPLOY_TOOL)) return found
+  return [...found, ...(await checkFolder(DEPLOY, new Map([[DEPLOY_TOOL, tools.get(DEPLOY_TOOL)]])))]
 }

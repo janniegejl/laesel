@@ -27,8 +27,8 @@ const inAllFiles = [
 ]
 
 // npm copies messages from the authors of packages into the lock file, addresses included, and it
-// grows with every package.
-export const LOCK_FILE = 'package-lock.json'
+// grows with every package. The second list is only for the deploy: packages.mjs is red when one is missing.
+export const LOCK_FILES = ['package-lock.json', 'scripts/firebase-tools/package-lock.json']
 const addresses = [
   {
     // Starting only where a word starts keeps this fast in long texts.
@@ -70,7 +70,7 @@ async function checkFile(root, file) {
   if (file.normalize('NFC').toLowerCase().split('/').slice(0, -1).includes(PRIVATE)) {
     add(`Filer i ${PRIVATE}/ må aldrig komme i Git. Fjern filen med: git rm --cached`)
   }
-  if (size > MAX_BYTES && file !== LOCK_FILE) {
+  if (size > MAX_BYTES && !LOCK_FILES.includes(file)) {
     add(
       `Filen fylder ${Math.round(size / 1000)} KB, og grænsen er ${MAX_BYTES / 1000} KB. Gør den mindre, eller lad være med at gemme den i Git.`,
     )
@@ -97,7 +97,7 @@ export async function run({ root }) {
     searchFiles(root, files, inAllFiles),
     searchFiles(
       root,
-      files.filter((file) => file !== LOCK_FILE),
+      files.filter((file) => !LOCK_FILES.includes(file)),
       addresses,
     ),
     searchFiles(

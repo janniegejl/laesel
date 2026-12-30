@@ -1,7 +1,8 @@
 // The steps that use the pinned tools in .tools/: secrets, known security holes and workflows.
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, extname, join } from 'node:path'
+import { dirname, extname, join, relative } from 'node:path'
+import { LOCK_FILES } from '../checks/public-content.mjs'
 import { git, listAllFiles, readContent } from './files.mjs'
 import { runCommand } from './run-command.mjs'
 import { failed, isRollback, root, withTemporaryFolder } from './step-tools.mjs'
@@ -162,19 +163,23 @@ export async function vulnerabilities() {
 }
 
 async function findVulnerabilities() {
-  const lockFile = 'package-lock.json'
-  const args = ['scan', 'source', '--config=osv-scanner.toml', `--lockfile=${lockFile}`, '--format=json']
+  const lists = LOCK_FILES.filter((file) => existsSync(join(root, file))).map((file) => `--lockfile=${file}`)
+  const args = ['scan', 'source', '--config=osv-scanner.toml', ...lists, '--format=json']
   const result = await runTool('osv-scanner', args)
   // 0 is no known holes and 1 is some. Other codes mean that it got no answer.
   if (result.problem || result.code > 1) {
     const message =
       'Pakkerne kunne ikke slås op i listen over kendte sikkerhedshuller. Tjek internetforbindelsen, og prøv igen.'
-    return { findings: [failed(lockFile, message, result)] }
+    return { findings: [failed(LOCK_FILES[0], message, result)] }
   }
-  const found = JSON.parse(result.stdout).results.flatMap(({ packages }) => packages.flatMap(readVulnerabilities))
+  const all = JSON.parse(result.stdout).results.flatMap(({ source, packages }) =>
+    packages.flatMap(readVulnerabilities).map((hole) => ({ ...hole, file: relative(root, source.path) })),
+  )
+  // The two lists mostly hold the same packages, and each hole is shown once.
+  const found = all.filter(({ message }, index) => all.findIndex((hole) => hole.message === message) === index)
   if (result.code === 1 && found.length === 0) throw new Error('osv-scanner meldte huller, men viste ingen.')
   return {
-    findings: found.filter(({ serious }) => serious).map(({ message }) => ({ file: lockFile, message })),
+    findings: found.filter(({ serious }) => serious).map(({ file, message }) => ({ file, message })),
     notes: found.filter(({ serious }) => !serious).map(({ message }) => message),
   }
 }
@@ -218,7 +223,11 @@ const lastWordsOf = ({ problem, stdout, stderr }) => [problem, stdout.trim(), st
 
 export async function lockFile() {
   const args = ['ci', '--dry-run', '--ignore-scripts', '--no-audit', '--no-fund']
-  const result = await runCommand('npm', args, { cwd: root })
-  const message = 'package.json og package-lock.json passer ikke sammen. Kør: npm install'
-  return { findings: result.ok ? [] : [failed('package-lock.json', message, result)] }
+  const message = 'package.json og package-lock.json passer ikke sammen. Kør i mappen: npm install --ignore-scripts'
+  const findings = []
+  for (const file of LOCK_FILES.filter((name) => existsSync(join(root, name)))) {
+    const result = await runCommand('npm', args, { cwd: join(root, dirname(file)) })
+    if (!result.ok) findings.push(failed(file, message, result))
+  }
+  return { findings }
 }
