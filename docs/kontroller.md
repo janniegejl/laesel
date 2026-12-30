@@ -3,11 +3,29 @@
 ## Den hurtige og den fulde kontrol
 
 - **`npm run check:quick`** ser på typerne, leder efter skjulte filer og kører appens egne tests. Den tager 1-2 sekunder.
-- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 35 sekunder. De fleste går med at starte og stoppe emulatorerne. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
+- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 45-50 sekunder. De fleste går med at starte og stoppe emulatorerne og med at prøve Git-kontrollerne af. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
 - **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
 - **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
 - **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
+
+## Spærring ved commit og push
+
+Git kører to kontroller fra `.githooks/`, som `npm run setup` slår til:
+
+- **Ved commit:** ikke på `main`, ingen filer i `privat/`, ingen `.env`-filer og ingen hemmelige nøgler i det, der er ved at blive gemt. Typefejl og fejlende tests stopper ikke et commit, så halvfærdigt arbejde kan gemmes på en branch.
+- **Ved push:** aldrig til `main` (undtagen første gang, når GitHub endnu ikke har nogen `main`) og ingen tags, der starter med `v`.
+- **Mangler gitleaks eller Node,** eller går kontrollen i stykker, afvises det. Kør `npm run setup`.
+- Kontrollerne kan omgås med `--no-verify`, så de er ikke en lås; den rigtige spærring ligger på GitHub.
+
+Målt 2026-12-30 på Mac'en fra forsøgene nedenfor, med Node v26.8.1 (projektet bruger 24.24.0). Mac'en var ikke i ro: emulatorer blev afprøvet i en kopi af projektet, og andre programmer kørte (belastning 5-16).
+
+| Måling | Tid | Grænse |
+|---|---|---|
+| Kontrollen ved commit, få filer, tre gange | 0,33-0,34 s | 2 s |
+| Kontrollen ved commit, hele projektet på én gang | 0,41-0,44 s | 2 s |
+| `npm run check:quick`, tre gange | 1,3-1,5 s | 10 s |
+| `npm run check` | 45,8 s | 90 s |
 
 ## Appen på Mac'en med øvelogin og øvedatabase
 

@@ -8,27 +8,32 @@ import { failed, root, withTemporaryFolder } from './step-tools.mjs'
 import { isInstalled, toolPath } from './tools.mjs'
 
 /** Runs one of the pinned tools, or explains that it is missing. */
-async function runTool(name, args, options) {
-  if (!isInstalled(name)) {
+async function runTool(name, args, { toolsFolder, ...options } = {}) {
+  const where = toolsFolder === undefined ? {} : { target: toolsFolder }
+  if (!isInstalled(name, where)) {
     throw new Error(`Værktøjet ${name} mangler eller har en forkert version. Kør: npm run setup`)
   }
-  return runCommand(toolPath(name), args, { cwd: root, ...options })
+  return runCommand(toolPath(name, where), args, { cwd: root, ...options })
 }
 
 const LEAKS_FOUND = 3
 
-async function searchForSecrets(command, target, reportFolder) {
-  if (existsSync(join(root, '.gitleaksignore'))) {
+/**
+ * Runs gitleaks on a folder or a history with the project's rules. The commit hook uses it too, where
+ * the project may be a linked worktree that has no tools of its own.
+ */
+export async function searchForSecrets(command, target, reportFolder, { project = root, toolsFolder } = {}) {
+  if (existsSync(join(project, '.gitleaksignore'))) {
     return [{ file: '.gitleaksignore', message: 'Filen skjuler fundne nøgler for kontrollen. Slet den.' }]
   }
   const report = join(reportFolder, 'secrets.json')
   const options = ['--no-banner', '--redact', '--ignore-gitleaks-allow', `--exit-code=${LEAKS_FOUND}`]
   const output = ['--report-format=json', `--report-path=${report}`]
-  const config = `--config=${join(root, '.gitleaks.toml')}`
-  const result = await runTool('gitleaks', [command, config, ...options, ...output, target])
+  const config = `--config=${join(project, '.gitleaks.toml')}`
+  const result = await runTool('gitleaks', [command, config, ...options, ...output, target], { toolsFolder })
   if (result.ok) return []
   if (result.problem || result.code !== LEAKS_FOUND)
-    return [failed('.gitleaks.toml', 'Gitleaks kunne ikke køre.', result)]
+    return [{ ...failed('.gitleaks.toml', 'Gitleaks kunne ikke køre.', result), broken: true }]
   return JSON.parse(await readFile(report, 'utf8')).map(({ File, StartLine, RuleID, Commit }) => ({
     file: File,
     line: StartLine,
