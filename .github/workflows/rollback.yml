@@ -50,7 +50,7 @@ jobs:
       security-events: write
       id-token: write
     # The whole address, so it is always the file on main. A change of owner must be corrected here.
-    uses: larsbaunwall/laesel/.github/workflows/deploy.yml@main
+    uses: janniegejl/laesel/.github/workflows/deploy.yml@main
     with:
       environment: ${{ inputs.environment }}
       commit: ${{ needs.release.outputs.commit }}
