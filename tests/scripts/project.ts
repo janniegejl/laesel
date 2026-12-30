@@ -24,8 +24,13 @@ export function write(root: string, file: string, content: string | Buffer) {
 const cleanEnvironment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
 
 export function git(root: string, ...args: string[]) {
-  const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'core.hooksPath=/dev/null']
-  return execFileSync('git', [...identity, '-C', root, ...args], { encoding: 'utf8', env: cleanEnvironment })
+  const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com']
+  // Without this a machine that signs commits would ask its password manager for every one.
+  const ownSettings = ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgSign=false']
+  return execFileSync('git', [...identity, ...ownSettings, '-C', root, ...args], {
+    encoding: 'utf8',
+    env: cleanEnvironment,
+  })
 }
 
 /** A new Git project with these files. The path has a space and a Danish letter, as real ones may. */

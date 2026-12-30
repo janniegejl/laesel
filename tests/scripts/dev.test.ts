@@ -2,8 +2,7 @@
 // Neither an open dev server nor the emulators of the checks are touched.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { once } from 'node:events'
-import { createServer, type AddressInfo, type Server } from 'node:net'
+import { createServer, type Server } from 'node:net'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { openData, promoteData } from '../../scripts/lib/emulator-data.mjs'
@@ -26,7 +25,7 @@ afterAll(() => {
   removeProjects()
 })
 
-async function listen(port = 0) {
+async function listen(port: number) {
   const server = createServer()
   await new Promise<void>((done) => {
     server.listen(port, '127.0.0.1', done)
@@ -34,15 +33,16 @@ async function listen(port = 0) {
   return server
 }
 
+// Below the ports the system hands out to any program, which could take one between two starts.
+// Counting on means that two copies never get the same. The start differs between two runs.
+let nextPort = 20_000 + (process.pid % 100) * 100
+
 async function findFreePorts(count: number) {
-  const open = await Promise.all(Array.from({ length: count }, () => listen()))
-  const ports = open.map((server) => (server.address() as AddressInfo).port)
-  await Promise.all(
-    open.map(async (server) => {
-      server.close()
-      await once(server, 'close')
-    }),
-  )
+  const ports: number[] = []
+  while (ports.length < count) {
+    const port = nextPort++
+    if (!(await isPortTaken(port))) ports.push(port)
+  }
   return ports
 }
 
@@ -111,7 +111,8 @@ async function startDev({ root }: Copy) {
   await Promise.race([
     waitFor(() => dev.output().includes('Klar:')),
     dev.ended.then(() => {
-      throw new Error(`dev.mjs stopped: ${dev.output()}`)
+      const log = join(root, '.cache', 'emulators', 'dev', 'emulators.log')
+      throw new Error(`dev.mjs stopped: ${dev.output()}${existsSync(log) ? readFileSync(log, 'utf8') : ''}`)
     }),
   ])
   return dev
