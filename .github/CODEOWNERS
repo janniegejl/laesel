@@ -1,40 +1,40 @@
 # Files that hold the checks and the protection of the users' data. A change needs an approval from the other
 # person, on github.com. The same list is in scripts/protected-files.json, and a test compares them.
 # At the transfer the new owner is added to every line: see docs/flytning.md.
-/.github/                   @larsbaunwall
-/scripts/                   @larsbaunwall
-/.claude/                   @larsbaunwall
-/.mcp.json                  @larsbaunwall
-/CLAUDE.md                  @larsbaunwall
-/.githooks/                 @larsbaunwall
-/eslint/                    @larsbaunwall
-/.prettierrc.json           @larsbaunwall
-/eslint.config.js           @larsbaunwall
-/eslint.fast.config.js      @larsbaunwall
-/vitest.config.ts           @larsbaunwall
-/playwright.config.ts       @larsbaunwall
-/vite.config.ts             @larsbaunwall
-/tsconfig.json              @larsbaunwall
-/tsconfig.app.json          @larsbaunwall
-/tsconfig.base.json         @larsbaunwall
-/tsconfig.node.json         @larsbaunwall
-/.npmrc                     @larsbaunwall
-/.node-version              @larsbaunwall
-/.gitignore                 @larsbaunwall
-/.gitleaks.toml             @larsbaunwall
-/osv-scanner.toml           @larsbaunwall
-/sonar-project.properties   @larsbaunwall
-/sonar-accepted.json        @larsbaunwall
-/firebase.json              @larsbaunwall
-/firebase.test.json         @larsbaunwall
-/firestore.rules            @larsbaunwall
-/src/data/account.ts        @larsbaunwall
-/src/data/auth.ts           @larsbaunwall
-/src/data/collections.ts    @larsbaunwall
-/src/data/firebase.ts       @larsbaunwall
-/src/data/firebaseConfig.ts @larsbaunwall
-/tests/browser/fixtures.ts  @larsbaunwall
-/tests/fixtures/violations/ @larsbaunwall
-/tests/rules/               @larsbaunwall
-/tests/scripts/             @larsbaunwall
-/tests/security/            @larsbaunwall
+/.github/                   @larsbaunwall @janniegejl
+/scripts/                   @larsbaunwall @janniegejl
+/.claude/                   @larsbaunwall @janniegejl
+/.mcp.json                  @larsbaunwall @janniegejl
+/CLAUDE.md                  @larsbaunwall @janniegejl
+/.githooks/                 @larsbaunwall @janniegejl
+/eslint/                    @larsbaunwall @janniegejl
+/.prettierrc.json           @larsbaunwall @janniegejl
+/eslint.config.js           @larsbaunwall @janniegejl
+/eslint.fast.config.js      @larsbaunwall @janniegejl
+/vitest.config.ts           @larsbaunwall @janniegejl
+/playwright.config.ts       @larsbaunwall @janniegejl
+/vite.config.ts             @larsbaunwall @janniegejl
+/tsconfig.json              @larsbaunwall @janniegejl
+/tsconfig.app.json          @larsbaunwall @janniegejl
+/tsconfig.base.json         @larsbaunwall @janniegejl
+/tsconfig.node.json         @larsbaunwall @janniegejl
+/.npmrc                     @larsbaunwall @janniegejl
+/.node-version              @larsbaunwall @janniegejl
+/.gitignore                 @larsbaunwall @janniegejl
+/.gitleaks.toml             @larsbaunwall @janniegejl
+/osv-scanner.toml           @larsbaunwall @janniegejl
+/sonar-project.properties   @larsbaunwall @janniegejl
+/sonar-accepted.json        @larsbaunwall @janniegejl
+/firebase.json              @larsbaunwall @janniegejl
+/firebase.test.json         @larsbaunwall @janniegejl
+/firestore.rules            @larsbaunwall @janniegejl
+/src/data/account.ts        @larsbaunwall @janniegejl
+/src/data/auth.ts           @larsbaunwall @janniegejl
+/src/data/collections.ts    @larsbaunwall @janniegejl
+/src/data/firebase.ts       @larsbaunwall @janniegejl
+/src/data/firebaseConfig.ts @larsbaunwall @janniegejl
+/tests/browser/fixtures.ts  @larsbaunwall @janniegejl
+/tests/fixtures/violations/ @larsbaunwall @janniegejl
+/tests/rules/               @larsbaunwall @janniegejl
+/tests/scripts/             @larsbaunwall @janniegejl
+/tests/security/            @larsbaunwall @janniegejl
