@@ -40,5 +40,9 @@ export const bookkeeping = {
   otherCountries: 'Og fra',
   top: 'Dine højest vurderede',
   show: (what: string) => `Se bøgerne. ${what}`,
+  backup: {
+    title: 'Hvis uheldet er ude',
+    load: 'Læg en kopi ind',
+  },
   nothing: 'Ikke noget at vise endnu.',
 } as const
