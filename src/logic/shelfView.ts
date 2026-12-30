@@ -31,6 +31,8 @@ export interface ShelfView {
   years: number[]
   /** For the shelf at the top, which the filter and the search do not touch. */
   spines: Reading[]
+  /** The read books of the other years, newest first. None under all years. */
+  stacks: { year: number; books: Reading[] }[]
   counts: Record<BookFilter['status'], number>
   reading: Reading[]
   read: Reading[]
@@ -63,9 +65,16 @@ export function shelfView(
       found.filter((book) => book.status === wanted),
       sortOrder,
     )
+  const stacks =
+    year === 'all'
+      ? []
+      : availableYears(books)
+          .filter((other) => other !== year)
+          .map((other) => ({ year: other, books: booksInYear(books, other).filter((book) => book.status === 'read') }))
   return {
     year,
     years: availableYears(books),
+    stacks,
     spines,
     counts: {
       // A book that is being read again stands here twice, and is still one book.
