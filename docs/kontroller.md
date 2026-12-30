@@ -29,6 +29,12 @@
 - **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
 - **Kendt fejl uden forklaring:** 2026-12-30 stoppede en test i `tests/scripts/dev.test.ts` én gang med "Emulatorerne kunne ikke starte", mens Mac'en var hårdt belastet. Den er ikke set i over 30 kørsler siden. Sker det igen, viser testens fejl nu de sidste linjer af loggen.
 
+## Opdateringer
+
+- **Appens pakker:** Dependabot samler nye versioner i én pull request om måneden. Den ændrer aldrig en beskyttet fil.
+- **Actions i workflows og værktøjerne til kontrollerne:** Lars gør det selv hvert kvartal i en almindelig pull request, som Jannie godkender. Så er der altid en forfatter, der ikke selv kan godkende. Se versionerne på hver actions side under Releases, og skriv det fulde nummer på commit'et.
+- **Sikkerhedshuller:** GitHub viser en advarsel under "Security and quality", og `npm run check` bliver rød ved alvorlige huller i pakkerne. Vent ikke på næste måned.
+
 ## Kontroller på GitHub
 
 `.github/workflows/checks.yml` kører på hver pull request, når noget lander på `main`, og før hver udgivelse. `main` kræver kun jobbet **Klar til main** (`all-checks` i filen).

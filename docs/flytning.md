@@ -133,11 +133,16 @@ Alt gøres af Jannie under **Settings**.
    | Require approvals | Fra. Kun beskyttede filer skal godkendes |
    | Dismiss stale pull request approvals when new commits are pushed | Til |
    | Require review from Code Owners | Til |
+   | Require approval of the most recent reviewable push | Til. Den, der sidst har sendt noget op, kan ikke selv godkende det |
    | Require status checks to pass before merging | Til. Vælg **Klar til main**, og kun den. Sæt kilden ved siden af til **GitHub Actions** i stedet for **any source** |
    | Require branches to be up to date before merging | Til |
    | **Do not allow bypassing the above settings** | **Til.** Ellers gælder reglerne ikke for ejeren |
    | Allow force pushes, Allow deletions | Fra |
 
+   - **"Most recent reviewable push" lukker en vej uden om godkendelsen.** Claudes nøgle handler som Jannie. Uden låsen kan den lægge en ændring i en beskyttet fil på en pull request fra Dependabot eller Lars og derefter godkende den, fordi Jannie ikke står som forfatter.
+   - Hvordan den virker, når "Require approvals" er slået fra, er **ikke bekræftet**. Tag forsøg 1 og 2b med det samme:
+     - **Kræver den nu godkendelse af alt** (forsøg 1 fejler), så slå den fra igen, og slet `.github/dependabot.yml`. Jannie skal kunne lægge almindelige ændringer på `main` alene, og låsen er mere værd end Dependabot.
+     - **Har den ingen virkning** (2b kan lægges på `main`), så slet også `.github/dependabot.yml`. Vejen gennem Lars' pull requests er så stadig åben. Lars skal derfor læse sine egne pull requests igennem, før de lægges på `main`.
    - **Klar til main** kan først vælges, når den har kørt på en pull request inden for de seneste syv dage. ([GitHub](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks))
    - Kontrollerne kører kun på pull requests til `main`. Skifter en pull request fra en anden branch til `main`, starter intet af sig selv, og `main` venter. Send en ny commit, eller luk pull requesten og åbn den igen.
    - At "Require review from Code Owners" kun gælder beskyttede filer, når "Require approvals" er slået fra, er **ikke bekræftet**. Virker det ikke sådan i forsøg 1 og 2 nedenfor, bliver godkendelsen lavet til en obligatorisk kontrol i `checks.yml` i stedet.
@@ -152,6 +157,7 @@ Alt gøres af Jannie under **Settings**.
    | Allow GitHub Actions to create and approve pull requests | Fra |
 
 4. **Slå sikkerhed til:** **Advanced Security**. Slå **Dependency graph**, **Dependabot alerts**, **Secret scanning** og **Push protection** til. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository))
+   - Lad **Dependabot security updates** være slået fra. De følger ikke `.github/dependabot.yml` og kan også ændre workflows. Advarslerne kommer stadig, og `npm run check` finder de samme huller i pakkerne.
    - Slå ikke "default setup" til for CodeQL. `checks.yml` kører den.
 5. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at jobbene **CodeQL** og **Nye pakker** nu kører.
    - CodeQL har aldrig kunnet køre på koden, mens repoet var privat. Finder den noget, bliver **Klar til main** rød, til det er rettet.
@@ -226,6 +232,7 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 |---|---|---|
 | 1 | Jannie laver en pull request, der kun ændrer en tekst i `src/texts/` | Kan lægges på `main` uden Lars, når den er grøn |
 | 2 | Jannie laver en, der ændrer `firestore.rules` | Kan ikke lægges på `main`, før Lars har godkendt på GitHub |
+| 2b | Lars laver en pull request, der kun ændrer en tekst. Jannie sender en commit til samme branch, der ændrer `firestore.rules`, og godkender den selv | Kan ikke lægges på `main` |
 | 3 | Lars laver en, der ændrer et script | Kræver Jannies godkendelse |
 | 4 | Jannie laver en med en test, der fejler | Kan ikke lægges på `main`, heller ikke af ejeren |
 | 4b | En pull request fra branchen i forsøg 4 til en anden branch. Skift den derefter til `main` | Ingen kontroller kører før skiftet, og bagefter venter `main` på **Klar til main**. Den må ikke være grøn |

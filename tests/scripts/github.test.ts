@@ -6,6 +6,7 @@ import { findAccepted, findUnknown, readKnown } from '../../scripts/checks/sonar
 import { JOBS, judge } from '../../scripts/github/all-checks.mjs'
 import { readFindings } from '../../scripts/github/codeql-findings.mjs'
 import { listFiles } from '../../scripts/lib/files.mjs'
+import { parse } from 'yaml'
 import { repo } from './project'
 import { allJobs, commandsOf, eventsOf, jobOf, jobsOf, read } from './workflow-files'
 
@@ -106,6 +107,15 @@ describe('all-checks', () => {
     const situation = { ...isPublic, event: 'release' }
     expect(isGreen({ sonarqube: skipped, dependencies: skipped }, situation)).toBe(true)
     expect(isGreen({ codeql: skipped }, situation)).toBe(false)
+  })
+})
+
+describe('dependabot.yml', () => {
+  const { updates } = parse(read('.github/dependabot.yml')) as { updates: { 'package-ecosystem': string }[] }
+
+  // Its pull requests belong to nobody, so the owner could approve what her own Claude has added to one.
+  it('never changes a protected file', () => {
+    expect(updates.map((update) => update['package-ecosystem'])).toEqual(['npm'])
   })
 })
 

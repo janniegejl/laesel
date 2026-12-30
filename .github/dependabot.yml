@@ -1,4 +1,6 @@
-# New versions of packages and actions, gathered in one pull request a month. Security updates come at once.
+# New versions of the packages in the app, gathered in one pull request a month. Never anything in a protected
+# file, such as the actions in the workflows: a pull request from Dependabot has no author who must keep from
+# approving it. Lars updates those himself. See "Opdateringer" in docs/kontroller.md.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -11,14 +13,4 @@ updates:
       default-days: 7
     groups:
       packages:
-        patterns: ['*']
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: monthly
-      timezone: Europe/Copenhagen
-    cooldown:
-      default-days: 7
-    groups:
-      actions:
         patterns: ['*']
