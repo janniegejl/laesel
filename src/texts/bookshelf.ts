@@ -43,6 +43,15 @@ export const bookshelf = {
     author: (name: string) => `Se alle bøger af ${name}`,
     showClub: 'Se alle bogklubbens bøger',
   },
+  icons: {
+    summary: 'Resume',
+    review: 'Anmeldelse',
+    companionNotes: 'Bogfæller',
+    quote: 'Citater',
+    note: 'Noter',
+    character: 'Persongalleri',
+    open: (what: string, title: string) => `${what}: ${title}`,
+  },
   years: { label: 'Vælg år', all: 'Alle år', noDate: 'Uden dato' },
 
   book: {
