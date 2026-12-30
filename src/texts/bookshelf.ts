@@ -26,6 +26,12 @@ export const bookshelf = {
   sort: {
     label: 'Sortér efter',
     orders: { date: 'Senest læst', title: 'Titel', author: 'Forfatter', favorite: 'Favoritter' },
+    rainbow: 'Regnbue på hylden',
+    newestOnShelf: 'Nyeste først på hylden',
+  },
+  stacks: {
+    label: 'Andre år',
+    open: (year: number, count: number) => `Vis bøgerne fra ${year}, ${count} ${count === 1 ? 'bog' : 'bøger'}`,
   },
   years: { label: 'Vælg år', all: 'Alle år', noDate: 'Uden dato' },
 
