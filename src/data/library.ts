@@ -391,6 +391,9 @@ function forgetRefused(seen: RefusedChange) {
   if (!isKept) refused.value = refused.value.filter(({ uid, bookId }) => uid !== seen.uid || bookId !== seen.bookId)
 }
 
+/** The books that are hidden here and that the server still has. */
+export const booksWaitingToBeDeleted = (): ReadonlySet<string> => hiddenBooks.value
+
 export interface UseLibrary {
   books: ComputedRef<readonly StoredBook[]>
   dogEars: ComputedRef<readonly DogEar[]>

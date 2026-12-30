@@ -15,6 +15,7 @@ import {
 } from '../logic/importPlan'
 import { goalsSchema } from '../logic/schemas'
 import { copyFormatValues } from './copyFormatValues'
+import { booksWaitingToBeDeleted } from './library'
 import { runAlone } from './running'
 import {
   codeOf,
@@ -234,6 +235,8 @@ export interface ExportedCopy {
   html: string
   /** How many things the app cannot show. They are in the file all the same. */
   unreadable: number
+  /** How many deleted books are in the file, because they can still be brought back. */
+  waitingToBeDeleted: number
 }
 
 async function writeBackup(): Promise<ExportedCopy> {
@@ -242,11 +245,14 @@ async function writeBackup(): Promise<ExportedCopy> {
   const { date, time } = readClock()
   // With the time, or a second copy from the same day could be taken for the first.
   const filename = `Mine-boeger-${date}-kl-${time}.html`
-  return { filename, ...toBackup(await readEverything(uid), date, copyFormatValues) }
+  const documents = await readEverything(uid)
+  const waiting = booksWaitingToBeDeleted()
+  const waitingToBeDeleted = documents.filter(({ collection, id }) => collection === 'books' && waiting.has(id)).length
+  return { filename, waitingToBeDeleted, ...toBackup(documents, date, copyFormatValues) }
 }
 
 /**
  * Everything the server has. Fails when there are changes in this tab that it does not have. A deleted book
- * that can still be brought back is in the copy.
+ * that can still be brought back is in the copy, and is counted.
  */
 export const exportCopy = (): Promise<ExportedCopy> => runAlone('export', writeBackup)

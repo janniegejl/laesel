@@ -367,6 +367,17 @@ describe('exportCopy', () => {
     expect(library.books).toEqual([{ id: 'own', title: 'Fyret', status: 'want', rating: 4 }])
   })
 
+  it('has a deleted book that can still be brought back, and tells how many there are', async () => {
+    await addBook({ id: 'garden', title: 'Haven', status: 'want' })
+    await addBook({ id: 'lighthouse', title: 'Fyret', status: 'want' })
+    await eventually(() => expect(loaded.value).toBe(true))
+    const deleted = await deleteBook('garden')
+    const { html, waitingToBeDeleted } = await exportCopy()
+    expect([dataIn(html).books.length, waitingToBeDeleted]).toEqual([2, 1])
+    await restoreBook(deleted)
+    expect((await exportCopy()).waitingToBeDeleted).toBe(0)
+  })
+
   it('has what the app cannot show, and tells how many', async () => {
     const broken = { id: 'b1', title: 'Uden status' }
     await writeUnchecked(uid, 'books/b1', broken)
