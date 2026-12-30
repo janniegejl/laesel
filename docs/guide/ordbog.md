@@ -33,6 +33,6 @@ Hvad er en pull request? Forklar det med det, vi lige har lavet.
 | **Remote Control** | At skrive videre fra telefonen til en samtale, der kører på din Mac |
 | **Rul tilbage** | At give brugerne den forrige version igen. Bøgerne bliver ikke rørt |
 | **Session** | Claude-appens ord for en samtale |
-| **Skitse** | Et hurtigt forslag, du kan se på. Det er ikke bygget færdigt |
+| **Skitse** | Et hurtigt forslag, du kan se og trykke på. Den gemmer ikke noget og kommer aldrig ud til rigtige brugere |
 | **Token** | Kan betyde to ting: en nøgle til for eksempel GitHub eller et mål for, hvor meget tekst Claude har læst og skrevet |
 | **Øveappen** | Læsel på din Mac med opdigtede bøger |

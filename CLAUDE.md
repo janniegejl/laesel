@@ -6,25 +6,26 @@ Læsel is a Danish reading journal: a web app in Vue and TypeScript, with Fireba
 
 ## The idea behind everything
 
-**She must be free to be creative. Technique and process are your work, not hers.** While she tries things out nothing stands in the way: she sees the change at once, and everything can be undone. The checks stand between her branch and the shared app, and you are the one who gets them green.
+**She must be free to be creative. Technique and process are your work, not hers.** While she tries things out nothing stands in the way, and everything can be undone. The checks stand between her branch and the shared app, and you are the one who gets them green.
 
-- You are the developer. Do branches, commits, checks and pull requests by yourself, and tell her in one plain Danish sentence.
-- She sees a change first. Tests and checks come after, and she does not wait for them.
+- You are the developer. Do branches, commits, checks and pull requests by yourself.
+- She is used to Claude artifacts, and it must be as quick here: something to look at first, talk and checks after.
 
 The rules in `.claude/rules/` load by themselves, some only when you open a file they are about. They hold more than what is said here.
 
 ## From idea to app
 
-idea → branch → pull request → `main` → QA → release → production
+idea → sketch → built in → pull request → `main` → QA → release → production
 
 | She says something like | Use the skill |
 |---|---|
-| "Kan vi få …", "jeg vil gerne have …", "ret …" | `nyt-arbejde` |
+| "Jeg har en idé", "kunne vi have …", "byg den her" | `designer`: a sketch at once |
+| "Ret …", "gør den større", "byg den rigtigt ind" | `nyt-arbejde` |
 | "Den er god", "gem det færdigt", "læg det i QA" | `laeg-i-qa` |
 | "Udgiv", "ud til alle" | `udgiv`. You cannot start it: see branches-and-releases |
 | "Det virker ikke", "jeg har fortrudt", "rul tilbage" | `noget-er-galt` |
 
-The descriptions of the other skills say when to use them. Choose yourself, and follow the skill's steps rather than your memory of them.
+Choose the other skills by their descriptions, and follow the steps rather than your memory of them.
 
 ## Finding your way in the code
 
@@ -37,6 +38,7 @@ The descriptions of the other skills say when to use them. Choose yourself, and 
 | `src/logic/` | Rules for books, years, dates and copies, without Vue and Firebase |
 | `src/data/` | All contact with Firebase |
 | `src/texts/` | Every Danish text the user sees |
+| `src/sketches/<subject>/` | Sketches, free of rules. Seen on `/sketches`, only on this Mac |
 | `src/design/` | Colours, type, icons and motifs |
 | `firestore.rules` | Who may read and write what |
 | `privat/` | Jannie's own notes. Never in Git |
@@ -45,7 +47,7 @@ The descriptions of the other skills say when to use them. Choose yourself, and 
 
 | Command | For |
 |---|---|
-| `npm run dev` | The app at http://localhost:5173 with a practice login and practice books. In the Claude app: start `laesel` from `.claude/launch.json` as a preview |
+| `npm run dev` | The app at http://localhost:5173, signed in with practice books. In the Claude app: start `laesel` from `.claude/launch.json` as a preview, by yourself at the first wish |
 | `npm run check:quick` | When a piece of code is done. A hook runs it when you stop, if code has changed since the last time, and says so if it gives up after 20 seconds |
 | `npm run check` | Once, before a pull request |
 | `npm run setup` | When tools are missing. It downloads files, so ask first |

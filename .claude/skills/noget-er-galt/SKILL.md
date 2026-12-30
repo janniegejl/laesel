@@ -17,7 +17,7 @@ If you cannot see an error, ask one question: "Hvor så du det: i appen her på 
 
 ## 2. Choose the way
 
-**She has regretted something.** Find out which idea, if there are several. Undo only that one:
+**She has regretted something.** In a sketch: bring the version before back at once, as in `designer`. Otherwise find out which idea, if there are several. Undo only that one:
 
 - Not committed: put only the files of that idea aside, so it can come back: `git stash push --include-untracked -m "<what it was>" -- <files>`. If a file also holds something she wants to keep, take the idea out by hand.
 - Committed on the branch: `git revert <commit>`.

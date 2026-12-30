@@ -1,6 +1,6 @@
 # Start her
 
-Du laver om på Læsel ved at skrive til Claude på almindeligt dansk. Claude skriver koden, og du ser ændringen på din Mac med det samme. Denne side er nok til at begynde.
+Du laver om på Læsel ved at skrive til Claude på almindeligt dansk. Er du vant til artifacts, så kender du det: Du skriver, hvad du ønsker dig, og ser det ved siden af samtalen. Denne side er nok til at begynde.
 
 ## Det skal du have
 
@@ -25,7 +25,7 @@ Det meste er ventetid, mens der bliver hentet.
    ```text
    Hent projektet Læsel ned i denne mappe fra [adressen], og læs CLAUDE.md i det.
    Gør det klar på min Mac. Jeg har aldrig bygget software, så sig til, hvis jeg skal trykke på noget.
-   Fortæl mig, hvad du vil hente, og vent på mit ja. Start til sidst appen, og vis mig, hvordan jeg logger ind på den.
+   Fortæl mig, hvad du vil hente, og vent på mit ja. Start til sidst appen, og vis mig reolen.
    ```
 
 6. **Hjælp til undervejs.** Spørger Claude-appen, om du stoler på mappen, så svar ja. Det er dit eget projekt. Mac'en kan spørge, om noget må installeres. Din Mac-kode skriver du kun i Mac'ens eget vindue og aldrig til Claude. Skriver Claude, at noget med GitHub eller `gh` mangler, så er det i orden nu. Det kommer, når du får din konto.
@@ -34,13 +34,23 @@ Det meste er ventetid, mens der bliver hentet.
 
 Tryk nu **New session**, og vælg den samme mappe. Så kender Claude projektet fra første ord.
 
-## Din første ændring
+## Din første idé
 
 ```text
-Overskriften på reolen er lidt lille. Kan den blive større?
+Vis mig, hvordan en side med mine yndlingscitater kunne se ud.
 ```
 
-Se på den. Skriv, hvad du synes: "lidt mindre igen", "ja, sådan" eller "jeg har fortrudt". Det er hele måden at arbejde på.
+Du får en skitse, du kan se og trykke på. Skriv, hvad du synes: "mere luft", "prøv den i blå" eller "den forrige var bedre". Det er hele måden at arbejde på. Når du er glad for den, spørger Claude, om den skal bygges rigtigt ind i appen.
+
+## Du er vant til artifacts
+
+| | |
+|---|---|
+| **Det samme** | Du skriver og ser det hurtigt. Du retter, så tit du vil, og kan altid gå tilbage |
+| **Bedre** | Skitsen ligner Læsel fra begyndelsen, har bøger på hylden og kan blive til den rigtige app |
+| **Tager længere** | At bygge den rigtigt ind, så den gemmer og virker for alle. Det gør du kun med det, du vil beholde |
+
+Du må gerne blive ved med at tegne i almindelige artifacts. Træk filen eller et billede ind, og skriv: "Byg den her."
 
 ## Hver gang
 

@@ -10,6 +10,7 @@ Only when she has said yes. If she only asks whether it is ready, do steps 1 and
 ## 1. Tidy up
 
 - Read the whole change. Remove proposals that were not chosen and everything that was only for trying.
+- Remove every sketch, `src/sketches/<subject>/`, or the check says no. If she is not done with a sketch about something else, keep it on a branch of its own first: `git switch -c work/sketches-<subject>`, then `git switch -`.
 - Is something half done? Hide it with a switch in `src/data/environment.ts`.
 - Take in what is new, and solve conflicts so that both changes survive:
 

@@ -1,9 +1,9 @@
 ---
 name: nyt-arbejde
-description: From a wish to a change she can see and try on her Mac. Use when Jannie wants something new or different in the app, large or small - "kan vi få", "jeg vil gerne have", "jeg har en idé", "lav", "tilføj", "ret", "flyt", "gør den større", "fjern", "vi går i gang med". Not for questions, and not when something is broken.
+description: Changes what is in the app, and builds a chosen sketch in for real. Use for "ret", "flyt", "gør den større", "fjern", "tilføj et felt", "kan vi få plads til", "byg den rigtigt ind", "ja, byg den". Something new to look at begins with designer. Not for questions, and not when something is broken.
 ---
 
-# A new wish
+# Change the app
 
 She sees it first. Everything else comes after, and she should not wait for it.
 
@@ -15,15 +15,19 @@ She sees it first. Everything else comes after, and she should not wait for it.
 
 No sketches, tests, agents or checks by hand.
 
-## Something larger
+## Something new to look at
+
+A page, a section, a new look, or more than one good way: the skill `designer`. It is there within a minute, and nothing below is needed until she wants it built in. A single field or button in something that exists goes straight on the page, as below.
+
+## Build it in
 
 1. **Find the pieces:** `npm run map`, and then only the files that matter. Is it planned in `docs/flytteplan.md`? Use the names and components from there.
 2. **Tell her before the first edit** if it needs AI, a new service, a new package or a protected file. A new field that is saved always touches `firestore.rules`: Lars must say yes before QA, and she will be asked whether you may edit the file, so tell her to press allow. Ask one question if the answer changes the result.
-3. **Show it before the rest is built.** Tell her where to look.
-   - One obvious way: put it on the page, without tests. A new field goes in the form first, and you go on with saving it while she looks. Say so, or she thinks that it is broken: "Du kan se feltet nu, men det, du skriver, bliver ikke gemt endnu. Det laver jeg imens." Tell her when it does.
-   - More good ways: the skill `designer`, two or three sketches side by side. Wait for her choice.
-   - A new page or a new kind of thing to save: the skill `arkitekt` first.
-4. **Build the chosen one.** Now come the tests: for logic, data and forms, written first and seen to fail. Remove what was not chosen.
+3. **Show it before the rest is built.**
+   - A chosen sketch: build it from real components so that it looks like the sketch, and put the texts in `src/texts/`. Say what had to differ.
+   - One field or button: put it on the page, without tests. A new field goes in the form first, and you go on with saving it while she looks. Say so, or she thinks that it is broken: "Du kan se feltet nu, men det, du skriver, bliver ikke gemt endnu. Det laver jeg imens." Tell her when it does.
+   - A new kind of thing to save: look into it as in the skill `arkitekt` first, but ask her only if the ways differ for her.
+4. **Build the rest.** Now come the tests: for logic, data and forms, written first and seen to fail. Save the sketches of this subject one last time, and then remove them. They can still be found in Git.
 5. **See that it works,** as in verification, and save it.
 
 ## Save it

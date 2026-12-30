@@ -1,6 +1,6 @@
 # Sådan beder du Claude
 
-Skriv, hvad du vil opnå, og hvorfor. Lad Claude foreslå hvordan. Du kan altid sige nej.
+Skriv, som du gør til et artifact: hvad du vil opnå, og hvorfor. Lad Claude foreslå hvordan. Du kan altid sige nej.
 
 ```text
 Når jeg står i en boghandel, vil jeg hurtigt kunne se, om jeg allerede har bogen. Hvad kan vi gøre?
@@ -38,6 +38,7 @@ Her er mine idéer til reolen. Hvilken skal vi tage først, og hvorfor?
 
 ## Undervejs
 
+- **Korte svar er nok, når du ser på en skitse:** "Mere luft." "Den blå fra den anden." "Den forrige var bedre."
 - **Du må gerne afbryde.** Skriv en rettelse, mens Claude arbejder, og tryk Enter. Skal det stoppe nu, så tryk på stopknappen eller Esc.
 - **Forstår du ikke svaret,** så skriv "forklar det kortere" eller "hvad betyder det for mig?".
 - **Er du i tvivl om, hvad du vil,** så bed Claude spørge: "Stil mig fem spørgsmål, til du ved, hvad jeg mener."

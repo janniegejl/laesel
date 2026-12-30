@@ -1,10 +1,24 @@
 # Idéer og branches
 
-Sig bare din næste idé. Du skal ikke vælge, hvor den hører til. Det gør Claude og fortæller dig det i én sætning.
+Sig bare din næste idé. Du skal ikke vælge, hvor den hører til. Det gør Claude.
 
 ```text
 Vis mig tre forslag til, hvordan man kan se, at en bog er lånt.
 ```
+
+## Skitser er det nye ord for artifacts
+
+- **Det samme:** Én idé, noget at se på med det samme, og frit spil. En skitse kan ikke ødelægge noget.
+- **Nyt:** Skitserne ligger samlet på siden `/sketches` i øveappen, ved siden af hinanden og i telefonbredde. De bruger Læsels egne dele og kan bygges ind i appen.
+- **Tager længere:** At bygge den ind. Det sker først, når du siger ja.
+
+Har du lavet noget i et artifact, så træk filen eller et billede ind, eller kopiér koden:
+
+```text
+Byg den her. Det vigtigste er de små sedler, der ligger lidt skævt.
+```
+
+Det, du har gemt i dit artifact, følger ikke med, og Læsel bruger ikke AI. Er der rigtige bøger eller navne i det, bytter Claude dem ud med opdigtede.
 
 ## Hvad er en branch?
 
@@ -32,7 +46,7 @@ Gerne flere. En branch er til et samlet stykke arbejde, for eksempel "arbejdet m
 
 ## Sammenlign og vælg
 
-Forslag, der er bygget, kan stå på en særlig side i øveappen, `/components`, hvor alle dele kan ses i lyst og mørkt. Bed om at se dem i telefonbredde også.
+Forslagene står ved siden af hinanden med hver sit navn. Bland dem gerne.
 
 ```text
 Jeg kan godt lide mærkatet fra B, men placeringen fra A. Prøv det.

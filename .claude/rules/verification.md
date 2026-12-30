@@ -11,9 +11,9 @@
 - `npm run check` once, before a pull request, never "to be safe" along the way. Run it in the background, and let her go on.
 - Read the result to the end. Green counts only for the code it ran on.
 - **Red means fix the code.** Never suggest turning a check off, lowering a limit, or skipping or deleting a test to get through, and never run it again hoping for green. If a check is wrong, explain why; the change then needs approval as a protected file.
-- An error in logic or data gets a test that fails first. Sketches and proposals are not tested. Tests are written when one is chosen.
+- An error in logic or data gets a test that fails first. Sketches are neither tested nor checked: one look, and no error in the output.
 
-## Done means
+## Done means, when it is not a sketch
 
 1. The check for this step has run, and you have read it.
 2. You have seen the change in the browser. One look is enough along the way. Before a pull request: phone width (375) and computer width, both themes if colours changed, and no errors in the console. Say so if it could not be seen. In claude.ai/code there is no preview and the emulators do not run: say it, and let GitHub run the rest.

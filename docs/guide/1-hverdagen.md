@@ -10,13 +10,13 @@ Her er en hel ændring fra start til slut.
 Jeg glemmer altid, hvem jeg har lånt en bog af. Kan vi få plads til at skrive det?
 ```
 
-Claude finder ud af, hvor det hører til. Er der noget, der kræver Lars' ja, siger Claude det nu, så du ved det. I kan stadig bygge og prøve det.
+Er det en lille ting i noget, der findes, kommer den direkte på siden. Er det noget nyt at se på, får du først en skitse.
 
 ## 2. Se det
 
 Appen vises i Claude-appen. Kan du ikke se den, så tryk på **Browser** i panelet, eller skriv "vis mig appen". Siden opdaterer sig selv, når noget er ændret.
 
-Er der flere gode måder at gøre det på, får du to eller tre skitser ved siden af hinanden. Vælg en, bland dem, eller sig nej til dem alle.
+Vil du have flere at vælge imellem, så bed om to eller tre skitser. Vælg en, bland dem, eller sig nej til dem alle.
 
 ## 3. Ret, til du er glad
 
@@ -24,7 +24,9 @@ Er der flere gode måder at gøre det på, får du to eller tre skitser ved side
 Flyt feltet op under forfatteren, og kald det "Lånt af".
 ```
 
-Hver idé bliver gemt for sig. Derfor kan du senere fortryde én uden at miste de andre.
+Du kan altid skrive "den forrige var bedre". Claude gemmer undervejs, uden at du skal tænke på det.
+
+Er det en skitse, spørger Claude til sidst: "Skal jeg bygge den rigtigt ind i appen?" Det tager længere end at tegne den, for nu skal den gemme, virke på telefonen og ikke ødelægge noget andet. Kræver det Lars' ja, får du det at vide her.
 
 ## 4. Sig, at den er god
 
