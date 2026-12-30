@@ -33,6 +33,8 @@ The version before must be able to live with the new data, or a rollback breaks 
 | New collection | Two: the version before must know it when an account is deleted |
 | Remove a field or an access | A later release, when nothing uses it |
 
+A rollback takes back the app, never `firestore.rules`: the older rules refuse every change to a book with a newer field.
+
 ## A new field on a book
 
 1. `src/logic/schemas.ts`: optional. Text uses `textUpTo` with a limit from `src/logic/limits.ts`, never Zod's `.max()`, which counts emoji in another way than the rules.
@@ -44,7 +46,7 @@ The version before must be able to live with the new data, or a rollback breaks 
 node scripts/with-emulators.mjs --only=auth,firestore -- npx vitest run tests/rules/validation.test.ts -t "a book with every field"
 ```
 
-5. `src/data/copyFormatValues.ts`: a name in the copy, so the field comes along when she saves a copy and puts it in again. The names there now are never changed.
+5. `src/data/copyFormatValues.ts`: a name in the copy, so the field comes along when she saves a copy and puts it in again. The names there now are never changed. An older version keeps what it does not know in `legacy.laeselNewer`: look there too when a book or a copy is read.
 6. `src/logic/bookForm.ts`, `src/texts/bookForm.ts` and `BookForm`, if it is to be written in the form.
 7. `npm run check -- --only=tests`. Before `main` also `security-reviewer`.
 
