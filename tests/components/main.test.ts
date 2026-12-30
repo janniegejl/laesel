@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { notSetUp } from '../../src/texts/errors'
 
+vi.mock('../../src/data/firebaseConfig', async (load) => ({
+  ...(await load<typeof import('../../src/data/firebaseConfig')>()),
+  firebaseConfig: { qa: null, production: null },
+}))
+
 afterEach(() => {
   vi.unstubAllEnvs()
 })
