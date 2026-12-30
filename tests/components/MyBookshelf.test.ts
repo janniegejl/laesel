@@ -29,7 +29,9 @@ import {
   openBook,
   placesRead,
   press,
+  putToastAt,
   readAloudOn,
+  roomBelow,
   settle,
   valueOf,
 } from './user'
@@ -173,6 +175,13 @@ describe('a message', () => {
     expect(readAloudOn(app)).toEqual([])
     await tell(SECOND)
     expect(readAloudOn(app)).toEqual([SECOND])
+  })
+
+  it('never hides the last button of the page, which can be scrolled free of it', async () => {
+    const layout = putToastAt(90)
+    await tell(FIRST)
+    expect(roomBelow(app)).toBeGreaterThanOrEqual(90)
+    layout.mockRestore()
   })
 
   it('is read aloud when it comes just as the dialog is closed or opened', async () => {

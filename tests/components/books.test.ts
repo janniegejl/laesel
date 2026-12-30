@@ -91,6 +91,14 @@ describe('the shelf at the top', () => {
     expect(spines).toHaveLength(1)
     expect(spines[0]).toContain(texts.status.reading)
   })
+
+  it('is read aloud with what the look of a spine tells: a favourite, and one that is read again', () => {
+    const nameOf = (book: Partial<Reading>) => namesOf(show([reading(book)]), 'button').join('|')
+    expect(nameOf({ isFavorite: true })).toContain(texts.book.favorite)
+    expect(nameOf({ rereadNumber: 1 })).toContain(texts.book.reread)
+    const plain = nameOf({})
+    for (const mark of [texts.book.favorite, texts.book.reread]) expect(plain).not.toContain(mark)
+  })
 })
 
 describe('the books she has read', () => {

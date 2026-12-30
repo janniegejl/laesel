@@ -1,6 +1,7 @@
 // What a user sees and does. Everything is found as she finds it: by what it is, and by its name in src/texts.
 // When a page is built in another way, mend this file and not the tests.
 import { DOMWrapper, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { vi } from 'vitest'
 import { nextTick } from 'vue'
 import { bookshelf } from '../../src/texts/bookshelf'
 import { afterReading } from './clock'
@@ -122,3 +123,12 @@ export const messagesOn = (page: Page) => page.findAll('.app-toast .message').ma
 export const readAloudOn = (page: Page) => page.findAll('.app-toast[role=status] .message').map((one) => one.text())
 /** What she points at to make it stay. */
 export const toastOn = (page: Pick<VueWrapper, 'get'>) => page.get('.app-toast .box')
+/** Lays out the page as a browser would, with the top of the message this far from the bottom of the window. */
+export function putToastAt(fromBottom: number) {
+  return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, this.matches('.app-toast .box') ? window.innerHeight - fromBottom : 0, 300, 70)
+  })
+}
+/** The empty room at the end of the page, so its last button can be scrolled free of the message. */
+export const roomBelow = (page: Pick<VueWrapper, 'get'>) =>
+  Number.parseInt(page.get<HTMLElement>('.page-layout').element.style.paddingBottom || '0')
