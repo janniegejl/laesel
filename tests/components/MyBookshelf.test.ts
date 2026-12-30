@@ -101,6 +101,15 @@ const signInAs = async (someone: typeof anna | null) => {
 }
 const path = () => router.currentRoute.value.path
 
+describe('the shelf with only some of the books', () => {
+  it('opens from the name of an author, and leads back to all of them', async () => {
+    await press(app, texts.filtered.author('Ida Lund'))
+    expect(booksOn(app)).toEqual([HAVEN])
+    await press(app, texts.filtered.all)
+    expect(booksOn(app)).toContain(FYRET)
+  })
+})
+
 describe('reading a book again', () => {
   it('keeps the old reading, and Fortryd puts the book back as it was', async () => {
     await openBook(app, HAVEN)

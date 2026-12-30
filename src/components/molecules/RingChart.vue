@@ -3,8 +3,9 @@ import { computed } from 'vue'
 import { bookkeeping as texts } from '../../texts/bookkeeping'
 
 const props = defineProps<{
-  parts: readonly { name: string; count: number }[]
+  parts: readonly { name: string; count: number; key?: string }[]
 }>()
+const emit = defineEmits<{ choose: [key: string] }>()
 
 const RADIUS = 40
 const AROUND = 2 * Math.PI * RADIUS
@@ -15,11 +16,12 @@ const total = computed(() => props.parts.reduce((sum, { count }) => sum + count,
 const slices = computed(() => {
   let at = 0
   const gap = props.parts.length > 1 ? GAP : 0
-  return props.parts.map(({ name, count }, index) => {
+  return props.parts.map(({ name, count, key }, index) => {
     const length = (count / total.value) * AROUND
     const slice = {
       name,
       count,
+      key,
       share: Math.round((count / total.value) * 100),
       color: COLORS[index % COLORS.length] ?? '',
       dashes: `${Math.max(0, length - gap)} ${AROUND}`,
@@ -54,7 +56,8 @@ const slices = computed(() => {
     <ul>
       <li v-for="slice in slices" :key="slice.name">
         <i :style="{ background: slice.color }" aria-hidden="true"></i>
-        <span>{{ slice.name }}</span>
+        <button v-if="slice.key" type="button" @click="emit('choose', slice.key)">{{ slice.name }}</button>
+        <span v-else>{{ slice.name }}</span>
         <strong>{{ slice.count }}</strong>
         <span class="share">{{ texts.genders.share(slice.share) }}</span>
       </li>
@@ -110,6 +113,19 @@ li {
   display: flex;
   align-items: center;
   gap: var(--space-8);
+}
+
+button {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  color: var(--selected);
 }
 
 i {

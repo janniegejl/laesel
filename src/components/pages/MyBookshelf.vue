@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useShelfFilter } from '../../composables/useShelfFilter'
 import { useBackCloses } from '../../composables/useBackCloses'
 import { useBookDeletion } from '../../composables/useBookDeletion'
 import { useBookForm } from '../../composables/useBookForm'
@@ -15,12 +16,16 @@ import { running } from '../../data/running'
 import { toDateText } from '../../logic/dates'
 import { afterSaving, chooseYear, leadOf, shelfView, START } from '../../logic/shelfView'
 import { readAgain } from '../../logic/reread'
+import { sortBooks } from '../../logic/shelf'
 import { HOME } from '../../logic/signInPath'
 import { bookForm as formTexts, genreNames } from '../../texts/bookForm'
 import { bookshelf as texts } from '../../texts/bookshelf'
 import { errorText } from '../../texts/errorText'
 import AppButton from '../atoms/AppButton.vue'
+import AppIcon from '../atoms/AppIcon.vue'
+import IconButton from '../atoms/IconButton.vue'
 import EmptyState from '../molecules/EmptyState.vue'
+import OtherChoices from '../molecules/OtherChoices.vue'
 import SearchAndSort from '../molecules/SearchAndSort.vue'
 import SortMenu from '../molecules/SortMenu.vue'
 import YearPicker from '../molecules/YearPicker.vue'
@@ -57,6 +62,13 @@ watch(
   (chosen) => (chosenYear.value = chosen),
 )
 const order = useSortOrder()
+const { filter, matching, title: filterTitle, others, show, choose, showAll, back } = useShelfFilter()
+const filtered = computed(() => sortBooks(matching.value, order.value))
+/** The logo leads to the whole shelf as it was first. */
+function restart() {
+  choice.value = { ...START }
+  if (filter.value) void showAll()
+}
 const isRainbow = useShelfRainbow()
 const view = computed(() =>
   shelfView(books.value, choice.value, { order: order.value, today: today.value, genreNames }),
@@ -206,7 +218,7 @@ async function toggleFavorite(id: string) {
     is-title-hidden
     :lead="lead"
     :has-dialog="openForm !== undefined"
-    @restart="choice = { ...START }"
+    @restart="restart"
   >
     <template #shelf>
       <!-- An empty shelf says that the first book is missing, which nobody knows before the books are here. -->
@@ -227,25 +239,59 @@ async function toggleFavorite(id: string) {
       >
         <AppButton variant="primary" @click="edit()">{{ texts.empty.add }}</AppButton>
       </EmptyState>
+      <div v-else-if="filter">
+        <div class="above">
+          <IconButton :label="texts.filtered.back" @click="back"><AppIcon name="back" /></IconButton>
+          <AppButton variant="ghost" @click="showAll">{{ texts.filtered.all }}</AppButton>
+        </div>
+        <EmptyState v-if="filtered.length === 0" :message="texts.noMatches" />
+        <BookShelf
+          :title="filterTitle"
+          :books="filtered"
+          :hide-club-ribbon="filter.by === 'club'"
+          @open="edit"
+          @toggle-favorite="toggleFavorite"
+          @show-author="show('author', $event)"
+          @show-club="show('club', '')"
+        >
+          <template v-if="filtered.length > 1" #actions><SortMenu v-model="order" /></template>
+          <OtherChoices :choices="others" :current="filter.value" @choose="choose" />
+        </BookShelf>
+      </div>
       <template v-else>
         <SearchAndSort v-model:status="choice.status" v-model:query="choice.query" :counts="view.counts">
           <AppButton v-if="loaded" class="add" variant="primary" @click="edit()">{{ texts.add }}</AppButton>
         </SearchAndSort>
         <EmptyState v-if="view.isEmpty" :message="texts.noMatches" />
-        <CurrentlyReading :books="view.reading" @open="edit" @toggle-favorite="toggleFavorite" />
+        <CurrentlyReading
+          :books="view.reading"
+          @open="edit"
+          @toggle-favorite="toggleFavorite"
+          @show-author="show('author', $event)"
+          @show-club="show('club', '')"
+        />
         <BookShelf
           :title="readTitle"
           :books="view.read"
           :group-by-year="order === 'date'"
           @open="edit"
           @toggle-favorite="toggleFavorite"
+          @show-author="show('author', $event)"
+          @show-club="show('club', '')"
         >
           <template v-if="view.read.length > 1" #actions
             ><SortMenu v-model="order" v-model:rainbow="isRainbow"
           /></template>
           <YearPicker v-if="!view.isSearching" v-model="year" :years="view.years" />
         </BookShelf>
-        <BookShelf :title="texts.status.want" :books="view.want" @open="edit" @toggle-favorite="toggleFavorite" />
+        <BookShelf
+          :title="texts.status.want"
+          :books="view.want"
+          @open="edit"
+          @toggle-favorite="toggleFavorite"
+          @show-author="show('author', $event)"
+          @show-club="show('club', '')"
+        />
       </template>
     </div>
 
@@ -283,6 +329,13 @@ async function toggleFavorite(id: string) {
 }
 
 /* As high as the shelf that comes. */
+.above {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-bottom: var(--space-12);
+}
+
 .shelf-row {
   display: flex;
   align-items: flex-end;

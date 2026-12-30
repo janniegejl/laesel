@@ -39,5 +39,6 @@ export const bookkeeping = {
   countries: 'Lande du læser fra',
   otherCountries: 'Og fra',
   top: 'Dine højest vurderede',
+  show: (what: string) => `Se bøgerne. ${what}`,
   nothing: 'Ikke noget at vise endnu.',
 } as const
