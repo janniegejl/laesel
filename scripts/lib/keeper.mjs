@@ -97,7 +97,7 @@ async function startEmulators() {
   const isReady = () => readFileSync(log, 'utf8').includes('All emulators ready!')
   await waitForStart(firebase, isReady, () => new LoggedProblem('Emulatorerne kunne ikke starte.'))
   if (stopping) return
-  if (set.data && !saved) await seed(set.ports.auth)
+  if (set.data) await seed(set.ports)
   isDataLoaded = true
 }
 

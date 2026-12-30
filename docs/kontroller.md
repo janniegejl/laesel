@@ -49,7 +49,7 @@ Målt 2026-12-30 på Mac'en fra forsøgene nedenfor, med Node v26.8.1 (projektet
 
 ## Appen på Mac'en med øvelogin og øvedatabase
 
-- **Start:** `npm run dev`. Appen åbner på http://localhost:5173. Øveloginet er Anna (anna@example.com); adgangskoden står i `scripts/seed.mjs` og virker kun her.
+- **Start:** `npm run dev`. Appen åbner på http://localhost:5173. Øveloginet er Anna (anna@example.com); adgangskoden står i `scripts/seed.mjs` og virker kun her. Har Anna ingen bøger, lægges 25 opdigtede bøger og nogle æselører ind (`scripts/practice-books.mjs`). Har Anna bare én bog, røres intet.
 - **Stop:** Ctrl+C, eller stop forhåndsvisningen i Claude. Testdata gemmes i `.emulator-data/current`, og kopien før ligger i `.emulator-data/previous`. En ny kopi tages først i brug, når den er hel. Er den nyeste kopi beskadiget, åbnes den før, og `npm run dev` siger det. Den beskadigede flyttes til `.emulator-data/damaged`.
 - **Startes den to gange,** gemmer og stopper den første, og den nye tager over.
 - **Stop Læsel, før Mac'en slukkes eller genstartes.** Stoppes alle programmerne på én gang, går det tabt, der er lavet siden sidste stop. Den sidst gemte kopi bevares, og næste start rydder selv op.

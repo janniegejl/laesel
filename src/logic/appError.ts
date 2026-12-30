@@ -1,0 +1,26 @@
+/** Everything that can go wrong for the user in src/data/. src/texts/errors.ts has a text for each. */
+export type AppErrorCode =
+  | 'wrong-credentials'
+  | 'email-in-use'
+  | 'weak-password'
+  | 'invalid-email'
+  | 'sign-up-closed'
+  | 'too-many-attempts'
+  | 'popup-closed'
+  | 'offline'
+  | 'signed-out'
+  | 'invalid-book'
+  | 'book-not-found'
+  | 'unknown'
+
+export class AppError extends Error {
+  override readonly name = 'AppError'
+
+  constructor(
+    readonly code: AppErrorCode,
+    /** What was thrown first, for the one who looks for the mistake. Never for the user. */
+    cause?: unknown,
+  ) {
+    super(code, { cause })
+  }
+}
