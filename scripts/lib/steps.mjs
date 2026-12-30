@@ -64,5 +64,11 @@ export const STEPS = [
   { name: 'osv-scanner', label: 'Sikkerhedshuller', run: vulnerabilities },
   { name: 'actionlint', label: 'Workflows', folders: ['.github/workflows'], run: workflowSyntax },
   { name: 'zizmor', label: 'Workflows, sikkerhed', folders: ['.github/workflows'], run: workflowSecurity },
+  {
+    name: 'workflow-locks',
+    label: 'Låsene i workflows',
+    folders: ['.github/workflows'],
+    run: module('workflow-locks'),
+  },
   { name: 'npm-ci', label: 'Pakkelisten', run: lockFile },
 ]

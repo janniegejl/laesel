@@ -1,0 +1,78 @@
+# Whatever lands on main is checked and published to QA. Then the draft of the next release points at it.
+name: QA
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# In order, so an older version never ends up on top of a newer one. If several wait, only the newest runs:
+# it holds the others.
+concurrency:
+  group: qa
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Næste version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # With all tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: next
+        run: node scripts/deploy/next-version.mjs
+
+  deploy:
+    name: QA
+    needs: version
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      id-token: write
+    # The whole address, so it is always the file on main. A change of owner must be corrected here.
+    uses: larsbaunwall/laesel/.github/workflows/deploy.yml@main
+    with:
+      environment: qa
+      commit: ${{ github.sha }}
+      version: ${{ needs.version.outputs.version }}
+      include_rules: true
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  draft:
+    name: Release-kladden
+    needs: [version, deploy]
+    # Only what is in QA can be released.
+    if: needs.deploy.outputs.address != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node scripts/deploy/update-draft.mjs
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          COMMIT: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}

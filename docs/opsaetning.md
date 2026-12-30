@@ -33,11 +33,12 @@ Trin 3 skal komme før trin 4. Google-adgangen er bundet til ejerens navn, og ku
 | `GOOGLE_WORKLOAD_IDENTITY_PROVIDER` | Variabel i hvert miljø | `projects/<projektnummer>/locations/global/workloadIdentityPools/github/providers/laesel-deploy` |
 | `GOOGLE_SERVICE_ACCOUNT` | Variabel i hvert miljø | `laesel-deploy@<projekt-id>.iam.gserviceaccount.com` |
 | `SONAR_PROJECT_KEY`, `SONAR_ORGANIZATION` | Variabler for hele repoet | Fra SonarQube, se [flytning.md](flytning.md) |
+| `SONAR_TOKEN` | Secret til Actions og til Dependabot | Fra SonarQube, se [flytning.md](flytning.md) |
 | `github` | Pool i Google | |
 | `laesel-deploy` | Provider og servicekonto i Google | |
 | `laeselDeploy` | Rolle i Google | |
 
-Ingen af værdierne er hemmelige. De er variabler, ikke secrets.
+Kun `SONAR_TOKEN` er hemmelig. Resten er variabler, ikke secrets.
 
 ## 1. Nu
 
@@ -50,14 +51,14 @@ Repoet er privat på Lars' konto, og der er ingen Firebase-projekter.
    - Står der en rigtig adresse i gamle commits, så beslut **før det første push**, om den må blive offentlig, eller om historikken skal skrives om. Når repoet er offentligt, kan det ikke gøres om.
 3. **Opret repoet som Private,** hvis det ikke findes, og send `main` op. Den lokale spærring tillader det første push til et tomt repo og afviser alle senere. ([GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/quickstart-for-repositories))
    - Det virkede, når der står **Private** ved navnet.
-4. **Se første kørsel under Actions.** Kontrollerne kører. SonarQube skriver "Ikke slået til endnu", og udgivelsen springes over, fordi `FIREBASE_PROJECT_ID` mangler.
-   - Det virkede, når jobbet `all-checks` er grønt.
+4. **Se første kørsel under Actions.** Den hedder **QA** og kører alle kontroller. CodeQL, nye pakker og SonarQube skriver "Ikke slået til endnu", og udgivelsen springes over, fordi miljøet `qa` ikke findes.
+   - Det virkede, når jobbet `all-checks` er grønt. Kontrollerne er aldrig prøvet på GitHubs maskiner, som kører Linux, så regn med, at noget skal rettes første gang.
 
 Så længe repoet er privat, gælder dette:
 
 - **Kørsler koster af en kvote.** GitHub Free har kørsler for 12 dollar om måneden med, Pro for 18. En almindelig Linux-maskine koster 0,006 dollar i minuttet, så det er cirka 2.000 og 3.000 minutter. Offentlige repoer kører gratis på standardmaskinerne. ([GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions))
 - **Der er ingen rigtige låse på GitHub Free.** `main` er kun beskyttet af den lokale spærring, som kan omgås.
-- **Udgiv ingen release.** Et workflow, der bruger et miljø, som ikke findes, [opretter det uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments). Står `qa` allerede under **Settings → Environments** efter første kørsel, er det derfor. Det rettes i [flytning.md](flytning.md#4-lav-miljøerne).
+- **Udgiv ingen release.** Et workflow, der bruger et miljø, som ikke findes, [opretter det uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments). Læsels workflows ser efter først og springer udgivelsen over, men versionen ville være brugt.
 
 ## 2. Når Firebase er klar
 
@@ -66,7 +67,7 @@ Trin 1-7 laves to gange: én gang for QA og én gang for produktion. Brug to ads
 1. **Opret projektet** i [Firebase-konsollen](https://console.firebase.google.com/), og bliv på gratisplanen Spark. Slå Gemini og Google Analytics fra, hvis du bliver spurgt; appen bruger dem ikke. ([Firebase](https://firebase.google.com/docs/web/setup))
    - Skriv projekt-id og projektnummer ned. Begge står under **Project settings**. Id'et kan ikke ændres.
 2. **Opret databasen i `eur3`.** Vælg **Databases & Storage → Firestore → Create database**, Standard edition, database-id `(default)`, placering `eur3` og **production mode**. ([Firebase](https://firebase.google.com/docs/firestore/quickstart), [placeringer](https://firebase.google.com/docs/firestore/locations))
-   - **Gør det før alt andet, og se, at der står `eur3`.** Placeringen kan aldrig ændres. Mangler databasen, når Firebases værktøj udgiver reglerne, prøver det selv at oprette den, og standarden er `nam5` i USA.
+   - **Gør det før alt andet, og se, at der står `eur3`.** Placeringen kan aldrig ændres. Mangler databasen, når Firebases værktøj udgiver reglerne, prøver det selv at oprette den. `firebase.json` beder om `eur3`, men uden den linje er standarden `nam5` i USA.
 3. **Slå login til.** Under **Security → Authentication → Sign-in method** slås **Email/Password** og **Google** til. Lad login uden adgangskode (e-mail-link) være slået fra. ([e-mail](https://firebase.google.com/docs/auth/web/password-auth), [Google](https://firebase.google.com/docs/auth/web/google-signin))
    - Det virkede, når begge står som slået til på listen.
 4. **Luk for nye brugere, men ikke for sletning.** Under **Settings → User actions** i Authentication er der to valg, ét for at oprette og ét for at slette. Slå kun **oprette** fra. Slås sletning fra, virker "Slet min konto" ikke. ([Google](https://docs.cloud.google.com/identity-platform/docs/concepts-manage-users))
@@ -237,7 +238,8 @@ Emulatoren svarer ikke som Google i alt. Indtil et punkt er prøvet, er det **ik
 
 **Udgivelse**
 
-- [ ] Rul QA tilbage til en tidligere release med `rollback.yml`, og frem igen. Om `rollback.yml` kan vælge QA, er **ikke bekræftet**. Kan den ikke, så øv det i produktion, før andre lukkes ind.
+- [ ] Rul QA tilbage til en tidligere release: **Actions → Rul tilbage → Run workflow**, og vælg `qa`. Læg derefter en lille ændring på `main`, så QA får den nyeste version igen.
+- [ ] Se i kørslen, hvor lang tid det hele tog. Alle kontroller køres igen på den gamle version, før den udgives.
 
 ## 6. Før andre lukkes ind
 
@@ -247,7 +249,7 @@ Indtil alt her er gjort, er oprettelse lukket i både QA og produktion. **QA for
 - [ ] **Budgetalarm.** Firebase spørger, når du skifter. Sæt et lille beløb og flere trin, for eksempel 50, 90 og 100 %. Alarmen sender en mail, men [stopper ikke forbruget](https://firebase.google.com/docs/projects/billing/avoid-surprise-bills), og Firestore har intet loft, der gør. Sørg for, at begge får mailen.
 - [ ] **Daglig backup.** I Google Cloud-konsollen: Åbn siden **Databases** for Firestore, klik **Edit settings** i kolonnen **Scheduled backups**, derefter **Edit**, og vælg **Daily**. En kopi gemmes i højst 14 uger. Backup er ikke med i det gratis. ([backup](https://firebase.google.com/docs/firestore/backups), [priser](https://cloud.google.com/firestore/pricing))
 - [ ] **Øv en gendannelse uden for produktion.** En backup gendannes altid til en **ny** database, aldrig oven i den gamle. Appen bruger `(default)`, så skriv under øvelsen ned, hvordan data kommer tilbage dertil. Øves det i QA, skal QA også have betalingsplanen imens.
-- [ ] **Øv en tilbagerulning** af appen, helst i QA. Se [prøverne](#5-prøv-i-qa).
+- [ ] **Øv en tilbagerulning** af appen i QA. Se [prøverne](#5-prøv-i-qa).
 - [ ] **App Check,** så databasen er sværere at bruge uden om appen. ([opsætning](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider), [slå kravet til](https://firebase.google.com/docs/app-check/enable-enforcement))
   - Det kræver en ændring i koden og flere adresser i sikkerhedsheaderne i `firebase.json`: `https://content-firebaseappcheck.googleapis.com` i `connect-src`, `https://www.google.com/recaptcha/` og `https://www.gstatic.com/recaptcha/` i `script-src` og Googles adresse i `frame-src`. Adresserne er fundet i pakkens kode og er **ikke bekræftet** ved forsøg.
   - Slå først kravet til, når tallene viser, at appens egne kald bliver godkendt.

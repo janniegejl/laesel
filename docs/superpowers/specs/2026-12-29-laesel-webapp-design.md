@@ -239,7 +239,7 @@ Versioner hedder `v2026.1`, `v2026.2` og så videre. En release indeholder altid
 
 ### Tilbagerulning
 
-- Workflowet "Rul tilbage" udgiver appen fra en tidligere release. Claude kan starte det, og Jannie godkender på samme måde som ved en release. Det rører hverken data eller adgangsregler.
+- Workflowet "Rul tilbage" udgiver appen fra en tidligere release. Jannie starter det med knappen på GitHub og godkender på samme måde som ved en release. Claude kan kun læse, hvad der sker (besluttet 30. december 2026). Det rører hverken data eller adgangsregler.
 - Derfor skal nye data og regler også virke med den forrige version af appen. Et felt eller en adgang fjernes først i en senere release.
 - Er det reglerne, der er forkerte, rettes de med en ny ændring gennem QA. En strammere regel kan altid haste igennem samme vej.
 - Ødelagte data kan gendannes fra backup, når den er slået til. Det er sidste udvej, fordi alt nyere kan gå tabt, og kræver Lars eller en anden teknisk person.
@@ -320,7 +320,7 @@ Repoet bliver offentligt og kommer til at ligge på Jannies gratis konto. Så er
 - Der kobles ikke flere på nu. Black Duck SCA har ingen synlig gratis plan, og Coverity Scan nævner hverken TypeScript eller Vue. Snyk overlapper GitHubs egne kontroller. Socket er gratis og har adgang for agenter; det er første valg, hvis vi senere vil beskytte os bedre mod ondsindede pakker.
 - SonarQube bruger standardkravet "Sonar way", som ikke kan sænkes på gratisplanen. EU vælges ved oprettelsen.
 - Claude må læse fund, men ikke acceptere eller afvise dem. En kontrol stopper `NOSONAR` og tilsvarende kommentarer, der skjuler fund.
-- Adgangen fra GitHub til SonarQube laves uden fast nøgle, hvis gratisplanen tillader det. Ellers ligger nøglen som GitHub-hemmelighed.
+- GitHubs adgang til SonarQube er en nøgle, der ligger som GitHub-hemmelighed. Adgang uden nøgle ville give endnu et job retten til at bede Google om adgang (besluttet 30. december 2026).
 - SonarQube og adgangen til Google sættes først op, når repoet ligger på Jannies konto. Så skal det kun gøres én gang.
 
 **Skal bevises ved forsøg, fordi dokumentationen ikke svarer klart**

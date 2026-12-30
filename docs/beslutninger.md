@@ -77,11 +77,24 @@ De valg, der er svære at se i koden, med grunden og det, der kunne ændre dem. 
 - **Højst fem browsertests** og højst 150 dokumenter på en reol i dem. Emulatoren kan ikke sende større reoler sikkert.
 - **Den lokale spærring er en hjælp og ikke en lås.** Den kan omgås med `--no-verify`. De rigtige låse ligger hos GitHub og Google.
 
+- **SonarQube bruger en nøgle** (Lars, 30. december 2026). Alternativet uden nøgle kræver `id-token: write`, og den rettighed kan også bruges til at bede Google om adgang. Den må kun stå på jobbet, der udgiver. Kontrollen `workflow-locks` holder øje.
+
 Mere om kontrollerne og målingerne står i [kontroller.md](kontroller.md).
+
+## Udgivelse
+
+- **Jannie starter selv en tilbagerulning** (Lars, 30. december 2026). Claude kan kun læse under Actions, for en nøgle, der kan starte workflows, kan også slå dem fra.
+- **Appen bygges i et job uden adgang til Google.** Værktøjerne til at bygge kommer i mange pakker, og ingen af dem skal kunne bede om at udgive.
+- **Intet gemmes mellem kørsler på GitHub,** heller ikke pakkerne. En branch kunne ellers lægge noget, som næste udgivelse brugte. Det koster cirka et minut pr. kørsel (anslået).
+- **Pakkernes egne installationsprogrammer køres ikke** på GitHub (`npm ci --ignore-scripts`). Læsel virker uden dem.
+- **`main` kontrolleres som en del af QA-kørslen,** så kontrollerne ikke kører to gange. Alle kontroller køres igen før hver udgivelse, også ved en tilbagerulning.
+- **En udgivelse uden et beskyttet miljø stoppes.** GitHub ville ellers selv lave miljøet uden godkendelse.
 
 ## Kendte grænser
 
 - En anden åben fane eller enhed kan skrive i op til en time, efter at kontoen er slettet.
 - Der er intet loft over, hvor mange dokumenter én bruger kan have.
 - Får browseren aldrig hentet appens script, bliver startteksten stående uden en knap.
+- En tilbagerulning kan blive stoppet af en sårbarhed, der er fundet i en gammel pakke, siden versionen kom ud. Så er en ny rettelse gennem QA den hurtigste vej.
+- En release, der venter på godkendelse, kan holde på pladsen, så en tilbagerulning må vente. Afvis den først. Godkend aldrig en ældre release, der stadig venter, når en nyere er ude: så kommer den gamle tilbage.
 - Claudes nøgle handler som ejeren og kan teknisk set godkende den andens pull request. Se [flytning.md](flytning.md#8-forsøg).
