@@ -1,6 +1,8 @@
-import { deleteDoc, deleteField, disableNetwork, enableNetwork, updateDoc } from 'firebase/firestore'
+import { inspect } from 'node:util'
+import { deleteDoc, deleteField, disableNetwork, enableNetwork, setDoc, updateDoc } from 'firebase/firestore'
+import { signOut as signOutElsewhere } from 'firebase/auth'
 import { afterAll, afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
-import { effectScope } from 'vue'
+import { effectScope, reactive, watch } from 'vue'
 import { useAuth } from '../../src/data/auth'
 import { useLibrary } from '../../src/data/library'
 import type { DogEar, StoredBook } from '../../src/logic/types'
@@ -23,8 +25,9 @@ const firstPage = effectScope()
 firstPage.run(useLibrary)
 firstPage.stop()
 
-const { books, dogEars, loaded, error, hasUnsavedChanges, addBook, updateBook, deleteBook, restoreBook } = useLibrary()
-const { signIn, signOut } = useAuth()
+const { books, dogEars, loaded, error, hasUnsavedChanges, ...library } = useLibrary()
+const { addBook, updateBook, deleteBook, restoreBook, finishDeleting, finishWaitingDeletes } = library
+const { user, signIn, signOut } = useAuth()
 
 const lighthouse: StoredBook = {
   id: 'lighthouse',
@@ -126,6 +129,28 @@ describe('updateBook', () => {
     expect(book('garden')).toEqual(garden)
   })
 
+  it('never puts what the book says into the error', async () => {
+    const wrong = { review: 'Hemmelig tekst', rating: 99, status: 'hemmelig status' } as unknown as Partial<StoredBook>
+    const problem: unknown = await updateBook('garden', wrong).catch((thrown: unknown) => thrown)
+    expect(problem).toMatchObject({ code: 'invalid-book' })
+    expect(inspect(problem, { depth: Infinity, showHidden: true })).not.toMatch(/hemmelig|haven om natten/i)
+  })
+
+  it('leaves the other books and the dog-ears as the same objects', async () => {
+    const [lighthouseBefore, dogEarsBefore] = [book('lighthouse'), dogEars.value]
+    let shown = 0
+    const stop = watch(books, () => (shown += 1), { flush: 'sync' })
+    await updateBook('garden', { rating: 3 })
+    await isSaved()
+    await updateDoc(otherTab(uid).at('books/garden'), { rating: 4 })
+    await eventually(() => expect(book('garden')?.rating).toBe(4))
+    stop()
+    expect(book('lighthouse')).toBe(lighthouseBefore)
+    expect(dogEars.value).toBe(dogEarsBefore)
+    // Here at once, from Firestore's memory, and from the other tab. Not when only "saved" is told.
+    expect(shown).toBe(3)
+  })
+
   it('does not take a book as it was at one of its readings', () => {
     expectTypeOf<Reading>().not.toExtend<Parameters<typeof addBook>[0]>()
     expectTypeOf<Reading>().not.toExtend<Parameters<typeof updateBook>[1]>()
@@ -152,41 +177,111 @@ describe('addBook', () => {
   })
 })
 
-describe('deleteBook and restoreBook', () => {
-  it('removes a book with its dog-ears, and brings exactly the same back', async () => {
-    await updateBook('lighthouse', { rating: 5 })
-    // At once, so what was just written has to be in what can be restored.
+describe('deleting a book', () => {
+  const both = [[expect.objectContaining({ id: 'garden' }), expect.anything()], expect.objectContaining({ length: 3 })]
+
+  it('only hides it with its dog-ears, until the deletion is finished', async () => {
     const deleted = await deleteBook('lighthouse')
     expect([books.value, dogEars.value]).toEqual([[garden], [gardenNote]])
-    await isSaved()
-    expect(await onServer(uid, 'books/lighthouse')).toBeUndefined()
-    expect(await onServer(uid, 'dogEars/quote')).toBeUndefined()
-    expect(await onServer(uid, 'dogEars/note')).toBeUndefined()
-    // As in the old app, the other book still points at it, so an undo also mends that.
-    expect(await onServer(uid, 'books/garden')).toEqual(garden)
+    // Nothing waits for the server, so the page does not say that something is not saved.
+    expect(hasUnsavedChanges.value).toBe(false)
+    await rejectsWith(updateBook('lighthouse', { rating: 1 }), 'book-not-found')
+    await rejectsWith(addBook(lighthouse), 'invalid-book')
+    await aMoment()
+    expect(await onServer(uid, 'books/lighthouse')).toEqual(lighthouse)
+    // Added on another device while the undo message shows. It belongs to the book and goes with it.
+    const late: DogEar = { ...note, id: 'late' }
+    await setDoc(otherTab(uid).at('dogEars/late'), late)
+    await aMoment()
+    expect(dogEars.value).toEqual([gardenNote])
 
-    await restoreBook(deleted)
+    await finishDeleting(deleted)
+    expect(hasUnsavedChanges.value).toBe(true)
     await isSaved()
-    expect(await onServer(uid, 'books/lighthouse')).toEqual({ ...lighthouse, rating: 5 })
-    expect(await onServer(uid, 'dogEars/quote')).toEqual(quote)
-    expect(await onServer(uid, 'dogEars/note')).toEqual(note)
-    expect(dogEars.value).toHaveLength(3)
+    const names = ['books/lighthouse', 'dogEars/quote', 'dogEars/note', 'dogEars/late']
+    expect(await Promise.all(names.map((name) => onServer(uid, name)))).toEqual(names.map(() => undefined))
+    // As in the old app, the other book still points at it.
+    expect(await onServer(uid, 'books/garden')).toEqual(garden)
+    expect([books.value, dogEars.value]).toEqual([[garden], [gardenNote]])
+    // Too late to undo.
+    await rejectsWith(restoreBook(deleted), 'book-not-found')
   })
 
-  it('does not restore over a book that is there', async () => {
+  it('is undone without writing, so newer text from another device survives', async () => {
+    await offline()
     const deleted = await deleteBook('lighthouse')
     await restoreBook(deleted)
-    await updateBook('lighthouse', { review: 'Skrevet bagefter.' })
-    await restoreBook(deleted)
-    await isSaved()
-    expect(await onServer(uid, 'books/lighthouse')).toMatchObject({ review: 'Skrevet bagefter.' })
+    expect(hasUnsavedChanges.value).toBe(false)
+    await updateDoc(otherTab(uid).at('books/lighthouse'), { review: 'En lang anmeldelse.' })
+    await updateDoc(otherTab(uid).at('dogEars/quote'), { text: 'Rettet et andet sted.' })
+    await online()
+    await eventually(() => expect(book('lighthouse')?.review).toBe('En lang anmeldelse.'))
+    await aMoment()
+    expect(await onServer(uid, 'books/lighthouse')).toEqual({ ...lighthouse, review: 'En lang anmeldelse.' })
+    expect(await onServer(uid, 'dogEars/quote')).toEqual({ ...quote, text: 'Rettet et andet sted.' })
   })
 
-  it('does not restore the book of one user to another', async () => {
+  it('shows the book as it is now when it was edited while it was hidden', async () => {
+    const deleted = await deleteBook('lighthouse')
+    await updateDoc(otherTab(uid).at('books/lighthouse'), { review: 'Skrevet imens.' })
+    await updateDoc(otherTab(uid).at('dogEars/quote'), { text: 'Rettet imens.' })
+    await aMoment()
+    expect(books.value).toEqual([garden])
+    await restoreBook(deleted)
+    expect(book('lighthouse')).toEqual({ ...lighthouse, review: 'Skrevet imens.' })
+    expect(dogEars.value).toContainEqual({ ...quote, text: 'Rettet imens.' })
+  })
+
+  it('does not overwrite a book that was put back and edited elsewhere after it was deleted here', async () => {
+    const deleted = await deleteBook('lighthouse')
+    await finishDeleting(deleted)
+    await isSaved()
+    await offline()
+    const newer = { ...lighthouse, review: 'Lagt ind igen og rettet.' }
+    await setDoc(otherTab(uid).at('books/lighthouse'), newer)
+    await rejectsWith(restoreBook(deleted), 'book-not-found')
+    await finishDeleting(deleted)
+    await online()
+    await eventually(() => expect(book('lighthouse')).toEqual(newer))
+    await aMoment()
+    expect(await onServer(uid, 'books/lighthouse')).toEqual(newer)
+  })
+
+  it('finishes nothing after an undo, and an old undo message does not finish a new deletion', async () => {
+    const first = await deleteBook('lighthouse')
+    await restoreBook(first)
+    await finishDeleting(first)
+    expect([books.value, dogEars.value]).toEqual(both)
+    // A page may keep it in its own state, which wraps it.
+    const second = reactive(await deleteBook('lighthouse'))
+    await finishDeleting(first)
+    expect(hasUnsavedChanges.value).toBe(false)
+    await restoreBook(second)
+    expect([books.value, dogEars.value]).toEqual(both)
+    await aMoment()
+    expect(await onServer(uid, 'books/lighthouse')).toEqual(lighthouse)
+  })
+
+  it('leaves the book when the user changes before it is finished', async () => {
     const deleted = await deleteBook('lighthouse')
     const { uid: other } = await signUpNew()
     await rejectsWith(restoreBook(deleted), 'signed-out')
+    await finishDeleting(deleted)
+    expect(hasUnsavedChanges.value).toBe(false)
+    await signIn(email, PASSWORD)
+    await eventually(() => expect(book('lighthouse')).toEqual(lighthouse))
     expect(await onServer(other, 'books/lighthouse')).toBeUndefined()
+  })
+
+  it('can finish everything that waits before signing out', async () => {
+    await deleteBook('lighthouse')
+    await deleteBook('garden')
+    await finishWaitingDeletes()
+    expect(hasUnsavedChanges.value).toBe(true)
+    await isSaved()
+    expect(await onServer(uid, 'books/lighthouse')).toBeUndefined()
+    expect(await onServer(uid, 'books/garden')).toBeUndefined()
+    expect(await onServer(uid, 'dogEars/quote')).toBeUndefined()
   })
 })
 
@@ -206,7 +301,7 @@ describe('without a connection', () => {
 
   it('also says so after a deletion, which Firestore itself does not count', async () => {
     await offline()
-    await deleteBook('garden')
+    await finishDeleting(await deleteBook('garden'))
     await aMoment()
     expect(hasUnsavedChanges.value).toBe(true)
     await online()
@@ -313,18 +408,30 @@ describe('a change of user', () => {
     expect([books.value, dogEars.value]).toEqual([[], []])
   })
 
-  it('keeps what was not saved for the user who wrote it, and sends it when that user is back', async () => {
+  it('keeps what was not saved for the user who wrote it, says so, and sends it when that user is back', async () => {
     await offline()
     await updateBook('garden', { review: 'Ikke sendt endnu.' })
+    // As when she signs out in another tab: Firebase tells it, and nobody asked this tab first.
+    await signOutElsewhere(connect().auth)
+    const unsent = [{ kind: 'unsent' }]
+    await eventually(() => expect(user.value).toBeNull())
+    expect(inMemory()).toEqual([[], [], false, unsent, true])
+
     const { uid: second } = await signUpNew()
-    expect(inMemory()).toEqual(nothing)
     await online()
     await eventually(() => expect(loaded.value).toBe(true))
-    expect([books.value, hasUnsavedChanges.value, error.value]).toEqual([[], false, null])
+    expect(inMemory()).toEqual([[], [], true, unsent, true])
     expect(await onServer(second, 'books/garden')).toBeUndefined()
     expect(await onServer(uid, 'books/garden')).toEqual(garden)
+
+    const told: unknown[] = []
+    const stop = watch(error, (now) => told.push(now), { flush: 'sync' })
     await signIn(email, PASSWORD)
     await isSaved()
+    await eventually(() => expect(loaded.value).toBe(true))
+    stop()
     expect(await onServer(uid, 'books/garden')).toMatchObject({ review: 'Ikke sendt endnu.' })
+    // Nothing about books that cannot be loaded: the connection was there all the time.
+    expect(told).toEqual([null])
   })
 })

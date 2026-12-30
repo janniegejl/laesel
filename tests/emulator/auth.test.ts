@@ -1,3 +1,4 @@
+import { inspect } from 'node:util'
 import { FirebaseError } from 'firebase/app'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { toAppError, useAuth } from '../../src/data/auth'
@@ -34,6 +35,18 @@ describe('useAuth', () => {
     expect(await codeOf(signIn(unknown, 'wrong-password'))).toBe('wrong-credentials')
     expect(await codeOf(sendPasswordReset(email))).toBe('no error')
     expect(await codeOf(sendPasswordReset(unknown))).toBe('no error')
+  })
+
+  it('does not tell it in what the error keeps for finding mistakes either', async () => {
+    const { email } = await signUpNew()
+    await signOut()
+    const told = [email, 'nobody@example.com'].map(async (address) => {
+      const problem: unknown = await signIn(address, 'wrong-password').catch((thrown: unknown) => thrown)
+      return inspect({ ...(problem as object), cause: (problem as Error).cause })
+    })
+    const [known, unknown] = await Promise.all(told)
+    expect(known).toBe(unknown)
+    expect(known).toContain('wrong-credentials')
   })
 
   it('explains why a user cannot be created', async () => {

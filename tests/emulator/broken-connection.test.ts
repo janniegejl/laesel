@@ -13,9 +13,10 @@ it('says so when the database has broken down, and still lets go of the books at
   await signUpNew()
   await eventually(() => expect(loaded.value).toBe(true))
   await addBook({ id: 'own', title: 'Fyret', status: 'want' })
+  await eventually(() => expect(hasUnsavedChanges.value).toBe(false))
   await terminate(connect().database)
 
-  await rejectsWith(addBook({ id: 'new', title: 'Bjerget', status: 'want' }), 'unknown')
+  await rejectsWith(addBook({ id: 'new', title: 'Bjerget', status: 'want' }), 'library-stopped')
   expect(books.value).toHaveLength(1)
   await useAuth().signOut()
   expect([books.value, error.value, hasUnsavedChanges.value]).toEqual([[], null, false])

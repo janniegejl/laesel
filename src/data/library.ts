@@ -10,18 +10,10 @@ import {
   onSnapshot,
   writeBatch,
   type DocumentReference,
+  type QuerySnapshot,
   type WriteBatch,
 } from 'firebase/firestore'
-import {
-  computed,
-  effectScope,
-  reactive,
-  shallowReadonly,
-  shallowRef,
-  watch,
-  type ComputedRef,
-  type ShallowRef,
-} from 'vue'
+import { computed, effectScope, reactive, toRaw, shallowRef, watch, type ComputedRef } from 'vue'
 import type { z } from 'zod'
 import { AppError } from '../logic/appError'
 import { bookSchema, dogEarSchema } from '../logic/schemas'
@@ -39,33 +31,45 @@ export type LibraryProblem =
   | { kind: 'unreadable'; collection: ListName; id: string }
   /** The server refused the last change of this book, so it is as it was before. */
   | { kind: 'not-saved'; collection: ListName; id: string }
+  /** The tab holds changes from a user who was signed out before they were saved. */
+  | { kind: 'unsent' }
 
-/** What deleteBook removed, for restoreBook. */
+/** One deletion that can be undone. It holds no copy, so an undo can never bring back an old one. */
 export interface DeletedBook {
   /** The user it belongs to. */
-  uid: string
-  book: StoredBook
-  dogEars: readonly DogEar[]
+  readonly uid: string
+  readonly bookId: string
 }
 
 /** Whose library is open. */
 const owner = shallowRef<string>()
-const books = shallowRef<readonly StoredBook[]>([])
-const dogEars = shallowRef<readonly DogEar[]>([])
+
+/** What the server has with the changes made here on top, by id. Null is one that cannot be read. */
+type Items<Item> = ReadonlyMap<string, Item | null>
+const allBooks = shallowRef<Items<StoredBook>>(new Map())
+const allDogEars = shallowRef<Items<DogEar>>(new Map())
+
+/** Hidden, and still in the database until the deletion is finished. */
+const waitingDeletes = shallowRef<readonly DeletedBook[]>([])
+const hiddenBooks = computed(() => new Set(waitingDeletes.value.map(({ bookId }) => bookId)))
+
+const readable = <Item>(items: Items<Item>) => [...items.values()].filter((item) => item !== null)
+const books = computed<readonly StoredBook[]>(() =>
+  readable(allBooks.value).filter(({ id }) => !hiddenBooks.value.has(id)),
+)
+const dogEars = computed<readonly DogEar[]>(() =>
+  readable(allDogEars.value).filter(({ bookId }) => !hiddenBooks.value.has(bookId)),
+)
 
 interface ListState {
   isLoaded: boolean
   /** Known to be without an answer from the server, and not only waiting for it. */
   isUnavailable: boolean
-  hasPendingWrites: boolean
-  unreadable: string[]
+  /** Firestore tells nothing more about this list. Only loading the page again helps. */
+  hasStopped: boolean
 }
-const newState = (): ListState => ({
-  isLoaded: false,
-  isUnavailable: false,
-  hasPendingWrites: false,
-  unreadable: [],
-})
+const newState = (): ListState => ({ isLoaded: false, isUnavailable: false, hasStopped: false })
+const stopped = (): ListState => ({ isLoaded: false, isUnavailable: true, hasStopped: true })
 const lists = reactive({ books: newState(), dogEars: newState() })
 
 /** One call to change something. It belongs to a user, as the answer can come after another has signed in. */
@@ -73,63 +77,91 @@ interface Change {
   uid: string
   bookId: string
 }
+/** Those of a user who is signed out stay here, as Firestore sends them when that user is back. */
 const unanswered = shallowRef<readonly Change[]>([])
 const refused = shallowRef<readonly Change[]>([])
 
 const isMine = ({ uid }: Change) => uid === owner.value
 const loaded = computed(() => lists.books.isLoaded && lists.dogEars.isLoaded)
-// Firestore's own answer leaves out books that are deleted, and ours those from before signing out and in.
-const hasUnsavedChanges = computed(
-  () => lists.books.hasPendingWrites || lists.dogEars.hasPendingWrites || unanswered.value.some(isMine),
-)
+const hasUnsavedChanges = computed(() => unanswered.value.length > 0)
 const error = computed<readonly LibraryProblem[] | null>(() => {
-  const problems = [
-    ...problemsOf('books'),
-    ...problemsOf('dogEars'),
+  const problems: LibraryProblem[] = [
+    ...problemsOf('books', allBooks.value),
+    ...problemsOf('dogEars', allDogEars.value),
     ...refused.value
       .filter(isMine)
       .map(({ bookId }) => ({ kind: 'not-saved', collection: 'books', id: bookId }) as const),
+    ...(unanswered.value.every(isMine) ? [] : [{ kind: 'unsent' } as const]),
   ]
   return problems.length > 0 ? problems : null
 })
 
-function problemsOf(name: ListName): LibraryProblem[] {
-  const { isUnavailable, unreadable } = lists[name]
+function problemsOf(name: ListName, items: Items<unknown>): LibraryProblem[] {
+  const unreadable = [...items].filter(([, item]) => item === null)
   return [
-    ...(isUnavailable ? [{ kind: 'not-loaded', collection: name } as const] : []),
-    ...unreadable.map((id) => ({ kind: 'unreadable', collection: name, id }) as const),
+    ...(lists[name].isUnavailable ? [{ kind: 'not-loaded', collection: name } as const] : []),
+    ...unreadable.map(([id]) => ({ kind: 'unreadable', collection: name, id }) as const),
   ]
 }
 
 const placeOf = (uid: string, name: ListName, id: string): DocumentReference =>
   doc(connect().database, 'users', uid, name, id)
 
+/** Looks only at what has changed. The rest are the same objects as before, so their pages stay as they are. */
+function takeOver<Item extends { id: string }>(
+  { docs }: QuerySnapshot,
+  changed: ReadonlySet<string>,
+  schema: z.ZodType<Item>,
+  items: Items<Item>,
+): Items<Item> {
+  return new Map(
+    docs.map((document) => {
+      const before = items.get(document.id)
+      if (before !== undefined && !changed.has(document.id)) return [document.id, before]
+      const { data: item } = schema.safeParse(document.data())
+      return [document.id, item?.id === document.id ? item : null]
+    }),
+  )
+}
+
+/** When a user comes back with changes that wait, Firestore shows those before it has asked the server. */
+const PATIENCE_MS = 2000
+
 /** Keeps `items` like the list in the database until the function it returns is called. */
 function follow<Item extends { id: string }>(
   uid: string,
   name: ListName,
   schema: z.ZodType<Item>,
-  items: ShallowRef<readonly Item[]>,
+  items: { value: Items<Item> },
 ) {
   const state = lists[name]
-  return onSnapshot(
+  let patience: ReturnType<typeof setTimeout> | undefined
+  const stop = onSnapshot(
     collection(connect().database, 'users', uid, name),
     { includeMetadataChanges: true },
-    ({ docs, metadata }) => {
-      const found = docs.map((document) => {
-        const { data: item } = schema.safeParse(document.data())
-        return { id: document.id, item: item?.id === document.id ? item : undefined }
-      })
-      items.value = found.flatMap(({ item }) => item ?? [])
-      state.unreadable = found.filter(({ item }) => !item).map(({ id }) => id)
-      state.hasPendingWrites = metadata.hasPendingWrites
+    (snapshot) => {
+      const changed = new Set(snapshot.docChanges().map((change) => change.doc.id))
+      // Often it only tells that something is saved. The size differs when an addition was refused at once.
+      if (changed.size > 0 || snapshot.size !== items.value.size) {
+        items.value = takeOver(snapshot, changed, schema, items.value)
+      }
       // Without a connection Firestore says that the list is empty. Only the server knows.
-      if (!metadata.fromCache) state.isLoaded = true
-      state.isUnavailable = !state.isLoaded
+      if (snapshot.metadata.fromCache) {
+        patience ??= setTimeout(() => (state.isUnavailable = !state.isLoaded), PATIENCE_MS)
+      } else {
+        Object.assign(state, { isLoaded: true, isUnavailable: false })
+      }
     },
     // Firestore has given up, for example because access was refused, and does not try again.
-    () => Object.assign(state, { isLoaded: false, isUnavailable: true }),
+    () => {
+      clearTimeout(patience)
+      Object.assign(state, stopped())
+    },
   )
+  return () => {
+    clearTimeout(patience)
+    stop()
+  }
 }
 
 let stopFollowing: (() => void)[] = []
@@ -137,8 +169,10 @@ let stopFollowing: (() => void)[] = []
 /** Everything of the user before is gone before anything of the new one is asked for. */
 function open(uid: string | undefined) {
   owner.value = uid
-  books.value = []
-  dogEars.value = []
+  allBooks.value = new Map()
+  allDogEars.value = new Map()
+  // The books are still in the database, so they show again when the user is back.
+  waitingDeletes.value = []
   Object.assign(lists.books, newState())
   Object.assign(lists.dogEars, newState())
   const stops = stopFollowing
@@ -146,10 +180,12 @@ function open(uid: string | undefined) {
   try {
     stops.forEach((stop) => stop())
     if (!uid) return
-    stopFollowing = [follow(uid, 'books', bookSchema, books), follow(uid, 'dogEars', dogEarSchema, dogEars)]
+    stopFollowing = [follow(uid, 'books', bookSchema, allBooks), follow(uid, 'dogEars', dogEarSchema, allDogEars)]
   } catch {
-    // Firestore has broken down, and only loading the page again helps.
-    lists.books.isUnavailable = lists.dogEars.isUnavailable = uid !== undefined
+    // Firestore has broken down.
+    if (!uid) return
+    Object.assign(lists.books, stopped())
+    Object.assign(lists.dogEars, stopped())
   }
 }
 
@@ -164,13 +200,15 @@ function start() {
   effectScope(true).run(() => watch(() => user.value?.uid, open, { immediate: true, flush: 'sync' }))
 }
 
+/** Nothing is changed when the answer cannot be shown: a refused change would stay on the shelf as if saved. */
 function requireOwner(): string {
   if (!owner.value) throw new AppError('signed-out')
+  if (lists.books.hasStopped || lists.dogEars.hasStopped) throw new AppError('library-stopped')
   return owner.value
 }
 
 function requireBook(id: string): StoredBook {
-  const book = books.value.find((found) => found.id === id)
+  const book = hiddenBooks.value.has(id) ? null : allBooks.value.get(id)
   if (!book) throw new AppError('book-not-found')
   return book
 }
@@ -179,21 +217,13 @@ function requireBook(id: string): StoredBook {
 function toStoredBook(fields: object): StoredBook {
   const filledIn = Object.entries(fields).filter(([, value]) => value !== undefined)
   const { data, error: problem } = bookSchema.safeParse(Object.fromEntries(filledIn))
+  // The problem names the fields and never what stands in them.
   if (!data) throw new AppError('invalid-book', problem)
   return data
 }
 
-interface Steps {
-  /** What the server is asked to do. It does all of it or nothing. */
-  write: (batch: WriteBatch) => void
-  /** The same on the shelf here. */
-  show: () => void
-}
-
-/** All in one go, so neither another change nor another user can come in between. */
-async function begin(change: Change, { write, show }: Steps): Promise<void> {
-  const batch = writeBatch(connect().database)
-  write(batch)
+/** Follows a change until the server has answered. */
+function track(change: Change, answer: Promise<void>) {
   const isSameBook = ({ uid, bookId }: Change) => uid === change.uid && bookId === change.bookId
   const toldBefore = refused.value.filter(isSameBook)
   const settle = (isRefused: boolean) => {
@@ -204,37 +234,37 @@ async function begin(change: Change, { write, show }: Steps): Promise<void> {
     const others = refused.value.filter((other) => !outdated.includes(other))
     refused.value = isRefused ? [...others, change] : others
   }
-  const answer = batch.commit()
   unanswered.value = [...unanswered.value, change]
-  show()
   answer.then(
     () => settle(false),
     () => settle(true),
   )
-  return Promise.resolve()
 }
 
-/** Does not wait for the server. Fails only when Firestore has broken down, and then nothing was sent. */
-const send = (change: Change, steps: Steps) =>
-  begin(change, steps).catch((problem: unknown) => {
-    throw new AppError('unknown', problem)
-  })
+/** Does not wait for the server, which does everything in `write` or nothing. */
+function send(change: Change, write: (batch: WriteBatch) => void) {
+  try {
+    const batch = writeBatch(connect().database)
+    write(batch)
+    track(change, batch.commit())
+  } catch (problem) {
+    // Firestore has broken down, so nothing was sent.
+    throw new AppError('library-stopped', problem)
+  }
+}
+
+const showBook = (book: StoredBook) => {
+  allBooks.value = new Map(allBooks.value).set(book.id, book)
+}
 
 /** Done when the book is on the shelf here, not when the server has it. Refuses an id that is on the shelf. */
 async function addBook(book: StoredBook): Promise<void> {
   const uid = requireOwner()
   const added = toStoredBook(book)
-  const isTaken = books.value.some(({ id }) => id === added.id) || lists.books.unreadable.includes(added.id)
-  if (isTaken) throw new AppError('invalid-book')
-  await send(
-    { uid, bookId: added.id },
-    {
-      write: (batch) => batch.set(placeOf(uid, 'books', added.id), added),
-      show: () => {
-        books.value = [...books.value, added]
-      },
-    },
-  )
+  if (allBooks.value.has(added.id)) throw new AppError('invalid-book')
+  send({ uid, bookId: added.id }, (batch) => batch.set(placeOf(uid, 'books', added.id), added))
+  showBook(added)
+  return Promise.resolve()
 }
 
 /**
@@ -254,81 +284,94 @@ async function updateBook(id: string, changes: Partial<StoredBook>): Promise<voi
     value === undefined ? deleteField() : value,
   ])
   if (written.length === 0) return
-  await send(
-    { uid, bookId: id },
-    {
-      write: (batch) => batch.update(placeOf(uid, 'books', id), Object.fromEntries(written)),
-      show: () => {
-        books.value = books.value.map((other) => (other.id === id ? updated : other))
-      },
-    },
-  )
+  send({ uid, bookId: id }, (batch) => batch.update(placeOf(uid, 'books', id), Object.fromEntries(written)))
+  showBook(updated)
+  return Promise.resolve()
 }
 
 /**
- * Done when the book and its dog-ears are gone here, not when the server has removed them. Other books
- * keep the id in companionIds, as in the old app: it shows nothing, and is right again after restoreBook.
+ * Only hides the book and its dog-ears here. Nothing is sent before finishDeleting, so if the tab is closed
+ * or the user changes first, the book is still there. Other books keep the id in companionIds, as in the
+ * old app: it shows nothing, and is right again after restoreBook.
  */
 async function deleteBook(id: string): Promise<DeletedBook> {
   const uid = requireOwner()
+  requireBook(id)
   // Otherwise dog-ears that have not arrived would be left behind.
   if (!loaded.value) throw new AppError('offline')
-  const deleted = { uid, book: requireBook(id), dogEars: dogEars.value.filter(({ bookId }) => bookId === id) }
-  await send(
-    { uid, bookId: id },
-    {
-      write: (batch) => {
-        batch.delete(placeOf(uid, 'books', id))
-        deleted.dogEars.forEach((dogEar) => batch.delete(placeOf(uid, 'dogEars', dogEar.id)))
-      },
-      show: () => {
-        books.value = books.value.filter((book) => book.id !== id)
-        dogEars.value = dogEars.value.filter(({ bookId }) => bookId !== id)
-      },
-    },
-  )
-  return deleted
+  const deleted = { uid, bookId: id }
+  waitingDeletes.value = [...waitingDeletes.value, deleted]
+  return Promise.resolve(deleted)
 }
 
-/** Done when the book and its dog-ears show here again. Does nothing when the book is there already. */
-async function restoreBook({ uid, book, dogEars: itsDogEars }: DeletedBook): Promise<void> {
-  if (uid !== requireOwner()) throw new AppError('signed-out')
-  if (books.value.some(({ id }) => id === book.id)) return
-  await send(
-    { uid, bookId: book.id },
-    {
-      write: (batch) => {
-        batch.set(placeOf(uid, 'books', book.id), book)
-        itsDogEars.forEach((dogEar) => batch.set(placeOf(uid, 'dogEars', dogEar.id), dogEar))
-      },
-      show: () => {
-        books.value = [...books.value, book]
-        dogEars.value = [...dogEars.value, ...itsDogEars]
-      },
-    },
-  )
+const stopWaitingFor = (deleted: DeletedBook) => {
+  waitingDeletes.value = waitingDeletes.value.filter((other) => other !== deleted)
+}
+
+/** Shows the book and its dog-ears again as they are now. Writes nothing. Throws when it is too late. */
+async function restoreBook(deleted: DeletedBook): Promise<void> {
+  if (deleted.uid !== owner.value) throw new AppError('signed-out')
+  stopWaitingFor(toRaw(deleted))
+  requireBook(deleted.bookId)
+  return Promise.resolve()
+}
+
+/**
+ * Deletes the book for good, with the dog-ears it has now. Call it when the user can no longer undo. Done
+ * when it is on its way, not when the server has done it. Does nothing if it was undone or finished before.
+ */
+async function finishDeleting(given: DeletedBook): Promise<void> {
+  // The same object, not only the same book: it can have been restored and deleted again since.
+  const deleted = toRaw(given)
+  if (!waitingDeletes.value.includes(deleted)) return
+  const { uid, bookId } = deleted
+  const isOfBook = (dogEar: DogEar | null) => dogEar?.bookId === bookId
+  try {
+    requireOwner()
+    const itsDogEars = readable(allDogEars.value).filter(isOfBook)
+    send(deleted, (batch) => {
+      batch.delete(placeOf(uid, 'books', bookId))
+      itsDogEars.forEach(({ id }) => batch.delete(placeOf(uid, 'dogEars', id)))
+    })
+    allBooks.value = new Map([...allBooks.value].filter(([id]) => id !== bookId))
+    allDogEars.value = new Map([...allDogEars.value].filter(([, dogEar]) => !isOfBook(dogEar)))
+  } finally {
+    // If it could not be sent, the book is still there and has to show.
+    stopWaitingFor(deleted)
+  }
+  return Promise.resolve()
+}
+
+/** For a sign-out the user has chosen. Look at hasUnsavedChanges afterwards, as after any other change. */
+async function finishWaitingDeletes(): Promise<void> {
+  await Promise.all(waitingDeletes.value.map(finishDeleting))
 }
 
 export interface UseLibrary {
-  books: Readonly<ShallowRef<readonly StoredBook[]>>
-  dogEars: Readonly<ShallowRef<readonly DogEar[]>>
+  books: ComputedRef<readonly StoredBook[]>
+  dogEars: ComputedRef<readonly DogEar[]>
   /** True when the server has sent everything. An empty shelf is only empty when this is true. */
   loaded: ComputedRef<boolean>
   /** Null when there is nothing to tell. src/texts/errors.ts has a text for each kind. */
   error: ComputedRef<readonly LibraryProblem[] | null>
-  /** Something is only in this tab. It is lost if the tab is closed. */
+  /**
+   * Something is only in this tab, and is lost if the tab is closed. It can belong to a user who is signed
+   * out. A book that is hidden and not yet deleted does not count.
+   */
   hasUnsavedChanges: ComputedRef<boolean>
   addBook: (book: StoredBook) => Promise<void>
   updateBook: (id: string, changes: Partial<StoredBook>) => Promise<void>
   deleteBook: (id: string) => Promise<DeletedBook>
   restoreBook: (deleted: DeletedBook) => Promise<void>
+  finishDeleting: (deleted: DeletedBook) => Promise<void>
+  finishWaitingDeletes: () => Promise<void>
 }
 
 export function useLibrary(): UseLibrary {
   start()
   return {
-    books: shallowReadonly(books),
-    dogEars: shallowReadonly(dogEars),
+    books,
+    dogEars,
     loaded,
     error,
     hasUnsavedChanges,
@@ -336,5 +379,7 @@ export function useLibrary(): UseLibrary {
     updateBook,
     deleteBook,
     restoreBook,
+    finishDeleting,
+    finishWaitingDeletes,
   }
 }

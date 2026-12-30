@@ -8,6 +8,7 @@ export type AppErrorCode =
   | 'too-many-attempts'
   | 'popup-closed'
   | 'offline'
+  | 'library-stopped'
   | 'signed-out'
   | 'invalid-book'
   | 'book-not-found'

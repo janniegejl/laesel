@@ -36,7 +36,9 @@ const FIREBASE_CODES: Readonly<Partial<Record<AppErrorCode, readonly string[]>>>
 export function toAppError(error: unknown): AppError {
   const firebaseCode = error instanceof FirebaseError ? error.code.replace('auth/', '') : ''
   const codes = Object.keys(FIREBASE_CODES) as AppErrorCode[]
-  return new AppError(codes.find((code) => FIREBASE_CODES[code]?.includes(firebaseCode)) ?? 'unknown', error)
+  const code = codes.find((candidate) => FIREBASE_CODES[candidate]?.includes(firebaseCode)) ?? 'unknown'
+  // What Firebase threw can say whether the address has a user, so it does not come along.
+  return new AppError(code, code === 'wrong-credentials' ? undefined : error)
 }
 
 const user = ref<SignedInUser | null>(null)
