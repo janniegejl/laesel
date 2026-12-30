@@ -54,6 +54,16 @@ const copyOf = (count: number) => {
   const books = Array.from({ length: count }, (_, index) => ({ id: `n${index}`, title: 'Bjerget', status: 'read' }))
   return JSON.stringify({ eeyorear: 1, gemt: '2026-12-29', books, ears: [] })
 }
+/** As from another device. */
+async function removeSignIn() {
+  const { auth } = connect()
+  const idToken = await auth.currentUser?.getIdToken()
+  const removed = await fetch(
+    `http://127.0.0.1:${auth.emulatorConfig?.port}/identitytoolkit.googleapis.com/v1/accounts:delete?key=x`,
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) },
+  )
+  expect(removed.ok).toBe(true)
+}
 const nothing = Object.fromEntries(USER_COLLECTIONS.map((name) => [name, {}]))
 
 let other = ''
@@ -200,14 +210,25 @@ describe('deleteAccount', () => {
     expect([user.value, connect().auth.currentUser]).toEqual([null, null])
   })
 
+  it('does not trust an earlier attempt when something was added since', async () => {
+    loseConnectionAt(isSignInDeletion)
+    await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
+    stopWatching()
+    await writeUnchecked(uid, 'books/new', { id: 'new', title: 'Bjerget', status: 'want' })
+    // The sign-in is removed elsewhere before the data can be deleted.
+    let isRemoved = false
+    watchRequests(async (url) => {
+      if (!isList(url) || isRemoved) return
+      isRemoved = true
+      await removeSignIn()
+      throw new TypeError('fetch failed')
+    })
+    await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
+    expect(await onServer(uid, 'books/new')).toBeDefined()
+  })
+
   it('does not say that it is done when the sign-in was removed by others and the data is still there', async () => {
-    const { auth } = connect()
-    const idToken = await auth.currentUser?.getIdToken()
-    const removed = await fetch(
-      `http://127.0.0.1:${auth.emulatorConfig?.port}/identitytoolkit.googleapis.com/v1/accounts:delete?key=x`,
-      { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken }) },
-    )
-    expect(removed.ok).toBe(true)
+    await removeSignIn()
     // And not that she chose another account, which only Google's window lets her do.
     await rejectsWith(deleteAccount(withPassword), 'wrong-credentials')
   })

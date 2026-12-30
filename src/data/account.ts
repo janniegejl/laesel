@@ -83,6 +83,8 @@ async function isAllGone(user: User): Promise<boolean> {
 }
 
 async function deleteData(user: User) {
+  // She can have gone on using the account since an attempt that was interrupted at the end.
+  emptied = undefined
   // Nothing may be sent after the deletion, and a new book on its way would come back.
   await finishAllChanges()
   await waitForAnswers()

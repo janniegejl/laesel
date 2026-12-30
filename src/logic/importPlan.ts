@@ -1,7 +1,8 @@
 // What an import will save, worked out before anything is saved.
 import { AppError } from './appError'
 import { NotACopyError, readCopy, toLabel, type CopyContent } from './legacyCopy'
-import { isFields, parseLegacy } from './legacyFields'
+import { isFields, parseLegacy, writeBook, writeDogEar } from './legacyFields'
+import { bookSchema, dogEarSchema } from './schemas'
 import type { Book, DogEar, Goals, LegacyValues, Rejection, SetAside } from './types'
 
 /** What the server has already. Nothing of it is ever overwritten. */
@@ -62,6 +63,30 @@ export function hasSameContent(ours: unknown, theirs: unknown): boolean {
   )
 }
 
+type InCopy = (stored: unknown) => unknown
+const asJson = (fields: object): unknown => JSON.parse(JSON.stringify(fields))
+/** Undefined when the app cannot read it. */
+const asBookInCopy =
+  (values: LegacyValues): InCopy =>
+  (stored) => {
+    const { data } = bookSchema.safeParse(stored)
+    return data && asJson(writeBook(data, values))
+  }
+const asDogEarInCopy =
+  (values: LegacyValues): InCopy =>
+  (stored) => {
+    const { data } = dogEarSchema.safeParse(stored)
+    return data && asJson(writeDogEar(data, values))
+  }
+
+/**
+ * Compares what the two would look like in a copy. What is stored can also hold an old value that she has
+ * replaced since, and that is not in any copy.
+ */
+function isDifferent(item: Book | DogEar, stored: ReadonlyMap<string, unknown>, inCopy: InCopy): boolean {
+  return stored.has(item.id) && !hasSameContent(inCopy(item), inCopy(stored.get(item.id)))
+}
+
 const sameGoals = (a: Goals | null, b: Goals | null) =>
   JSON.stringify([a?.currentGoal, a?.goalsByYear]) === JSON.stringify([b?.currentGoal, b?.goalsByYear])
 
@@ -109,11 +134,9 @@ export function createPlan(text: string, values: LegacyValues, shelf: Shelf): Im
   const newDogEars = library.dogEars.filter(({ id }) => !shelf.dogEars.has(id))
   const newIds = new Set([...newBooks, ...newDogEars].map(({ id }) => id))
   const found = library.books.length + library.dogEars.length
-  const isDifferent = (item: Book | DogEar, stored: ReadonlyMap<string, unknown>) =>
-    stored.has(item.id) && !hasSameContent(item, stored.get(item.id))
   const differing = [
-    ...library.books.filter((book) => isDifferent(book, shelf.books)).map(nameOfBook),
-    ...library.dogEars.filter((dogEar) => isDifferent(dogEar, shelf.dogEars)).map(nameOfDogEar),
+    ...library.books.filter((book) => isDifferent(book, shelf.books, asBookInCopy(values))).map(nameOfBook),
+    ...library.dogEars.filter((dogEar) => isDifferent(dogEar, shelf.dogEars, asDogEarInCopy(values))).map(nameOfDogEar),
   ]
 
   const goals = goalsIn(library)

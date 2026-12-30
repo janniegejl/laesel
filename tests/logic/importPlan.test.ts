@@ -1,7 +1,9 @@
 import { inspect } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { copyFormatValues as values } from '../../src/data/copyFormatValues'
+import { toBackup } from '../../src/logic/backup'
 import { createPlan, hasSameContent, splitIntoBatches, toRecords, type Shelf } from '../../src/logic/importPlan'
+import { bookSchema } from '../../src/logic/schemas'
 
 const emptyShelf: Shelf = { books: new Map(), dogEars: new Map(), goals: null, hasGoals: false, unknownParts: null }
 const book = (id: string, more = {}) => ({ id, title: `Bog ${id}`, status: 'read', ...more })
@@ -68,6 +70,34 @@ describe('createPlan', () => {
         { kind: 'dogEar', id: 'e2', title: 'Note e2' },
       ],
     })
+  })
+
+  it('finds no difference in a copy that was just made, whatever she has changed since the import', () => {
+    const { newBooks, newDogEars } = plan({
+      books: [book('b1', { finished: '', color: 'grøn', foer: [{ s: 'x', f: '2019' }], mood: 1 })],
+      ears: [note('e1', 'b1', { page: 'x', mood: 1 })],
+    })
+    const stored = [
+      // Kept as something that could not be used, and now she has written it herself.
+      { ...newBooks[0], id: 'b1', finished: '2026-01-02', color: '#aabbcc', previousReads: [{ finished: '2018' }] },
+      // Made in the app.
+      { id: 'b2', title: 'Ny', status: 'want', isFavorite: false, companionIds: [], previousReads: [], genre: '' },
+      { id: 'b3', title: 'Ny', status: 'read', review: '', author: '', rating: 0, authorGender: '', finished: '2024' },
+    ]
+    expect(stored.every((data) => bookSchema.safeParse(data).success)).toBe(true)
+    const ears = [{ ...newDogEars[0], id: 'e1', page: 7 }]
+    const shelf = {
+      books: new Map(stored.map((data) => [data.id, data])),
+      dogEars: new Map(ears.map((data) => [data.id, data])),
+    }
+    const documents = [
+      ...stored.map((data) => ({ collection: 'books', id: data.id, data })),
+      ...ears.map((data) => ({ collection: 'dogEars', id: data.id, data })),
+    ]
+    const { html } = toBackup(documents, '2026-12-30', values)
+    const again = createPlan(html, values, { ...emptyShelf, ...shelf })
+    expect(again.skipped).toBe(stored.length + 1)
+    expect(again.differing).toEqual([])
   })
 
   it('keeps half an emoji from the server, which would refuse it or change it without a word', () => {
