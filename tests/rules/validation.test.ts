@@ -4,6 +4,7 @@ import type { RulesTestContext, RulesTestEnvironment } from '@firebase/rules-uni
 import { deleteField } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { LIMITS } from '../../src/data/collections'
+import type { Book, DogEar } from '../../src/logic/types'
 import { bookSchema, dogEarSchema, goalsSchema } from '../../src/logic/schemas'
 import { book, dogEar, goals, expectAllowed, expectDenied, openDatabase, rules } from './database'
 
@@ -113,6 +114,11 @@ const fullBook = {
   legacy: '{}',
 }
 
+/** The fields where the user can write anything. The others hold an id, a date, a colour or one of our own words. */
+type FreeText<T> = Exclude<
+  { [K in keyof T]-?: string extends T[K] ? K : never }[keyof T],
+  'id' | 'bookId' | 'started' | 'finished' | 'color'
+>
 const TEXT_LIMITS = {
   book: {
     title: LIMITS.title,
@@ -130,7 +136,8 @@ const TEXT_LIMITS = {
     legacy: LIMITS.legacy,
   },
   dogEar: { characterName: LIMITS.shortText, text: LIMITS.longText, legacy: LIMITS.legacy },
-}
+  // Without this a new text could be longer in the rules than in the schema, and no test would try it.
+} satisfies { book: Record<FreeText<Book>, number>; dogEar: Record<FreeText<DogEar>, number> }
 
 /** All texts of a book at their limit, made of one letter. An emoji counts as two, in the rules and the schemas. */
 const longestTexts = (letter: string) =>
