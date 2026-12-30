@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import AppToast from '../../src/components/molecules/AppToast.vue'
 import { SECONDS_AFTER_DELETING, useToast } from '../../src/composables/useToast'
+import { bookshelf } from '../../src/texts/bookshelf'
+import { get, has, messagesOn, toastOn } from './user'
 
 const toast = useToast()
+const [FIRST, SECOND, THIRD] = ['Den første', 'Den anden', 'Den tredje']
 
 /** As the layout of the page ties the two together. */
 const Layout = defineComponent(
@@ -45,132 +48,132 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const undoButton = () => get(layout, 'button', bookshelf.undo)
+
 describe('the message', () => {
   it('goes by itself after 6 seconds, and later when something was deleted', async () => {
-    toast.show('Bogen er opdateret.')
+    toast.show(SECOND)
     await wait(5.9)
-    expect(layout.text()).toBe('Bogen er opdateret.')
+    expect(messagesOn(layout)).toEqual([SECOND])
     await wait(0.1)
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
 
-    toast.show('Bogen er slettet.', { seconds: SECONDS_AFTER_DELETING })
+    toast.show(FIRST, { seconds: SECONDS_AFTER_DELETING })
     await wait(14.9)
-    expect(layout.text()).toBe('Bogen er slettet.')
+    expect(messagesOn(layout)).toEqual([FIRST])
     await wait(0.1)
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('takes the place of the one before, with its own time and its own undo', async () => {
     const undoFirst = vi.fn()
     const undoSecond = vi.fn()
-    toast.show('Den første', { undo: undoFirst })
+    toast.show(FIRST, { undo: undoFirst })
     await wait(5)
-    toast.show('Den anden', { undo: undoSecond })
+    toast.show(SECOND, { undo: undoSecond })
     // The time of the first one runs out here.
     await wait(5)
-    expect(layout.text()).toContain('Den anden')
+    expect(messagesOn(layout)).toEqual([SECOND])
 
-    await layout.get('button').trigger('click')
+    await undoButton().trigger('click')
     expect(undoFirst).not.toHaveBeenCalled()
     expect(undoSecond).toHaveBeenCalledOnce()
   })
 
   it('has no button when nothing can be undone, also after one that could', async () => {
-    toast.show('Bogen er slettet.', { undo: vi.fn() })
-    toast.show('Kopien er gemt.')
+    toast.show(FIRST, { undo: vi.fn() })
+    toast.show(SECOND)
     await nextTick()
-    expect(layout.find('button').exists()).toBe(false)
+    expect(has(layout, 'button', bookshelf.undo)).toBe(false)
   })
 
   it('is undone once, however fast it is clicked, and is then gone', async () => {
     const undo = vi.fn()
-    toast.show('Bogen er slettet.', { undo })
+    toast.show(FIRST, { undo })
     await nextTick()
-    const button = layout.get('button').element
+    const button = undoButton().element
     button.click()
     button.click()
     await nextTick()
     expect(undo).toHaveBeenCalledOnce()
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('can be followed by a new one from what is undone', async () => {
-    toast.show('Bogen er slettet.', { undo: () => toast.show('Bogen er tilbage.') })
+    toast.show(FIRST, { undo: () => toast.show(SECOND) })
     await nextTick()
-    await layout.get('button').trigger('click')
-    expect(layout.text()).toBe('Bogen er tilbage.')
+    await undoButton().trigger('click')
+    expect(messagesOn(layout)).toEqual([SECOND])
   })
 
   it('stays while it is pointed at, and then has the rest of its time', async () => {
-    toast.show('Bogen er slettet.')
+    toast.show(FIRST)
     await wait(4)
-    await layout.get('.box').trigger('pointerenter')
+    await toastOn(layout).trigger('pointerenter')
     await wait(50)
-    expect(layout.text()).toBe('Bogen er slettet.')
-    await layout.get('.box').trigger('pointerleave')
+    expect(messagesOn(layout)).toEqual([FIRST])
+    await toastOn(layout).trigger('pointerleave')
     await wait(1.9)
-    expect(layout.text()).toBe('Bogen er slettet.')
+    expect(messagesOn(layout)).toEqual([FIRST])
     await wait(0.1)
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('runs again after one that was undone with the pointer on it', async () => {
-    toast.show('Bogen er slettet.', { undo: vi.fn() })
+    toast.show(FIRST, { undo: vi.fn() })
     await nextTick()
-    await layout.get('.box').trigger('pointerenter')
-    await layout.get('button').trigger('click')
-    toast.show('Bogen er opdateret.')
+    await toastOn(layout).trigger('pointerenter')
+    await undoButton().trigger('click')
+    toast.show(SECOND)
     await wait(6)
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('is said in a place that screen readers know before it comes', async () => {
     const place = layout.get('[role="status"]').element
-    toast.show('Bogen er opdateret.')
+    toast.show(SECOND)
     await nextTick()
-    expect(place.textContent).toBe('Bogen er opdateret.')
+    expect(place.textContent).toBe(SECOND)
   })
 
   it('is said again when the same is shown twice', async () => {
-    toast.show('Bogen er opdateret.')
+    toast.show(SECOND)
     await nextTick()
-    const first = layout.get('.message').element
-    toast.show('Bogen er opdateret.')
+    const first = toastOn(layout).element.firstElementChild
+    toast.show(SECOND)
     await nextTick()
-    expect(layout.get('.message').element).not.toBe(first)
+    expect(toastOn(layout).element.firstElementChild).not.toBe(first)
   })
 })
 
 describe('the keyboard', () => {
-  const undoButton = () => layout.get<HTMLButtonElement>('button').element
-
   it('is put on the button when it had no place, and then the message stays until it leaves', async () => {
     usesKeyboard(true)
-    toast.show('Bogen er slettet.', { undo: vi.fn() })
+    toast.show(FIRST, { undo: vi.fn() })
     await nextTick()
-    expect(document.activeElement).toBe(undoButton())
+    expect(document.activeElement).toBe(undoButton().element)
     await wait(50)
-    expect(layout.text()).toContain('Bogen er slettet.')
-    undoButton().blur()
+    expect(messagesOn(layout)).toEqual([FIRST])
+    undoButton().element.blur()
     await nextTick()
     await wait(5.9)
-    expect(layout.text()).toContain('Bogen er slettet.')
+    expect(messagesOn(layout)).toEqual([FIRST])
     await wait(0.1)
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('does not keep the message for one who uses the mouse', async () => {
-    toast.show('Bogen er slettet.', { undo: vi.fn() })
+    toast.show(FIRST, { undo: vi.fn() })
     await nextTick()
-    expect(document.activeElement).toBe(undoButton())
+    expect(document.activeElement).toBe(undoButton().element)
     await wait(6)
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('stays where it is when it has a place', async () => {
     const field = document.body.appendChild(document.createElement('input'))
     field.focus()
-    toast.show('Bogen er slettet.', { undo: vi.fn() })
+    toast.show(FIRST, { undo: vi.fn() })
     await nextTick()
     expect(document.activeElement).toBe(field)
     field.remove()
@@ -178,16 +181,16 @@ describe('the keyboard', () => {
 
   it('does not go from the button of one message to that of the next, where Enter would undo the wrong thing', async () => {
     usesKeyboard(true)
-    toast.show('Den første', { undo: vi.fn() })
+    toast.show(FIRST, { undo: vi.fn() })
     await nextTick()
-    const old = undoButton()
+    const old = undoButton().element
     old.focus()
-    toast.show('Den anden', { undo: vi.fn() })
+    toast.show(SECOND, { undo: vi.fn() })
     await nextTick()
-    expect(undoButton()).not.toBe(old)
-    expect(document.activeElement).not.toBe(undoButton())
+    expect(undoButton().element).not.toBe(old)
+    expect(document.activeElement).not.toBe(undoButton().element)
     // Still in the message, so the button is the next stop.
-    expect(layout.get('.box').element.contains(document.activeElement)).toBe(true)
+    expect(toastOn(layout).element.contains(document.activeElement)).toBe(true)
   })
 })
 
@@ -195,7 +198,7 @@ describe('whenGone', () => {
   const whenGone = vi.fn()
   beforeEach(() => {
     whenGone.mockReset()
-    toast.show('Bogen er slettet.', { undo: vi.fn(), whenGone })
+    toast.show(FIRST, { undo: vi.fn(), whenGone })
   })
 
   it('is called once when the time is over', async () => {
@@ -208,9 +211,9 @@ describe('whenGone', () => {
   })
 
   it('is called once when another message takes the place', async () => {
-    toast.show('Bogen er opdateret.')
+    toast.show(SECOND)
     expect(whenGone).toHaveBeenCalledOnce()
-    expect(toast.message.value).toBe('Bogen er opdateret.')
+    expect(toast.message.value).toBe(SECOND)
     await wait(60)
     expect(whenGone).toHaveBeenCalledOnce()
   })
@@ -220,23 +223,23 @@ describe('whenGone', () => {
     toast.clear()
     await wait(60)
     expect(whenGone).toHaveBeenCalledOnce()
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('is called once after a minute with the pointer on the message, which then goes', async () => {
     await nextTick()
-    await layout.get('.box').trigger('pointerenter')
+    await toastOn(layout).trigger('pointerenter')
     await wait(59.9)
     expect(whenGone).not.toHaveBeenCalled()
-    expect(layout.text()).toContain('Bogen er slettet.')
+    expect(messagesOn(layout)).toEqual([FIRST])
     await wait(0.1)
     expect(whenGone).toHaveBeenCalledOnce()
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('is called once after a minute with the keyboard on the button', async () => {
     usesKeyboard(true)
-    toast.show('Bogen er slettet.', { undo: vi.fn(), whenGone })
+    toast.show(FIRST, { undo: vi.fn(), whenGone })
     whenGone.mockClear()
     await nextTick()
     await wait(59.9)
@@ -256,25 +259,25 @@ describe('whenGone', () => {
     await wait(0.1)
     expect(whenGone).toHaveBeenCalledOnce()
 
-    toast.show('Bogen er opdateret.')
+    toast.show(SECOND)
     await wait(59.9)
-    expect(toast.message.value).toBe('Bogen er opdateret.')
+    expect(toast.message.value).toBe(SECOND)
     toast.hold(false)
   })
 
   it('is never called after undo', async () => {
     toast.undo()
     toast.clear()
-    toast.show('Bogen er tilbage.')
+    toast.show(SECOND)
     await wait(60)
     expect(whenGone).not.toHaveBeenCalled()
   })
 
   it('can show a message of its own, and every message still ends once', async () => {
     const nextIsGone = vi.fn()
-    whenGone.mockImplementation(() => toast.show('Det gik galt.'))
-    toast.show('Bogen er opdateret.', { whenGone: nextIsGone })
-    expect(toast.message.value).toBe('Det gik galt.')
+    whenGone.mockImplementation(() => toast.show(THIRD))
+    toast.show(SECOND, { whenGone: nextIsGone })
+    expect(toast.message.value).toBe(THIRD)
     await wait(60)
     expect(whenGone).toHaveBeenCalledOnce()
     expect(nextIsGone).toHaveBeenCalledOnce()
@@ -284,18 +287,18 @@ describe('whenGone', () => {
 describe('a message that comes back', () => {
   it('waits while another is shown, and is only gone when its own time is over', async () => {
     const whenGone = vi.fn()
-    toast.show('Den første', { undo: () => {}, whenGone, comesBack: true })
+    toast.show(FIRST, { undo: () => {}, whenGone, comesBack: true })
     await wait(3)
-    toast.show('Den anden')
+    toast.show(SECOND)
     await wait(5.9)
-    expect(layout.text()).toBe('Den anden')
+    expect(messagesOn(layout)).toEqual([SECOND])
     expect(whenGone).not.toHaveBeenCalled()
     await wait(0.1)
-    expect(layout.text()).toContain('Den første')
+    expect(messagesOn(layout)).toEqual([FIRST])
     await wait(5.9)
     expect(whenGone).not.toHaveBeenCalled()
     await wait(0.1)
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
     expect(whenGone).toHaveBeenCalledOnce()
   })
 
@@ -307,7 +310,7 @@ describe('a message that comes back', () => {
     toast.undo()
     await nextTick()
     expect(undone).toEqual(['C', 'B', 'A'])
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 
   it('is gone too when all messages are cleared', () => {
@@ -323,31 +326,31 @@ describe('a message that comes back', () => {
 describe('a message that is no longer true', () => {
   it('is taken away while it shows, without a word to what waited for it', async () => {
     const whenGone = vi.fn()
-    const withdraw = toast.show('Dine rettelser er ikke gemt.', { whenGone })
+    const withdraw = toast.show(FIRST, { whenGone })
     withdraw()
     await nextTick()
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
     expect(whenGone).not.toHaveBeenCalled()
     // Too late changes nothing.
-    toast.show('Bogen er opdateret.')
+    toast.show(SECOND)
     withdraw()
     await nextTick()
-    expect(layout.text()).toBe('Bogen er opdateret.')
+    expect(messagesOn(layout)).toEqual([SECOND])
   })
 
   it('does not come back when it is withdrawn while it waits, or after it has come back', async () => {
-    const withdraw = toast.show('Dine rettelser er ikke gemt.', { comesBack: true })
-    toast.show('Bogen er opdateret.')
+    const withdraw = toast.show(FIRST, { comesBack: true })
+    toast.show(SECOND)
     withdraw()
     await wait(6)
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
 
-    const withdrawLater = toast.show('Dine rettelser er ikke gemt.', { comesBack: true })
-    toast.show('Bogen er opdateret.')
+    const withdrawLater = toast.show(FIRST, { comesBack: true })
+    toast.show(SECOND)
     await wait(6)
-    expect(layout.text()).toBe('Dine rettelser er ikke gemt.')
+    expect(messagesOn(layout)).toEqual([FIRST])
     withdrawLater()
     await nextTick()
-    expect(layout.text()).toBe('')
+    expect(messagesOn(layout)).toEqual([])
   })
 })

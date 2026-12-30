@@ -120,3 +120,5 @@ export const giveHeart = (page: Page, title: string) => press(page, bookshelf.bo
 export const messagesOn = (page: Page) => page.findAll('.app-toast .message').map((one) => one.text())
 /** The part of it that a screen reader reads by itself. */
 export const readAloudOn = (page: Page) => page.findAll('.app-toast[role=status] .message').map((one) => one.text())
+/** What she points at to make it stay. */
+export const toastOn = (page: Pick<VueWrapper, 'get'>) => page.get('.app-toast .box')
