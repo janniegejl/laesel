@@ -344,7 +344,8 @@ describe('shorten-output', () => {
   }
   beforeAll(() => {
     root = createHooked()
-    link(root, '.tools')
+    // Only looked for, never run. The machines on GitHub do not have it.
+    write(root, '.tools/rtk/rtk', '')
     // Whoever runs the tests may have RTK for all projects.
     settings = { CLAUDE_CONFIG_DIR: join(root, 'nobody') }
   })
@@ -379,7 +380,7 @@ describe('shorten-output', () => {
       JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ command: 'rtk hook claude' }] }] } }),
     )
     expect(await shorten('git status', { CLAUDE_CONFIG_DIR: join(root, 'own') })).toBeUndefined()
-    rmSync(join(root, '.tools'))
+    rmSync(join(root, '.tools/rtk/rtk'))
     expect(await shorten('git status')).toBeUndefined()
   })
 })
@@ -506,7 +507,10 @@ interface Settings {
 describe('settings.json', () => {
   it('leaves what goes to main and to production to the person', () => {
     const { permissions } = JSON.parse(readFileSync(join(repo, '.claude/settings.json'), 'utf8')) as Settings
-    expect(permissions.ask).toEqual(expect.arrayContaining(['Bash(gh pr merge *)', 'Bash(gh release edit *)']))
+    // The rules see what a user's own RTK has made of the command.
+    for (const command of ['gh pr merge *', 'gh release edit *']) {
+      expect(permissions.ask).toEqual(expect.arrayContaining([`Bash(${command})`, `Bash(rtk ${command})`]))
+    }
   })
 
   it('allows every command that RTK shortens, keeps telemetry off, and refuses when the guard cannot start', () => {
