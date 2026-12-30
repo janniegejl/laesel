@@ -403,6 +403,7 @@ describe('deleting', () => {
     expect(form.text()).toContain(texts.delete.consequence(2))
     await press(form, texts.delete.keep)
     expect(form.emitted('remove')).toBeUndefined()
+    expect(has(form, 'button', texts.delete.confirm)).toBe(false)
     await press(form, texts.delete.button)
     await press(form, texts.delete.confirm)
     expect(form.emitted('remove')).toHaveLength(1)

@@ -81,6 +81,18 @@ describe('after any three choices of status, year and dates', () => {
     expect(saved).toBeGreaterThan(3000)
   })
 
+  it('a book that has become a wish keeps no dates, as she could not see them', () => {
+    const wrong = firstWrong((book, sequence) => {
+      const draft = run(book, sequence)
+      if (draft.values.status !== 'want' || book.status === 'want') return true
+      const { started, finished } = { ...book, ...changesToSave(draft, book) }
+      return started === undefined && finished === undefined
+    })
+    expect(wrong).toBeUndefined()
+    const wish = choose('want')(newDraft(undefined, today))
+    expect(changesToSave(wish, undefined)).toStrictEqual({ status: 'want' })
+  })
+
   it('a change on another device survives in every part she has not touched, and gives way in the others', () => {
     const wrong = firstWrong((book, sequence) =>
       meanwhile.every((news) => {
