@@ -11,7 +11,7 @@ defineProps<{
 <template>
   <div class="page-notice" :class="{ good: isGood }">
     <p>{{ message }}</p>
-    <!-- At most one button. -->
+    <!-- Usually one button. Two when only she can decide. -->
     <slot />
   </div>
 </template>

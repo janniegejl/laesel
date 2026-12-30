@@ -11,7 +11,13 @@ vi.mock('../../src/data/auth', async () => {
 })
 vi.mock('../../src/data/library', async () => {
   const { ref } = await import('vue')
-  const library = { books: ref([]), error: ref(null), hasUnsavedChanges: ref(false) }
+  const library = {
+    books: ref([]),
+    error: ref(null),
+    hasUnsavedChanges: ref(false),
+    refusedChanges: ref([]),
+    hasRefusedChanges: ref(false),
+  }
   return { useLibrary: () => library }
 })
 const { default: App } = await import('../../src/App.vue')

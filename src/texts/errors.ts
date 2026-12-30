@@ -54,7 +54,8 @@ export const libraryProblems = {
     count === 1
       ? 'Én ting på din reol kan ikke vises. Den er ikke slettet.'
       : `${count} ting på din reol kan ikke vises. De er ikke slettet.`,
-  'not-saved': 'Din seneste rettelse blev ikke gemt. Se bogen efter, og prøv igen.',
+  /** A deletion the server refused. What she wrote is told with the texts in refused.ts. */
+  'not-saved': 'Noget, du slettede, blev ikke slettet alligevel. Det står på reolen igen.',
   unsent:
     'Der er rettelser i denne fane, som ikke nåede at blive gemt, før der blev logget ud. Log ind igen med samme bruger, så bliver de gemt. Luk eller genindlæs ikke siden først.',
 } as const

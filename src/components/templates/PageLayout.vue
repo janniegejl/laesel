@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAccountEnding } from '../../composables/useAccountDeletion'
 import { useDelayed } from '../../composables/useDelayed'
 import { useKeptDrafts } from '../../composables/useKeptDrafts'
+import { useRefusedChanges } from '../../composables/useRefusedChanges'
 import { useRoomBelow } from '../../composables/useRoomBelow'
 import { useSafeExit } from '../../composables/useSafeExit'
 import { useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { appVersion, environment } from '../../data/environment'
 import { interruptedDeletionOf } from '../../data/interruptedDeletions'
-import { useLibrary } from '../../data/library'
+import { useLibrary, type RefusedChange } from '../../data/library'
 import { ACCOUNT, HOME } from '../../logic/signInPath'
 import { account } from '../../texts/account'
 import { auth } from '../../texts/auth'
@@ -19,6 +20,7 @@ import { errors } from '../../texts/errors'
 import { errorText } from '../../texts/errorText'
 import { layout as texts } from '../../texts/layout'
 import { noticesOf } from '../../texts/notices'
+import { refused as refusedTexts } from '../../texts/refused'
 import AppButton from '../atoms/AppButton.vue'
 import PageTitle from '../atoms/PageTitle.vue'
 import AppToast from '../molecules/AppToast.vue'
@@ -46,9 +48,12 @@ const PAGES = [{ label: bookshelf.menu.bookshelf, to: HOME }]
 const MS_BEFORE_NOT_SAVED = 2000
 
 const route = useRoute()
+const router = useRouter()
 const { user } = useAuth()
-const { books, error, hasUnsavedChanges } = useLibrary()
-const { drafts, hasText, secure } = useKeptDrafts()
+const { books, error, hasUnsavedChanges, refusedChanges, hasRefusedChanges } = useLibrary()
+const { drafts, hasText, keep, secure } = useKeptDrafts()
+const refused = useRefusedChanges({ keep })
+const { notices: refusedNotices } = refused
 const toast = useToast()
 const exit = useSafeExit({
   clearMessage: () => {
@@ -56,17 +61,30 @@ const exit = useSafeExit({
     secure()
     toast.clear()
   },
-  hasDraft: () => hasText.value,
+  hasDraft: () => hasText.value || hasRefusedChanges.value,
 })
 const { isWaiting, question } = exit
 const { ending, runningText } = useAccountEnding()
 
 const isNotSaved = useDelayed(() => hasUnsavedChanges.value, MS_BEFORE_NOT_SAVED)
-const notices = computed(() => noticesOf(error.value, (id) => books.value.find((book) => book.id === id)?.title))
+const titleOf = (id: string) => books.value.find((book) => book.id === id)?.title
+const notices = computed(() =>
+  noticesOf(
+    error.value,
+    titleOf,
+    refusedChanges.value.map(({ bookId }) => bookId),
+  ),
+)
 /** Her own are opened by Min bogreol as soon as it can. */
-const hasOtherDraft = computed(() => drafts.value.some(({ uid }) => uid !== user.value?.uid))
+const hasOtherDraft = computed(
+  () =>
+    (hasRefusedChanges.value && refusedChanges.value.length === 0) ||
+    drafts.value.some(({ uid }) => uid !== user.value?.uid),
+)
 /** Something here is not saved by being online again, only by the one who wrote it. */
-const isKeeping = computed(() => hasText.value || notices.value.some(({ kind }) => kind === 'unsent'))
+const isKeeping = computed(
+  () => hasText.value || hasRefusedChanges.value || notices.value.some(({ kind }) => kind === 'unsent'),
+)
 
 watchEffect(() => {
   document.title = texts.tabTitle(props.title)
@@ -87,6 +105,15 @@ const showsInterrupted = computed(
 )
 function keepAccount() {
   forget()
+  focusTitle()
+}
+/** Min bogreol opens the form with it. */
+function openRefused(change: RefusedChange) {
+  refused.take(change)
+  if (route.path !== HOME) void router.push(HOME)
+}
+function letGoRefused(change: RefusedChange) {
+  refused.letGo(change)
   focusTitle()
 }
 /** Another page gives the keyboard to its own title, in App.vue. */
@@ -189,6 +216,10 @@ async function stay() {
               <AppButton variant="ghost" @click="keepAccount">{{ account.deletion.keepAfterAll }}</AppButton>
             </PageNotice>
             <PageNotice v-if="hasOtherDraft" :message="texts.draftWaiting" />
+            <PageNotice v-for="{ change, text } in refusedNotices" :key="`refused-${change.bookId}`" :message="text">
+              <AppButton variant="ghost" @click="openRefused(change)">{{ refusedTexts.open }}</AppButton>
+              <AppButton variant="ghost" @click="letGoRefused(change)">{{ refusedTexts.letGo }}</AppButton>
+            </PageNotice>
             <PageNotice v-for="{ kind, text } in notices" :key="kind" :message="text">
               <AppButton v-if="kind === 'not-loaded'" variant="ghost" @click="exit.loadAgain().catch(tell)">
                 {{ texts.loadAgain }}

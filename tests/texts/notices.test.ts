@@ -34,6 +34,14 @@ it('names the books that were not saved, as far as they are still on the shelf',
   expect(noticesOf([problem('gone')], titleOf)[0]?.text).toBe(libraryProblems['not-saved'])
 })
 
+it('leaves a book whose text is offered again to the notice about that, and says that a deletion did not happen', () => {
+  const problem = (id: string) => ({ kind: 'not-saved', collection: 'books', id }) as const
+  expect(noticesOf([problem('a')], titleOf, ['a'])).toEqual([])
+  const [left] = noticesOf([problem('a'), problem('b')], titleOf, ['a'])
+  expect(left?.text).toContain('Fyret')
+  expect(left?.text).not.toContain('Haven')
+})
+
 it('only says that the books cannot be loaded when that is known, and otherwise that she can wait', () => {
   const textOf = (...waiting: boolean[]) =>
     noticesOf(

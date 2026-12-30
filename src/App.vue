@@ -16,11 +16,12 @@ import { layout } from './texts/layout'
 const route = useRoute()
 const router = useRouter()
 const { user } = useAuth()
-const { hasUnsavedChanges } = useLibrary()
+const { hasUnsavedChanges, hasRefusedChanges } = useLibrary()
 const { hasText, release, keepOffered } = useKeptDrafts()
+const hasDraft = () => hasText.value || hasRefusedChanges.value
 const { clear } = useToast()
 const { ending } = useAccountEnding()
-const { isWaiting, question, isLeaving, stay } = useSafeExit({ clearMessage: clear, hasDraft: () => hasText.value })
+const { isWaiting, question, isLeaving, stay } = useSafeExit({ clearMessage: clear, hasDraft })
 
 // She can also be signed in or out in another tab. The page is never loaded again for that: what is not saved is only here.
 watch(
@@ -44,7 +45,7 @@ watch(
     if (!isGoing) release()
   },
 )
-useCloseWarning(() => !isLeaving.value && (hasUnsavedChanges.value || hasText.value || running.value !== null))
+useCloseWarning(() => !isLeaving.value && (hasUnsavedChanges.value || hasDraft() || running.value !== null))
 
 /** Finding out whether she is signed in can stop without an error, for example when a script from Google never comes. */
 const isStarting = () => route.matched.length === 0

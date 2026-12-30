@@ -18,9 +18,12 @@ const concerns = (titles: readonly string[]) =>
 export function noticesOf(
   problems: readonly LibraryProblem[] | null,
   titleOf: (bookId: string) => string | undefined,
+  /** The books whose text is offered to her again, which has a notice of its own. */
+  offered: readonly string[] = [],
 ): Notice[] {
   return KINDS.flatMap((kind): Notice[] => {
-    const found = (problems ?? []).filter((problem) => problem.kind === kind)
+    const isOffered = (problem: LibraryProblem) => problem.kind === 'not-saved' && offered.includes(problem.id)
+    const found = (problems ?? []).filter((problem) => problem.kind === kind && !isOffered(problem))
     if (found.length === 0) return []
     if (kind === 'unreadable') return [{ kind, text: libraryProblems.unreadable(found.length) }]
     // One list that has stopped is worse than one that is late.

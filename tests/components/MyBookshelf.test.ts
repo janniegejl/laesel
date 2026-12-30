@@ -2,7 +2,9 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import type { LibraryProblem } from '../../src/data/library'
+import { layout as layoutTexts } from '../../src/texts/layout'
+import { refused as refusedTexts } from '../../src/texts/refused'
+import type { LibraryProblem, RefusedChange } from '../../src/data/library'
 import { newDraft } from '../../src/logic/bookForm'
 import type { StoredBook } from '../../src/logic/types'
 import { afterReading } from './clock'
@@ -18,18 +20,28 @@ vi.mock('../../src/data/auth', async () => {
   return { useAuth: () => ({ user, ready, signOut, signIn: vi.fn(), signUp: vi.fn() }) }
 })
 vi.mock('../../src/data/library', async () => {
-  const { computed, ref } = await import('vue')
+  const { computed, ref, shallowRef } = await import('vue')
   const all = ref<StoredBook[]>([])
   const hidden = ref<string[]>([])
   const loaded = ref(true)
   const error = ref<LibraryProblem[] | null>(null)
   const hasUnsavedChanges = ref(false)
+  const hasStopped = ref(false)
+  const refused = shallowRef<readonly RefusedChange[]>([])
+  const { useAuth } = await import('../../src/data/auth')
   const library = {
     all,
     hidden,
     loaded,
     error,
     hasUnsavedChanges,
+    hasStopped,
+    refused,
+    refusedChanges: computed(() => refused.value.filter(({ uid }) => uid === useAuth().user.value?.uid)),
+    hasRefusedChanges: computed(() => refused.value.length > 0),
+    forgetRefused: (seen: RefusedChange) => {
+      refused.value = refused.value.filter((other) => other !== seen)
+    },
     books: computed(() => all.value.filter(({ id }) => !hidden.value.includes(id))),
     dogEars: computed(() => []),
     addBook: vi.fn((book: StoredBook) => {
@@ -73,6 +85,7 @@ const library = useLibrary() as unknown as {
   loaded: { value: boolean }
   hasUnsavedChanges: { value: boolean }
   error: { value: LibraryProblem[] | null }
+  refused: { value: readonly RefusedChange[] }
 } & Record<'addBook' | 'updateBook' | 'finishDeleting', ReturnType<typeof vi.fn>>
 const toast = useToast()
 
@@ -93,6 +106,7 @@ beforeEach(async () => {
   library.hidden.value = []
   library.loaded.value = true
   library.error.value = null
+  library.refused.value = []
   await router.replace('/')
   app = mount(App, { attachTo: document.body, global: { plugins: [router] } })
   await settle()
@@ -607,5 +621,74 @@ describe('signing out with something that is not saved', () => {
       library.hasUnsavedChanges.value = false
       vi.useRealTimers()
     }
+  })
+})
+
+describe('what the server refused after it was called saved', () => {
+  const written = 'En lang tanke'
+  const refuse = async (uid = 'anna') => {
+    const book = { ...garden, review: written }
+    library.refused.value = [{ uid, bookId: 'a', book, changes: { review: written } }]
+    await settle()
+  }
+  const formOf = (name: string) => app.get<HTMLInputElement>(`#book-form [name=${name}]`).element.value
+
+  it('is opened in the form of the book, from any page, and saved again', async () => {
+    await refuse()
+    await router.push('/account')
+    await settle()
+    expect(app.get('.notices').text()).toContain(refusedTexts.again('Haven'))
+    expect(isAsking()).toBe(true)
+    await press(refusedTexts.open)
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(formOf('review')).toBe(written)
+    expect(app.get('.notices').text()).toBe('')
+    // It is in the form now, and just as easy to lose.
+    expect(isAsking()).toBe(true)
+    await press('Gem')
+    expect(library.updateBook).toHaveBeenCalledWith('a', { review: written })
+    expect(isAsking()).toBe(false)
+  })
+
+  it('is opened as a new book when the book is gone, and nothing is saved before she says so', async () => {
+    library.all.value = [fyret]
+    await refuse()
+    expect(app.get('.notices').text()).toContain(refusedTexts.gone('Haven'))
+    await press(refusedTexts.open)
+    expect([formOf('title'), formOf('author'), formOf('review')]).toEqual(['Haven', 'Ida Lund', written])
+    expect(library.addBook).not.toHaveBeenCalled()
+    await press('Gem')
+    const added = library.addBook.mock.calls[0]?.[0]
+    expect(added).toMatchObject({ title: 'Haven', author: 'Ida Lund', review: written })
+    expect(added).not.toMatchObject({ id: 'a' })
+  })
+
+  it('goes when she does not need it, and the keyboard goes on from the title', async () => {
+    await refuse()
+    await press(refusedTexts.letGo)
+    expect(app.get('.notices').text()).toBe('')
+    expect(isAsking()).toBe(false)
+    expect(document.activeElement?.id).toBe('page-title')
+  })
+
+  it('waits in the tab when she signs out, and is never shown to another user', async () => {
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    // Without a connection the page is never loaded again, and then this would show nothing.
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response()))
+    await refuse()
+    await press('Log ud')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/sign-in'))
+    await settle()
+    expect(assign).not.toHaveBeenCalled()
+    expect(app.text()).toContain(layoutTexts.draftWaiting)
+    user.value = { uid: 'bo', email: 'bo@example.com' }
+    await settle()
+    expect(app.text()).toContain(layoutTexts.draftWaiting)
+    expect(hasButton(refusedTexts.open)).toBe(false)
+    expect(app.get('.notices').text()).not.toContain('Haven')
+    expect(isAsking()).toBe(true)
+    user.value = anna
+    await settle()
+    expect(app.get('.notices').text()).toContain(refusedTexts.again('Haven'))
   })
 })
