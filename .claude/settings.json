@@ -58,7 +58,6 @@
       "Bash(gh pr comment *)",
       "Bash(gh pr close *)",
       "Bash(gh pr reopen *)",
-      "Bash(gh pr merge *)",
       "Bash(gh issue list *)",
       "Bash(gh issue view *)",
       "Bash(gh issue create *)",
@@ -93,6 +92,8 @@
       "mcp__context7__query-docs"
     ],
     "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(rtk gh pr merge *)",
       "Bash(gh release create *)",
       "Bash(gh release upload *)",
       "Bash(gh release delete *)",

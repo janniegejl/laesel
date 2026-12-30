@@ -538,12 +538,14 @@ describe('settings.json', () => {
   it('does the work on GitHub for her, and leaves keys, settings and her own login to a person', () => {
     const { permissions } = JSON.parse(readFileSync(join(repo, '.claude/settings.json'), 'utf8')) as Settings
     const { allow, ask, deny } = permissions
-    const work = ['gh issue create *', 'gh pr create *', 'gh pr merge *', 'gh release edit *']
+    const work = ['gh issue create *', 'gh pr create *', 'gh release edit *']
     expect(allow).toEqual(expect.arrayContaining(work.map((command) => `Bash(${command})`)))
     // A rule for all of gh would also hold what only a person may do.
     expect(
       allow.filter((rule) => /^Bash\(gh (\w+ )?\*\)$|gh (api|auth (?!status)|secret|variable|pr review)/.test(rule)),
     ).toEqual([])
+    // Until main is locked on GitHub: see docs/flytning.md. The second is what a user's own RTK makes of it.
+    expect(ask).toEqual(expect.arrayContaining(['Bash(gh pr merge *)', 'Bash(rtk gh pr merge *)']))
     expect(ask).toEqual(
       expect.arrayContaining(['Bash(gh release create *)', 'Bash(gh release delete *)', 'Bash(gh workflow run *)']),
     )
