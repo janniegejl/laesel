@@ -13,7 +13,8 @@ import { isInstalled, projectRoot } from './tools.mjs'
 const ON_MAIN =
   'Der gemmes aldrig direkte på main. Lav en branch: git switch -c work/<navn>, og gem der. ' +
   'Dine ændringer følger med.'
-const IN_MERGE = 'Fortryd det påbegyndte merge med: git merge --abort'
+// Git does not switch branch in the middle of a merge, so this has to be done first.
+const IN_MERGE = 'Start med at fortryde det påbegyndte merge: git merge --abort'
 const PUSH_TO_MAIN =
   'Der pushes aldrig til main. Push din branch: git push -u origin work/<navn>, og lav en pull request.'
 const VERSION_TAG =
@@ -136,7 +137,7 @@ async function commitProblems() {
 
 async function mergeProblems() {
   const problems = await commitProblems()
-  return problems.length === 0 ? [] : [...problems, IN_MERGE]
+  return problems.length === 0 ? [] : [IN_MERGE, ...problems]
 }
 
 /** One line from Git: local ref, local object, remote ref, remote object. Zeros mean "none". */

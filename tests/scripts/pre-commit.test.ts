@@ -7,8 +7,9 @@ import { createProject, git, link, removeProjects, repo, secretKey, webKey, writ
 
 afterAll(removeProjects)
 
-// Each test has a project of its own, and nearly all the time is spent waiting for Git.
-vi.setConfig({ maxConcurrency: 6 })
+// The project's limit of 2 gives about 16 s for this file. Nearly all the time is spent waiting for
+// Git, one short program after another.
+vi.setConfig({ maxConcurrency: 3 })
 
 // Split, as no code may point into the folder.
 const FOLDER = ['pri', 'vat'].join('')
@@ -46,8 +47,8 @@ async function refuse(cwd: string, args: string[], message: RegExp, env?: Record
 
 const head = (cwd: string, ref = 'HEAD') => git(cwd, 'rev-parse', ref).trim()
 
-/** A project with the real hooks, one commit on main, and by default a branch for work. */
-function createGuarded({ commit = true } = {}) {
+/** The real hooks and settings in a new project, on main and with nothing committed. */
+function createUncommitted() {
   const root = createProject()
   cpSync(join(repo, 'scripts'), join(root, 'scripts'), { recursive: true })
   cpSync(join(repo, '.githooks'), join(root, '.githooks'), { recursive: true })
@@ -62,11 +63,21 @@ function createGuarded({ commit = true } = {}) {
     'user.email': 'test@example.com',
   }
   for (const [name, value] of Object.entries(settings)) git(root, 'config', name, value)
-  if (commit) {
-    git(root, 'add', '-A')
-    git(root, 'commit', '-qm', 'first')
-    git(root, 'switch', '-qc', 'work/test')
+  return root
+}
+
+let template: string | undefined
+
+/** A project with one commit on main, on a branch for work. Copied, as that is quicker than making it. */
+function createGuarded() {
+  if (template === undefined) {
+    template = createUncommitted()
+    git(template, 'add', '-A')
+    git(template, 'commit', '-qm', 'first')
+    git(template, 'switch', '-qc', 'work/test')
   }
+  const root = createProject()
+  cpSync(template, root, { recursive: true, preserveTimestamps: true })
   return root
 }
 
@@ -112,7 +123,7 @@ describe.concurrent('commit', () => {
   })
 
   it('allows the very first commit, but not an orphan main beside other branches', async () => {
-    const empty = createGuarded({ commit: false })
+    const empty = createUncommitted()
     git(empty, 'add', '-A')
     await succeed(empty, 'commit', '-qm', 'first')
 
@@ -125,7 +136,7 @@ describe.concurrent('commit', () => {
   })
 
   it('checks the very first commit for secrets too', async () => {
-    const root = createGuarded({ commit: false })
+    const root = createUncommitted()
     stage(root, 'key.pem', privateKey())
     await refuse(root, ['commit', '-m', 'first'], SECRET)
   })
@@ -307,7 +318,7 @@ describe.concurrent('merge', () => {
     const root = createDiverged('clean\n')
     git(root, 'switch', '-q', 'main')
     const before = head(root)
-    await refuse(root, ['merge', '--no-ff', '-m', 'm', 'work/theirs'], /aldrig direkte på main.*git merge --abort/s)
+    await refuse(root, ['merge', '--no-ff', '-m', 'm', 'work/theirs'], /git merge --abort.*aldrig direkte på main/s)
     expect(head(root)).toBe(before)
     await succeed(root, 'merge', '--abort')
     await succeed(root, 'switch', '-q', 'work/test')
@@ -317,7 +328,7 @@ describe.concurrent('merge', () => {
   it('is refused when it brings a key into a branch', async () => {
     const root = createDiverged(`token = "${secretKey()}"\n`)
     const before = head(root)
-    await refuse(root, ['merge', '-m', 'm', 'work/theirs'], /theirs\.txt:1: Ligner.*git merge --abort/s)
+    await refuse(root, ['merge', '-m', 'm', 'work/theirs'], /git merge --abort.*theirs\.txt:1: Ligner/s)
     expect(head(root)).toBe(before)
   })
 })

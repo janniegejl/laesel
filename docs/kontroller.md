@@ -3,7 +3,7 @@
 ## Den hurtige og den fulde kontrol
 
 - **`npm run check:quick`** ser på typerne, leder efter skjulte filer og kører appens egne tests. Den tager 1-2 sekunder.
-- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 40-50 sekunder. De fleste går med at starte og stoppe emulatorerne og med at prøve Git-kontrollerne af. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
+- **`npm run check`** kører alt, også de tests, der afprøver selve kontrolprogrammet (`tests/scripts/`). Den tager ca. 40 sekunder på en rolig Mac og op til 80, når den er travl. De fleste går med at starte og stoppe emulatorerne og med at prøve Git-kontrollerne af. Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
 - **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
 - **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
@@ -16,18 +16,18 @@ Git kører kontroller fra `.githooks/`, som `npm run setup` slår til:
 - **Ved commit, og ved et merge, der laver sit eget commit:** ikke på `main`, ingen filer i `privat/`, ingen `.env`-filer eller nøgler til servicekonti, ingen filer over 500 KB (undtagen `package-lock.json`), ingen pakkede filer (zip, gz og lignende) og ingen hemmelige nøgler i det, der er ved at blive gemt. Typefejl og fejlende tests stopper ikke et commit, så halvfærdigt arbejde kan gemmes på en branch.
 - **Ikke stoppet lokalt:** fast-forward, cherry-pick og revert kan flytte `main` uden kontrol. Et push til `main` afvises stadig.
 - **Ved push:** aldrig til `main` (undtagen første gang, når GitHub endnu ikke har nogen `main`) og ingen tags, der starter med `v`.
-- **Hvad nøglesøgningen ikke kan se,** hverken ved commit eller i den fulde kontrol: indhold, der først skal pakkes ud (for eksempel tekst gemt komprimeret inde i et billede eller en PDF), og tekst gemt som UTF-16. Gennemgangen af historikken i den fulde kontrol ser desuden ikke i binære filer, billeder og `package-lock.json`.
+- **Hvad nøglesøgningen ikke kan se,** hverken ved commit eller i den fulde kontrol: indhold, der først skal pakkes ud (for eksempel tekst gemt komprimeret inde i et billede eller en PDF), og tekst gemt som UTF-16. Gennemgangen af historikken i den fulde kontrol ser desuden ikke i binære filer, billeder (også `.svg`), PDF-filer, `package-lock.json`, `yarn.lock`, `go.sum`, `node_modules/` og filer, der hedder noget med `gitleaks.toml`. Dér opdages en nøgle kun, så længe filen stadig findes.
 - **Mangler gitleaks eller Node,** eller går kontrollen i stykker, afvises det. Kør `npm run setup`.
 - Kontrollerne kan omgås med `--no-verify`, så de er ikke en lås; den rigtige spærring ligger på GitHub.
 
-Målt 2026-12-30 på Mac'en fra forsøgene nedenfor, med Node v26.8.1 (projektet bruger 24.24.0). Mac'en var ikke i ro: emulatorer blev afprøvet i en kopi af projektet, og andre programmer kørte (belastning 5-20).
+Målt 2026-12-30 på Mac'en fra forsøgene nedenfor, med Node v26.8.1 (projektet bruger 24.24.0). Mac'en var ikke i ro: emulatorer blev afprøvet i en kopi af projektet, og andre programmer kørte (belastning 5-32).
 
 | Måling | Tid | Grænse |
 |---|---|---|
 | Kontrollen ved commit, få filer, tre gange | 0,34-0,40 s | 2 s |
 | Kontrollen ved commit, hele projektet på én gang (265 filer) | 0,54-0,69 s | 2 s |
-| `npm run check:quick`, tre gange | 1,2-1,3 s | 10 s |
-| `npm run check` | 39,4 s | 90 s |
+| `npm run check:quick` | 1,2-4,0 s | 10 s |
+| `npm run check`, seks gange | 39-83 s (de lave tal ved belastning 5-13, de høje ved 20-30) | 90 s |
 
 ## Appen på Mac'en med øvelogin og øvedatabase
 
