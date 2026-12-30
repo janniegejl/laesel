@@ -5,6 +5,16 @@ import { TooMuchUnreadableError } from '../logic/backup'
 import { copy } from '../texts/copy'
 import { errorText } from '../texts/errorText'
 
+/** Long enough for the browser to have taken the file, also a large one. */
+const MS_BEFORE_FORGOTTEN = 60_000
+export function downloadFile(filename: string, html: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), MS_BEFORE_FORGOTTEN)
+}
+
 export interface CopyOutOutcome {
   message: string
   /** What she has to know besides. Can be empty. */

@@ -3,21 +3,29 @@ import { computed } from 'vue'
 import { bookkeeping as texts } from '../../texts/bookkeeping'
 
 const props = defineProps<{
-  columns: readonly { name: string; count: number }[]
+  /** A column with a key and books in it can be clicked. */
+  columns: readonly { name: string; count: number; key?: string }[]
 }>()
+const emit = defineEmits<{ choose: [key: string] }>()
 const highest = computed(() => Math.max(1, ...props.columns.map(({ count }) => count)))
 </script>
 
 <!-- The number stands on each column, so it can be read without colors. A screen reader gets the sentence. -->
 <template>
   <ul class="column-chart">
-    <li v-for="{ name, count } in columns" :key="name">
+    <li v-for="{ name, count, key } in columns" :key="name">
       <span class="read-aloud">{{ texts.columnValue(name, count) }}</span>
       <span class="bar" aria-hidden="true">
         <em v-if="count > 0">{{ count }}</em>
         <i :style="{ height: `${(count / highest) * 100}%` }"></i>
       </span>
       <span class="name" aria-hidden="true">{{ name }}</span>
+      <button
+        v-if="key && count > 0"
+        type="button"
+        :aria-label="texts.show(texts.columnValue(name, count))"
+        @click="emit('choose', key)"
+      ></button>
     </li>
   </ul>
 </template>
@@ -55,6 +63,20 @@ em {
   font: var(--text-small);
   font-style: normal;
   font-weight: 700;
+}
+
+/* Over the whole column. */
+button {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+li:has(button:hover) .name {
+  color: var(--selected);
 }
 
 i {

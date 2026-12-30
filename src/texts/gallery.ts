@@ -173,6 +173,10 @@ export const gallery = {
     name: 'Bogholderi',
     about: 'Årets mål, søjler og ringen.',
   },
+  bookIcons: {
+    name: 'BookIcons og OtherChoices',
+    about: 'Ikonerne under en bog, og den stille linje under en overskrift.',
+  },
   bookForm: {
     name: 'AppDialog og BookForm',
     about: 'Formularen til en ny bog og til en, der er på reolen. Knapperne åbner den i dialogen, som siden gør.',
