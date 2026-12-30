@@ -6,11 +6,12 @@ import type { Book } from '../../src/logic/types'
 const book = (title: string, fields: Partial<Book> = {}): Book => ({ id: 'b', title, status: 'read', ...fields })
 const titles = (books: Book[]) => books.map(({ title }) => title)
 
+// Not in date order, so no tie is settled by the input.
 const shelf = [
-  book('Ørn', { author: 'Ida Åberg', finished: '2024-01-01', rating: 5 }),
-  book('Zebra', { finished: '2025-01-01', genre: 'novel' }),
-  book('Åen', { author: 'Otto Zahl', finished: '2023-01-01', isFavorite: true, genre: 'other', customGenre: 'Krimi' }),
   book('Abe', { author: 'Bo Ørsted', status: 'reading', started: '2022-01-01', country: 'Norge' }),
+  book('Åen', { author: 'Otto Zahl', finished: '2023-01-01', isFavorite: true, genre: 'other', customGenre: 'Krimi' }),
+  book('Zebra', { finished: '2025-01-01', genre: 'novel' }),
+  book('Ørn', { author: 'Ida Åberg', finished: '2024-01-01', rating: 5 }),
 ]
 
 const genreNames = {
@@ -38,7 +39,12 @@ describe('shelf order', () => {
 
   it('puts hearts first, then stars, then the latest read', () => {
     expect(titles(sortBooks(shelf, 'favorite'))).toEqual(['Åen', 'Ørn', 'Zebra', 'Abe'])
-    expect(titles(shelf)).toEqual(['Ørn', 'Zebra', 'Åen', 'Abe'])
+    expect(titles(shelf)).toEqual(['Abe', 'Åen', 'Zebra', 'Ørn'])
+  })
+
+  it.each(['title', 'author', 'favorite'] as const)('keeps the latest read first among equals by %s', (order) => {
+    const twins = [book('Fyret', { finished: '2023' }), book('Fyret', { finished: '2025' })]
+    expect(sortBooks(twins, order).map(({ finished }) => finished)).toEqual(['2025', '2023'])
   })
 
   it('gives no progress without a page count and never more than 100 percent', () => {

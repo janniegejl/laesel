@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { formatDate, validateDates, yearOf } from '../../src/logic/dates'
-import type { Book } from '../../src/logic/types'
-import { availableYears, booksInYear, oncePerBook, shownYear } from '../../src/logic/years'
+import type { Book, StoredBook } from '../../src/logic/types'
+import { availableYears, booksInYear, oncePerBook, type Reading, shownYear } from '../../src/logic/years'
 
 const book = (id: string, fields: Partial<Book> = {}): Book => ({ id, title: id, status: 'read', ...fields })
 const ids = (books: Book[]) => books.map(({ id }) => id)
@@ -42,6 +42,24 @@ describe('years', () => {
       { status: 'reading', started: '2026-02-01', rereadNumber: 2 },
     ])
     expect(oncePerBook(booksInYear([again], 2024))).toMatchObject([{ status: 'reading' }])
+  })
+
+  it('counts the readings of a finished book in order, including one from before Læsel', () => {
+    const reread = book('reread', {
+      finished: '2025-08-01',
+      readBefore: true,
+      previousReads: [{ finished: '2025-02-01' }, { finished: '2023' }],
+    })
+    expect(booksInYear([reread], 2025)).toMatchObject([{ finished: '2025-08-01', rereadNumber: 3 }])
+    expect(booksInYear([reread], 2023)).toMatchObject([{ finished: '2023', rereadNumber: 1 }])
+  })
+
+  // Checked by the type check, not when the tests run.
+  it('does not let a display copy be saved as a book', () => {
+    expectTypeOf<Book>().toExtend<StoredBook>()
+    expectTypeOf<Reading>().not.toExtend<StoredBook>()
+    expectTypeOf<Reading>().not.toExtend<Partial<StoredBook>>()
+    expectTypeOf<Partial<Reading>>().not.toExtend<Partial<StoredBook>>()
   })
 })
 

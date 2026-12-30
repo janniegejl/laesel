@@ -55,6 +55,27 @@ const reference = [
     spine: [170, 36],
     title: 17,
   },
+  {
+    book: book('Natten'),
+    colors: ['#1f5c57', '#f0c987', '#fdf3e4'],
+    look: [1, 'rainbow'],
+    spine: [170, 36],
+    title: 17,
+  },
+  {
+    book: book('Huset ved havet'),
+    colors: ['#f2c4d2', '#c2456b', '#3d1230'],
+    look: [2, 'waves'],
+    spine: [170, 36],
+    title: 13.5,
+  },
+  {
+    book: book('Mørket'),
+    colors: ['#efe6da', '#d9502e', '#2a1a14'],
+    look: [3, 'mountains'],
+    spine: [170, 36],
+    title: 17,
+  },
 ] as const
 
 describe('covers', () => {
@@ -71,6 +92,11 @@ describe('covers', () => {
   it('gives usable sizes for a very long title without spaces and for a book with no pages', () => {
     expect(coverTitleSize('a'.repeat(500))).toBe(8.5)
     expect(spineSize(book('x', { pages: 0 }))).toEqual({ height: 170, width: 36 })
+  })
+
+  it('gives short stories and graphic novels a slim spine, whatever their measurements', () => {
+    for (const genre of ['shortStory', 'graphicNovel'] as const)
+      expect(spineSize(book('x', { genre, size: { w: 135, h: 210, d: 22 } }))).toEqual({ height: 140, width: 16 })
   })
 
   it('puts the colors of a real cover on the spine only when they can be read', () => {

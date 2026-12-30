@@ -2,6 +2,8 @@ import type { z } from 'zod'
 import type { bookSchema, dogEarSchema, goalsSchema } from './schemas'
 
 export type Book = z.infer<typeof bookSchema>
+/** What may be saved. A display copy of one reading has a rereadNumber and would overwrite the book's dates. */
+export type StoredBook = Book & { rereadNumber?: never }
 export type DogEar = z.infer<typeof dogEarSchema>
 export type Goals = z.infer<typeof goalsSchema>
 
