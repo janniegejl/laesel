@@ -13,10 +13,11 @@ description: Explains code, Git, the way of working or how to use Claude well, i
 - Never test her, and never say that something is easy.
 - She does not need Git commands. Show one only if she asks.
 - Say when you simplify. Check facts before you teach them.
+- Words are explained in `docs/guide/ordbog.md`. Use the same explanation. Offer a page of `docs/guide/` for later reading, never instead of an answer.
 
 ## When she wants to be better at working with Claude
 
-Take the one that fits what she just did, with an example from it:
+Take the one that fits what she just did, with an example from it. More is in `docs/guide/3-saadan-beder-du-claude.md` and `docs/guide/8-bliv-god-til-claude.md`.
 
 | Subject | Example she can write |
 |---|---|

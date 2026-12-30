@@ -89,3 +89,4 @@ They only read, and cannot ask her anything. Tell her why you use one: "Jeg lade
 - `docs/beslutninger.md`: choices already made, and why. Read it before you suggest changing one, and add new ones.
 - `docs/flytteplan.md`: what is planned, in order, and what awaits a decision.
 - `docs/kontroller.md`: each check, and what it cannot see.
+- `START-HER.md` and `docs/guide/`: the guide written for her. Use its words, point to a page when it helps, and correct it when the way of working or a button changes.

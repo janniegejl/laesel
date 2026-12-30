@@ -5,7 +5,7 @@ description: Finds out what is wrong, brings back what was, and helps with rollb
 
 # Something is wrong
 
-Stay calm, and look before you ask or change anything. Say first: "Det kigger jeg på."
+Stay calm, and look before you ask or change anything. Say first: "Det kigger jeg på." Her own page about this is `docs/guide/5-naar-noget-gaar-galt.md`, with when to call Lars.
 
 ## 1. Look for yourself
 
