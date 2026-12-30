@@ -60,6 +60,8 @@ export interface UseAccountDeletion {
   remove: (credentials: Credentials) => Promise<void>
   /** Empty when nothing went wrong. */
   error: Readonly<Ref<string>>
+  /** An earlier attempt may have deleted something, and `error` is about something else now. Otherwise empty. */
+  stillInterrupted: ComputedRef<string>
 }
 
 export function useAccountDeletion(given: {
@@ -103,5 +105,9 @@ export function useAccountDeletion(given: {
       seen()
     }
   }
-  return { remove, error }
+  const stillInterrupted = computed(() => {
+    const text = errors['deletion-interrupted']
+    return interrupted.has(uid) && error.value !== text ? text : ''
+  })
+  return { remove, error, stillInterrupted }
 }

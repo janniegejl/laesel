@@ -13,6 +13,8 @@ const props = defineProps<{
   methods: readonly Credentials['method'][]
   /** What went wrong the last time. */
   error: string
+  /** Said beside it, when an earlier attempt stopped half way. Can be empty. */
+  stillInterrupted: string
 }>()
 /** She has said yes to the last question. It comes straight from the click, as Google needs. */
 const emit = defineEmits<{ remove: [credentials: Credentials] }>()
@@ -88,6 +90,7 @@ function confirm() {
       </template>
       <div role="alert">
         <p v-if="error && !isWrongPassword" class="error">{{ error }}</p>
+        <p v-if="stillInterrupted" class="error">{{ stillInterrupted }}</p>
       </div>
       <AppButton variant="ghost" @click="toggle(false)">{{ texts.cancel }}</AppButton>
     </template>

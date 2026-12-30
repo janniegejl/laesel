@@ -610,6 +610,30 @@ describe('deleting the account', () => {
     expect(data.deleteAccount).toHaveBeenLastCalledWith({ method: 'password', password: 'another' })
   })
 
+  it('still says that some of it may be gone when the next attempt fails for another reason', async () => {
+    data.deleteAccount
+      .mockRejectedValueOnce(new AppError('deletion-interrupted'))
+      .mockRejectedValueOnce(new AppError('wrong-credentials'))
+      .mockImplementationOnce(() => {
+        user.value = null
+        return Promise.resolve()
+      })
+    const again = async () => {
+      await app.get('input[type=password]').setValue('made-up')
+      await app.get('form').trigger('submit')
+      await press(texts.deletion.confirm)
+    }
+    await open()
+    await press(texts.deletion.start)
+    await again()
+    expect(app.text().split(errors['deletion-interrupted'])).toHaveLength(2)
+    await again()
+    expect(app.text()).toContain(texts.deletion.problems['wrong-credentials'])
+    expect(app.text()).toContain(errors['deletion-interrupted'])
+    await again()
+    expect(app.text()).not.toContain(errors['deletion-interrupted'])
+  })
+
   it('has no field for someone who only uses Google, and opens its window from the last click', async () => {
     uses(['google'])
     let stop: (error: AppError) => void = () => {}

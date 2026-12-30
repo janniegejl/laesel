@@ -61,7 +61,7 @@ function readChosen() {
   if (input) input.value = ''
 }
 
-const { remove, error } = useAccountDeletion({
+const { remove, error, stillInterrupted } = useAccountDeletion({
   uid,
   onEnded: ({ isCertain, wasAlone }) => {
     if (isCertain) {
@@ -151,7 +151,7 @@ watch(
       <section>
         <h3>{{ texts.deletion.title }}</h3>
         <p>{{ texts.deletion.help }}</p>
-        <DeleteAccount :methods="signInMethods()" :error="error" @remove="remove">
+        <DeleteAccount :methods="signInMethods()" :error="error" :still-interrupted="stillInterrupted" @remove="remove">
           <SaveCopy :outcome="savedFrom === 'deletion' ? outcome : null" @save="saveFrom('deletion')" />
         </DeleteAccount>
       </section>

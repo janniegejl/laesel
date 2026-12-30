@@ -125,3 +125,24 @@ it('says what it waits for, which is Google first when she uses that', async () 
   finish()
   await second
 })
+
+it.each(['popup-closed', 'other-account', 'wrong-credentials', 'offline'] as const)(
+  'does not say that nothing is deleted when some of it may be, after %s',
+  async (code) => {
+    data.deleteAccount
+      .mockRejectedValueOnce(new AppError('deletion-interrupted'))
+      .mockRejectedValueOnce(new AppError(code))
+      .mockResolvedValueOnce()
+    const { remove, error, stillInterrupted } = start('fie')
+    user.value = { uid: 'fie' }
+    await remove({ method: 'google' })
+    // Once is enough.
+    expect([error.value, stillInterrupted.value]).toEqual([errors['deletion-interrupted'], ''])
+    await remove({ method: 'google' })
+    expect(error.value).not.toBe('')
+    expect(error.value).not.toMatch(/ikke slettet/)
+    expect(stillInterrupted.value).toBe(errors['deletion-interrupted'])
+    await remove({ method: 'google' })
+    expect(stillInterrupted.value).toBe('')
+  },
+)

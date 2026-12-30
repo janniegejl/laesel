@@ -77,8 +77,10 @@ export const account = {
     problems: {
       'wrong-credentials':
         'Adgangskoden er ikke rigtig. Prøv igen. Har du glemt den, så log ud, og vælg “Glemt adgangskode?” på siden, hvor du logger ind.',
+      // Nothing here can say that nothing is deleted: an earlier attempt may have stopped half way.
+      'other-account': 'Du valgte en anden konto end den, du er logget ind med. Prøv igen.',
       'popup-closed':
-        'Vinduet fra Google blev lukket eller blokeret, før du havde sagt ja. Der er ikke slettet noget. Prøv igen, og giv browseren lov til at åbne vinduet.',
+        'Vinduet fra Google blev lukket eller blokeret, før du havde sagt ja. Prøv igen, og giv browseren lov til at åbne vinduet.',
     },
     /** On the page for signing in, afterwards. */
     done: 'Din konto og alt i den er slettet.',
