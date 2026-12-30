@@ -33,6 +33,7 @@ const highest = computed(() => Math.max(1, ...props.columns.map(({ count }) => c
 }
 
 li {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -62,6 +63,15 @@ i {
   min-height: 2px;
   border-radius: 6px 6px 0 0;
   background: var(--column-color, var(--accent));
+}
+
+.read-aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .name {

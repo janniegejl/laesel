@@ -169,6 +169,10 @@ export const gallery = {
     text: 'Havet svarede ikke.',
     search: 'Søg i alle',
   },
+  bookkeeping: {
+    name: 'Bogholderi',
+    about: 'Årets mål, søjler og ringen.',
+  },
   bookForm: {
     name: 'AppDialog og BookForm',
     about: 'Formularen til en ny bog og til en, der er på reolen. Knapperne åbner den i dialogen, som siden gør.',
