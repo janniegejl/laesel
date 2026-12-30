@@ -28,7 +28,7 @@ Det meste er ventetid, mens der bliver hentet.
    Fortæl mig, hvad du vil hente, og vent på mit ja. Start til sidst appen, og vis mig, hvordan jeg logger ind på den.
    ```
 
-6. **Hjælp til undervejs.** Mac'en kan spørge, om noget må installeres. Din Mac-kode skriver du kun i Mac'ens eget vindue og aldrig til Claude. Skriver Claude, at noget med GitHub eller `gh` mangler, så er det i orden nu. Det kommer, når du får din konto.
+6. **Hjælp til undervejs.** Spørger Claude-appen, om du stoler på mappen, så svar ja. Det er dit eget projekt. Mac'en kan spørge, om noget må installeres. Din Mac-kode skriver du kun i Mac'ens eget vindue og aldrig til Claude. Skriver Claude, at noget med GitHub eller `gh` mangler, så er det i orden nu. Det kommer, når du får din konto.
 
 **Det virkede,** når du ser en reol med opdigtede bøger. De ligger kun på din Mac, så du kan slette og rode, alt det du vil.
 
