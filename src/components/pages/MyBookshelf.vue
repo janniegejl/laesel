@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useShelfFilter } from '../../composables/useShelfFilter'
 import { useBackCloses } from '../../composables/useBackCloses'
 import { useBookDeletion } from '../../composables/useBookDeletion'
 import { useBookForm } from '../../composables/useBookForm'
@@ -11,15 +12,22 @@ import { useShelfRainbow, useSortOrder } from '../../composables/useSortOrder'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { useLibrary } from '../../data/library'
+import { isFeatureOn } from '../../data/environment'
 import { running } from '../../data/running'
 import { toDateText } from '../../logic/dates'
 import { afterSaving, chooseYear, leadOf, shelfView, START } from '../../logic/shelfView'
-import { HOME } from '../../logic/signInPath'
+import { readAgain } from '../../logic/reread'
+import { bookIcons, type BookIcon, type BookText } from '../../logic/bookIcons'
+import { sortBooks } from '../../logic/shelf'
+import { DOG_EARS, HOME } from '../../logic/signInPath'
 import { bookForm as formTexts, genreNames } from '../../texts/bookForm'
 import { bookshelf as texts } from '../../texts/bookshelf'
 import { errorText } from '../../texts/errorText'
 import AppButton from '../atoms/AppButton.vue'
+import AppIcon from '../atoms/AppIcon.vue'
+import IconButton from '../atoms/IconButton.vue'
 import EmptyState from '../molecules/EmptyState.vue'
+import OtherChoices from '../molecules/OtherChoices.vue'
 import SearchAndSort from '../molecules/SearchAndSort.vue'
 import SortMenu from '../molecules/SortMenu.vue'
 import YearPicker from '../molecules/YearPicker.vue'
@@ -56,6 +64,25 @@ watch(
   (chosen) => (chosenYear.value = chosen),
 )
 const order = useSortOrder()
+const { filter, matching, title: filterTitle, others, show, choose, showAll, back } = useShelfFilter()
+const filtered = computed(() => sortBooks(matching.value, order.value))
+/** Dog-ears are only shown where their page is. */
+const icons = computed(() => {
+  const ears = isFeatureOn('dogEars') ? dogEars.value : []
+  return new Map(books.value.map((book) => [book.id, bookIcons(book, ears)]))
+})
+/** A text is read in a small window of its own, and dog-ears on their page. */
+const reading = ref<{ id: string; kind: BookText }>()
+const readingBook = computed(() => findBook(reading.value?.id))
+function showIcon(id: string, kind: BookIcon['kind']) {
+  if (kind === 'summary' || kind === 'review' || kind === 'companionNotes') reading.value = { id, kind }
+  else void router.push({ path: DOG_EARS, query: { book: id } })
+}
+/** The logo leads to the whole shelf as it was first. */
+function restart() {
+  choice.value = { ...START }
+  if (filter.value) void showAll()
+}
 const isRainbow = useShelfRainbow()
 const view = computed(() =>
   shelfView(books.value, choice.value, { order: order.value, today: today.value, genreNames }),
@@ -153,6 +180,36 @@ async function focusBook(id: string) {
   const cover = page.value?.querySelector<HTMLElement>(`[data-book="${CSS.escape(id)}"]`)
   ;(cover ?? document.getElementById('page-title'))?.focus()
 }
+async function readOpenedAgain(book = openedBook.value) {
+  if (!book) return
+  const { changes, before } = readAgain(book, today.value)
+  try {
+    await updateBook(book.id, changes)
+    close()
+    toast.show(formTexts.readingAgain(book.title), {
+      undo: () => void updateBook(book.id, before).catch((problem: unknown) => toast.show(errorText(problem))),
+    })
+  } catch (problem) {
+    toast.show(errorText(problem))
+  }
+}
+
+/** She was adding a book that is on the shelf already, and goes on with that one instead. */
+async function goOnWith(id: string, how: 'readAgain' | 'show' | 'begin') {
+  const book = findBook(id)
+  if (!book) return
+  if (how === 'show') edit(id)
+  else if (how === 'readAgain') await readOpenedAgain(book)
+  else {
+    close()
+    try {
+      await updateBook(id, { status: 'reading', started: today.value })
+    } catch (problem) {
+      toast.show(errorText(problem))
+    }
+  }
+}
+
 async function removeOpened() {
   const { value: book } = openedBook
   if (!book) return
@@ -190,7 +247,7 @@ async function toggleFavorite(id: string) {
     is-title-hidden
     :lead="lead"
     :has-dialog="openForm !== undefined"
-    @restart="choice = { ...START }"
+    @restart="restart"
   >
     <template #shelf>
       <!-- An empty shelf says that the first book is missing, which nobody knows before the books are here. -->
@@ -211,25 +268,65 @@ async function toggleFavorite(id: string) {
       >
         <AppButton variant="primary" @click="edit()">{{ texts.empty.add }}</AppButton>
       </EmptyState>
+      <div v-else-if="filter">
+        <div class="above">
+          <IconButton :label="texts.filtered.back" @click="back"><AppIcon name="back" /></IconButton>
+          <AppButton variant="ghost" @click="showAll">{{ texts.filtered.all }}</AppButton>
+        </div>
+        <EmptyState v-if="filtered.length === 0" :message="texts.noMatches" />
+        <BookShelf
+          :title="filterTitle"
+          :books="filtered"
+          :icons="icons"
+          :hide-club-ribbon="filter.by === 'club'"
+          @show-icon="showIcon"
+          @open="edit"
+          @toggle-favorite="toggleFavorite"
+          @show-author="show('author', $event)"
+          @show-club="show('club', '')"
+        >
+          <template v-if="filtered.length > 1" #actions><SortMenu v-model="order" /></template>
+          <OtherChoices :choices="others" :current="filter.value" @choose="choose" />
+        </BookShelf>
+      </div>
       <template v-else>
         <SearchAndSort v-model:status="choice.status" v-model:query="choice.query" :counts="view.counts">
           <AppButton v-if="loaded" class="add" variant="primary" @click="edit()">{{ texts.add }}</AppButton>
         </SearchAndSort>
         <EmptyState v-if="view.isEmpty" :message="texts.noMatches" />
-        <CurrentlyReading :books="view.reading" @open="edit" @toggle-favorite="toggleFavorite" />
+        <CurrentlyReading
+          :books="view.reading"
+          @open="edit"
+          @toggle-favorite="toggleFavorite"
+          @show-author="show('author', $event)"
+          @show-club="show('club', '')"
+        />
         <BookShelf
           :title="readTitle"
           :books="view.read"
+          :icons="icons"
           :group-by-year="order === 'date'"
+          @show-icon="showIcon"
           @open="edit"
           @toggle-favorite="toggleFavorite"
+          @show-author="show('author', $event)"
+          @show-club="show('club', '')"
         >
           <template v-if="view.read.length > 1" #actions
             ><SortMenu v-model="order" v-model:rainbow="isRainbow"
           /></template>
           <YearPicker v-if="!view.isSearching" v-model="year" :years="view.years" />
         </BookShelf>
-        <BookShelf :title="texts.status.want" :books="view.want" @open="edit" @toggle-favorite="toggleFavorite" />
+        <BookShelf
+          :title="texts.status.want"
+          :books="view.want"
+          :icons="icons"
+          @show-icon="showIcon"
+          @open="edit"
+          @toggle-favorite="toggleFavorite"
+          @show-author="show('author', $event)"
+          @show-club="show('club', '')"
+        />
       </template>
     </div>
 
@@ -250,10 +347,17 @@ async function toggleFavorite(id: string) {
         :draft="openForm.draft"
         :today="today"
         :dog-ear-count="dogEarCount"
+        :books="books"
         @save="save"
         @remove="removeOpened"
+        @read-again="readOpenedAgain()"
+        @use-existing="goOnWith"
         @cancel="leave"
       />
+    </AppDialog>
+    <AppDialog v-if="reading && readingBook" :title="texts.icons[reading.kind]" @close="reading = undefined">
+      <h3>{{ readingBook.title }}</h3>
+      <p class="written">{{ readingBook[reading.kind] }}</p>
     </AppDialog>
   </PageLayout>
 </template>
@@ -266,6 +370,18 @@ async function toggleFavorite(id: string) {
 }
 
 /* As high as the shelf that comes. */
+.written {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.above {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-bottom: var(--space-12);
+}
+
 .shelf-row {
   display: flex;
   align-items: flex-end;

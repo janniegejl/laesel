@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useAccountDeletion } from '../../composables/useAccountDeletion'
 import { useCopyIn } from '../../composables/useCopyIn'
-import { useCopyOut } from '../../composables/useCopyOut'
+import { downloadFile, useCopyOut } from '../../composables/useCopyOut'
 import { useKeptDrafts } from '../../composables/useKeptDrafts'
 import { useToast } from '../../composables/useToast'
 import { signInMethods } from '../../data/account'
@@ -28,16 +28,11 @@ const router = useRouter()
 const { clear } = useToast()
 const { dropAllOf, secure, release } = useKeptDrafts()
 
-/** Long enough for the browser to have taken the file, also a large one. */
-const MS_BEFORE_FORGOTTEN = 60_000
-function download(filename: string, html: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
-  link.download = filename
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), MS_BEFORE_FORGOTTEN)
-}
-const { save, isSaving, outcome, savedOn, forget } = useCopyOut({ uid, download, today: () => toDateText(new Date()) })
+const { save, isSaving, outcome, savedOn, forget } = useCopyOut({
+  uid,
+  download: downloadFile,
+  today: () => toDateText(new Date()),
+})
 /** There are two buttons for it, and the answer belongs at the one she used. */
 const savedFrom = ref<'copy' | 'deletion'>('copy')
 function saveFrom(place: 'copy' | 'deletion') {

@@ -104,6 +104,22 @@ export const bookForm = {
     }
   },
 
+  readBefore: 'Genlæst',
+  readAgain: 'Læs den igen',
+  readingAgain: (title: string) => `“${title}” ligger på Læser nu igen.`,
+  help: {
+    authors: 'Forfattere på din reol',
+    countries: 'Lande på din reol',
+    onShelf: (count: number) => `${count} ${count === 1 ? 'bog' : 'bøger'}`,
+    spelling: (name: string) => `På din reol står forfatteren som “${name}”.`,
+    useSpelling: 'Skriv det sådan',
+    exists: (title: string, read: string) =>
+      read ? `“${title}” står allerede på din reol, læst ${read}.` : `“${title}” står allerede på din reol.`,
+    readAgain: 'Jeg læser den igen',
+    show: 'Vis bogen',
+    begin: 'Jeg begynder på den',
+    other: 'Det er en anden bog',
+  },
   delete: {
     button: 'Slet bogen',
     tooltip: 'Slet',

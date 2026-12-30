@@ -11,7 +11,12 @@ const props = defineProps<{
   books: readonly Reading[]
 }>()
 /** Only the id: the books here are display copies of readings, so look the stored one up before saving. */
-const emit = defineEmits<{ open: [id: string]; toggleFavorite: [id: string] }>()
+const emit = defineEmits<{
+  open: [id: string]
+  toggleFavorite: [id: string]
+  showAuthor: [name: string]
+  showClub: []
+}>()
 
 const id = useId()
 
@@ -36,10 +41,24 @@ const cards = computed(() =>
     </h2>
     <ul class="cards" role="list">
       <li v-for="{ book, percent, page, started } in cards" :key="`${book.id}-${book.rereadNumber}`" class="card">
-        <BookCover :book="book" @open="emit('open', $event)" @toggle-favorite="emit('toggleFavorite', $event)" />
+        <BookCover
+          :book="book"
+          club="link"
+          @open="emit('open', $event)"
+          @toggle-favorite="emit('toggleFavorite', $event)"
+          @show-club="emit('showClub')"
+        />
         <div>
           <h3>{{ book.title }}</h3>
-          <div v-if="book.author" class="author">{{ book.author }}</div>
+          <button
+            v-if="book.author"
+            type="button"
+            class="author"
+            :aria-label="texts.filtered.author(book.author)"
+            @click="emit('showAuthor', book.author)"
+          >
+            {{ book.author }}
+          </button>
           <template v-if="percent !== null">
             <div class="percent">{{ texts.book.percent(percent) }}</div>
             <div
@@ -64,6 +83,21 @@ const cards = computed(() =>
 </template>
 
 <style scoped>
+button.author {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.author:hover {
+  color: var(--selected);
+}
+
 h2 {
   margin-bottom: var(--space-12);
   font-size: 28px;
