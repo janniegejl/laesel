@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { git, listAllFiles, readContent } from './files.mjs'
 import { runCommand } from './run-command.mjs'
-import { failed, root, withTemporaryFolder } from './step-tools.mjs'
+import { failed, isRollback, root, withTemporaryFolder } from './step-tools.mjs'
 import { isInstalled, toolPath } from './tools.mjs'
 
 /** Runs one of the pinned tools, or explains that it is missing. */
@@ -151,7 +151,17 @@ export const secretsInHistory = () =>
     return { findings: await searchForSecrets('git', root, folder) }
   })
 
+/** A hole that was found after a release must not keep the users on a version that is worse. */
 export async function vulnerabilities() {
+  const { findings, notes = [] } = await findVulnerabilities()
+  if (!isRollback) return { findings, notes }
+  return {
+    findings: [],
+    notes: [...findings.map(({ message }) => `Stopper ikke en tilbagerulning: ${message}`), ...notes],
+  }
+}
+
+async function findVulnerabilities() {
   const lockFile = 'package-lock.json'
   const args = ['scan', 'source', '--config=osv-scanner.toml', `--lockfile=${lockFile}`, '--format=json']
   const result = await runTool('osv-scanner', args)

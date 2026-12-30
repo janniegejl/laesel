@@ -17,7 +17,7 @@ function createWithVue({
   entry = {},
   places = {},
   own = {},
-}: Record<'entry' | 'places' | 'own', object> | object = {}) {
+}: Partial<Record<'entry' | 'places' | 'own', object>> = {}) {
   const root = createProject()
   const lock = { lockfileVersion: 3, packages: { '': {}, 'node_modules/vue': { ...vue, ...entry }, ...places } }
   write(root, 'package.json', JSON.stringify({ name: 'laesel', dependencies: { vue: '3.5.48' }, ...own }))

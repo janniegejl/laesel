@@ -5,14 +5,16 @@ import { describe, expect, it } from 'vitest'
 import { findAccepted, findUnknown, readKnown } from '../../scripts/checks/sonar-accepted.mjs'
 import { JOBS, judge } from '../../scripts/github/all-checks.mjs'
 import { readFindings } from '../../scripts/github/codeql-findings.mjs'
-import { listFiles } from '../../scripts/lib/files.mjs'
+import { byCode, listFiles } from '../../scripts/lib/files.mjs'
+import { PARTS } from '../../scripts/lib/parts.mjs'
+import { STEPS } from '../../scripts/lib/steps.mjs'
 import { parse } from 'yaml'
 import { repo } from './project'
 import { allJobs, commandsOf, eventsOf, jobOf, jobsOf, read } from './workflow-files'
 
 describe('checks.yml', () => {
   // Written out here, so that a check cannot go without this list being changed too.
-  const names = ['app', 'check-program', 'codeql', 'dependencies', 'sonarqube']
+  const names = ['rules', 'app', 'check-program', 'codeql', 'dependencies', 'sonarqube']
   const last = jobOf('checks', 'all-checks')
 
   it('has every job, and all-checks waits for each of them', () => {
@@ -38,8 +40,27 @@ describe('checks.yml', () => {
   })
 
   it('runs every step of the check program', () => {
-    expect(commandsOf(jobOf('checks', 'app'))).toContain('node scripts/check.mjs --all --except=scripts')
-    expect(commandsOf(jobOf('checks', 'check-program'))).toContain('node scripts/check.mjs --all --only=scripts')
+    const { packages, ...jobs } = PARTS as Record<string, string[]>
+    for (const name of Object.keys(jobs)) {
+      const commands = commandsOf(jobOf('checks', name))
+      expect(commands).toContain(`node scripts/check.mjs --all --part=${name}`)
+      // A poisoned package must be found before it is on the machine.
+      const isFirst = commands.indexOf('node scripts/check.mjs --part=packages')
+      expect(isFirst).toBeGreaterThan(-1)
+      expect(isFirst).toBeLessThan(commands.findIndex((command) => command?.startsWith('npm ci')))
+    }
+    const inJobs = [packages, ...Object.values(jobs)].flat() as string[]
+    expect(inJobs.toSorted(byCode)).toEqual(STEPS.map(({ name }) => name).toSorted(byCode))
+  })
+
+  // Written out: these run code from the change, so nothing may move into the job "rules" from here unseen.
+  it('keeps what runs the code of the app out of the job with the rules', () => {
+    expect([...PARTS.app, ...PARTS['check-program']]).toEqual(['tests', 'build', 'build-output', 'browser', 'scripts'])
+  })
+
+  it('is judged by the program from main before a deploy', () => {
+    const condition = "{{ inputs.commit && 'refs/heads/main' || '' }}"
+    expect(last.steps?.[0]?.with?.ref).toBe(['$', condition].join(''))
   })
 })
 

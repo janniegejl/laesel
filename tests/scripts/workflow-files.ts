@@ -8,6 +8,7 @@ export interface Job {
   needs?: string | string[]
   if?: string
   uses?: string
+  with?: Record<string, unknown>
   permissions?: Record<string, string>
   steps?: { run?: string; uses?: string; with?: Record<string, unknown> }[]
 }

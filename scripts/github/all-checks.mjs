@@ -1,4 +1,5 @@
-// The one check that main requires. It is green only when every job was green, or did not run for a reason
+// The one check that main requires. In a deploy it runs from main, as checks.yml does, so the two have the same jobs.
+// It is green only when every job was green, or did not run for a reason
 // that is known here. GitHub counts a skipped job as good, so that cannot be left to GitHub.
 import { Stop, readSettings, runProgram, writeSummary } from '../lib/github.mjs'
 
@@ -7,6 +8,7 @@ const NOT_HERE = 'Bruges ikke ved denne slags kørsel'
 
 /** Every job in checks.yml, and why it may be skipped. A job that is missing here or there is an error. */
 export const JOBS = {
+  rules: () => undefined,
   app: () => undefined,
   'check-program': () => undefined,
   codeql: ({ isPrivate }) => isPrivate && `${OFF}: kræver, at repoet er offentligt`,

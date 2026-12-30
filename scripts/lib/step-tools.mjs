@@ -21,6 +21,9 @@ export const NOT_CREATED_YET = []
 const notCreated = new Set(NOT_CREATED_YET)
 export const isNotCreatedYet = (folder) => notCreated.has(folder) && !existsSync(join(root, folder))
 
+/** GitHub is about to put an earlier release back. See deploy.yml. */
+export const isRollback = process.env.ROLLBACK === 'true'
+
 export const node = (args, options) => runCommand(process.execPath, args, { cwd: root, ...options })
 export const localPath = (path) => relative(root, path).split(sep).join('/')
 

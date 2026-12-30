@@ -21,6 +21,10 @@ on:
         description: Also publish the access rules of the database
         type: boolean
         required: true
+      rollback:
+        description: Whether an earlier release is put back
+        type: boolean
+        required: true
     secrets:
       SONAR_TOKEN:
         required: false
@@ -73,6 +77,7 @@ jobs:
     uses: ./.github/workflows/checks.yml
     with:
       commit: ${{ inputs.commit }}
+      rollback: ${{ inputs.rollback }}
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 

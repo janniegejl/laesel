@@ -252,6 +252,22 @@ Emulatoren svarer ikke som Google i alt. Indtil et punkt er prøvet, er det **ik
 
 - [ ] Rul QA tilbage til en tidligere release: **Actions → Rul tilbage → Run workflow**, og vælg `qa`. Læg derefter en lille ændring på `main`, så QA får den nyeste version igen.
 - [ ] Se i kørslen, hvor lang tid det hele tog. Alle kontroller køres igen på den gamle version, før den udgives.
+- [ ] Øv [nødudgangen](#nødudgangen-når-github-ikke-kan-rulle-tilbage) i QA.
+- [ ] Gentag tilbagerulningen i QA, hver gang `checks.yml` eller `deploy.yml` er ændret. Den nye fil skal også virke på en gammel version.
+
+### Nødudgangen: når GitHub ikke kan rulle tilbage
+
+Brug den kun, når brugerne har en ødelagt version, og **Rul tilbage** på GitHub er nede, rød eller for langsom. Den går uden om alle kontroller. Lars gør det med sin egen adgang til Firebase, aldrig Claude.
+
+1. Åbn projektet for **produktion** i [Firebase-konsollen](https://console.firebase.google.com), og se efter, at det er det rigtige.
+2. **Hosting & Serverless → Hosting**, og find tabellen med tidligere udgivelser (**Release history**). Versionen, for eksempel `v2026.4`, står som besked på hver.
+3. Hold musen over den seneste, der virkede, klik **⋮ → Roll back**, og bekræft. ([Firebase](https://firebase.google.com/docs/hosting/manage-hosting-resources))
+4. **Se efter:** `https://<site-id>.web.app/version.json` viser den gamle version.
+5. **Afvis en release, der venter** på godkendelse under Actions. Ellers kan den komme oven i.
+6. **Skriv til Jannie,** hvad der er ude, og hvorfor. Den næste release, der godkendes, tager over igen, så fejlen skal være rettet i den.
+
+- Kun appen rulles tilbage. Data og adgangsregler bliver, som de er. Passer den gamle app ikke til de nye regler, er en rettelse gennem QA den eneste vej.
+- Firebase gemmer kun de udgivelser, der er sat plads af til. Er listen kort, så se indstillingen for, hvor mange der gemmes, samme sted.
 
 ## 6. Før andre lukkes ind
 

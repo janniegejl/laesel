@@ -56,3 +56,4 @@ jobs:
       commit: ${{ needs.release.outputs.commit }}
       version: ${{ inputs.version }}
       include_rules: false
+      rollback: true

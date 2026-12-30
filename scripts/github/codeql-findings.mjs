@@ -1,7 +1,7 @@
 // CodeQL's own job is green also when it has found something. This makes it red.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { Stop, readSettings, runProgram } from '../lib/github.mjs'
+import { Stop, readSettings, runProgram, writeSummary } from '../lib/github.mjs'
 
 /** `folder` holds one report for each language, in the format SARIF. */
 export function readFindings(folder) {
@@ -21,6 +21,10 @@ if (import.meta.main) {
   await runProgram(() => {
     const [folder] = readSettings('CODEQL_RESULTS')
     const findings = readFindings(folder)
-    if (findings.length > 0) throw new Stop(`CodeQL fandt noget, der skal rettes:\n\n- ${findings.join('\n- ')}`)
+    if (findings.length === 0) return
+    const list = `\n\n- ${findings.join('\n- ')}`
+    // It was green when it was released. What is found now comes from newer rules.
+    if (process.env.ROLLBACK === 'true') writeSummary(`CodeQL fandt noget, der ikke stopper en tilbagerulning:${list}`)
+    else throw new Stop(`CodeQL fandt noget, der skal rettes:${list}`)
   })
 }

@@ -49,6 +49,7 @@ jobs:
       commit: ${{ github.sha }}
       version: ${{ needs.version.outputs.version }}
       include_rules: true
+      rollback: false
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 

@@ -25,3 +25,4 @@ jobs:
       commit: ${{ github.sha }}
       version: ${{ github.event.release.tag_name }}
       include_rules: true
+      rollback: false

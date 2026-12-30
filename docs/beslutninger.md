@@ -95,6 +95,7 @@ Mere om kontrollerne og målingerne står i [kontroller.md](kontroller.md).
 - **Intet gemmes mellem kørsler på GitHub,** heller ikke pakkerne. En branch kunne ellers lægge noget, som næste udgivelse brugte. Det koster cirka et minut pr. kørsel (anslået).
 - **Pakkernes egne installationsprogrammer køres ikke** på GitHub (`npm ci --ignore-scripts`). Læsel virker uden dem.
 - **`main` kontrolleres som en del af QA-kørslen,** så kontrollerne ikke kører to gange. Alle kontroller køres igen før hver udgivelse, også ved en tilbagerulning.
+- **Kontroller, der ikke kører appens kode, har deres eget job på GitHub.** En test kunne ellers ændre deres svar.
 - **`package.json` er ikke beskyttet,** så en ny pakke ikke kræver Lars. Til gengæld er versionerne af værktøjerne til kontrollerne låst i `scripts/check-tools.json`. Det koster, at en ny version af dem altid kræver Lars.
 - **Kun det, der har været i QA, kan komme i produktion.** `deploy.yml` ser efter kørslen af `qa.yml` for netop det commit. Skridt undervejs i en pull request kan ikke udgives, og derfor er squash og rebase slået fra.
 - **En udgivelse uden et beskyttet miljø stoppes.** GitHub ville ellers selv lave miljøet uden godkendelse.
@@ -104,7 +105,7 @@ Mere om kontrollerne og målingerne står i [kontroller.md](kontroller.md).
 - En anden åben fane eller enhed kan skrive i op til en time, efter at kontoen er slettet.
 - Der er intet loft over, hvor mange dokumenter én bruger kan have.
 - Får browseren aldrig hentet appens script, bliver startteksten stående uden en knap.
-- En tilbagerulning kan blive stoppet af en sårbarhed, der er fundet i en gammel pakke, siden versionen kom ud. Så er en ny rettelse gennem QA den hurtigste vej.
+- Efter en tilbagerulning kan en version med et kendt sikkerhedshul i en pakke være ude, til den næste release kommer. Kørslen fortæller om hullet, men stopper ikke, for ellers kunne man ikke komme væk fra en version, der er værre.
 - En release, der venter på godkendelse, kan holde på pladsen, så en tilbagerulning må vente. Afvis den først. Godkend aldrig en ældre release, der stadig venter, når en nyere er ude: så kommer den gamle tilbage.
 - Den, der må ændre workflows på en branch, kan få GitHub til at sætte et grønt mærke på et hvilket som helst commit. Det kan Lars og Jannie selv, men ikke Claudes nøgle. Vi har ikke fundet en lås mod det til en almindelig konto.
 - Claudes nøgle handler som ejeren og kan teknisk set godkende den andens pull request. Se [flytning.md](flytning.md#8-forsøg).

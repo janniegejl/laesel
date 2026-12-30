@@ -22,6 +22,12 @@ describe('deploy.yml', () => {
     expect(jobOf('qa', 'draft').if).toBe(['$', condition].join(''))
   })
 
+  it('is only lenient about new holes when an earlier release is put back', () => {
+    const answers = ['qa', 'production', 'rollback'].map((name) => jobOf(name, 'deploy').with?.rollback)
+    expect(answers).toEqual([false, false, true])
+    expect(job('checks').with?.rollback).toBe(['$', '{{ inputs.rollback }}'].join(''))
+  })
+
   it('publishes only after every check on the same commit', () => {
     expect(job('deploy').needs).toEqual(['verify', 'checks', 'build'])
     // Without all three it could run after a red check. Without the condition, a skipped check would skip it.

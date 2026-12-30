@@ -14,6 +14,10 @@ on:
         description: The commit to check. Without it, the one that started the run.
         type: string
         required: true
+      rollback:
+        description: Whether an earlier release is put back. Holes that were found since are told and stop nothing.
+        type: boolean
+        required: true
     secrets:
       SONAR_TOKEN:
         required: false
@@ -26,12 +30,16 @@ concurrency:
   group: checks-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  ROLLBACK: ${{ inputs.rollback == true }}
+
 jobs:
-  # Together the first two run every step of the check program, also steps that are added later.
-  app:
-    name: Appen
+  # The first three run every step of the check program: see scripts/lib/parts.mjs. This one runs nothing
+  # from the app, so no test or build can touch its answer.
+  rules:
+    name: Regler
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,11 +52,30 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       # Before anything is installed: is each package the one its name says?
-      - run: node scripts/check.mjs --only=packages
+      - run: node scripts/check.mjs --part=packages
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/setup.mjs --yes --only=gitleaks,actionlint,zizmor,osv-scanner
+      - run: node scripts/check.mjs --all --part=rules
+
+  app:
+    name: Appen
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      # Before anything is installed: is each package the one its name says?
+      - run: node scripts/check.mjs --part=packages
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node node_modules/@playwright/test/cli.js install-deps chromium
-      - run: node scripts/setup.mjs --yes --only=java,gitleaks,actionlint,zizmor,osv-scanner,chromium,emulator
-      - run: node scripts/check.mjs --all --except=scripts
+      - run: node scripts/setup.mjs --yes --only=java,chromium,emulator
+      - run: node scripts/check.mjs --all --part=app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: vars.SONAR_PROJECT_KEY != ''
         with:
@@ -72,11 +99,11 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       # Before anything is installed: is each package the one its name says?
-      - run: node scripts/check.mjs --only=packages
+      - run: node scripts/check.mjs --part=packages
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node node_modules/@playwright/test/cli.js install-deps chromium
       - run: node scripts/setup.mjs --yes --only=java,gitleaks,actionlint,zizmor,osv-scanner,chromium,emulator
-      - run: node scripts/check.mjs --all --only=scripts
+      - run: node scripts/check.mjs --all --part=check-program
 
   codeql:
     name: CodeQL
@@ -168,14 +195,15 @@ jobs:
   # called all-checks while this file looked at every pull request, so never use that name again.
   all-checks:
     name: Klar til main
-    needs: [app, check-program, codeql, dependencies, sonarqube]
+    needs: [rules, app, check-program, codeql, dependencies, sonarqube]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.commit }}
+          # Before a deploy the judge comes from main, as this file does. An older version does not know newer jobs.
+          ref: ${{ inputs.commit && 'refs/heads/main' || '' }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

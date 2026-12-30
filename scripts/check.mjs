@@ -1,15 +1,15 @@
 // Runs the project's checks. Exit code 0 means that everything ran and found nothing.
-// node scripts/check.mjs [--quick | --all] [--only=a,b | --except=a,b] [--json]
+// node scripts/check.mjs [--quick | --all] [--only=a,b | --part=a] [--json]
 // The tests of the check program itself are skipped when nothing they depend on has changed since they
-// were green. --all runs them anyway, and GitHub always uses it. Two jobs with the same names, one with
-// --only and one with --except, cover everything together, also steps that are added later.
+// were green. --all runs them anyway, and GitHub always uses it, with one job for each part in parts.mjs.
 import { existsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { fingerprint, removeProof, writeProof } from './lib/fingerprint.mjs'
+import { PARTS } from './lib/parts.mjs'
 import { killAll } from './lib/run-command.mjs'
 import { schedule } from './lib/schedule.mjs'
-import { NOT_CREATED_YET, isNotCreatedYet } from './lib/step-tools.mjs'
+import { NOT_CREATED_YET, isNotCreatedYet, isRollback } from './lib/step-tools.mjs'
 import { STEPS } from './lib/steps.mjs'
 import { projectRoot } from './lib/tools.mjs'
 
@@ -29,35 +29,39 @@ const SKIPPED = 'sprunget over'
 class Stop extends Error {}
 
 function readArguments(args) {
-  const options = { quick: false, all: false, json: false, only: undefined, except: undefined }
+  const options = { quick: false, all: false, json: false, only: undefined, part: undefined }
   for (const arg of args) {
     if (arg === '--quick') options.quick = true
     else if (arg === '--all') options.all = true
     else if (arg === '--json') options.json = true
     else if (arg.startsWith('--only=')) options.only = arg.slice('--only='.length).split(',')
-    else if (arg.startsWith('--except=')) options.except = arg.slice('--except='.length).split(',')
-    else throw new Stop(`Ukendt valg: ${arg}. Brug --quick, --all, --only=navn,navn, --except=navn,navn eller --json.`)
+    else if (arg.startsWith('--part=')) options.part = arg.slice('--part='.length)
+    else throw new Stop(`Ukendt valg: ${arg}. Brug --quick, --all, --only=navn,navn, --part=navn eller --json.`)
   }
   if (options.quick && options.all) throw new Stop('Ukendt valg: --quick og --all kan ikke bruges sammen.')
-  if (options.only && options.except) throw new Stop('Ukendt valg: --only og --except kan ikke bruges sammen.')
+  if (options.only && options.part !== undefined)
+    throw new Stop('Ukendt valg: --only og --part kan ikke bruges sammen.')
   return options
 }
 
+const isUnknownPart = (part) => part !== undefined && !Object.keys(PARTS).includes(part)
+
 /** The chosen steps and everything they need. */
-function chooseSteps({ quick, only, except }) {
+function chooseSteps({ quick, only, part }) {
   const available = quick ? STEPS.filter((step) => step.quick) : STEPS
-  const named = only ?? except
+  if (isUnknownPart(part)) {
+    throw new Stop(`Ukendt del: "${part}". Vælg mellem ${Object.keys(PARTS).join(', ')}.`)
+  }
+  const named = only ?? PARTS[part]
   if (!named) return available
   const names = available.map((step) => step.name)
   const unknown = named.filter((name) => !names.includes(name))
   if (unknown.length > 0) throw new Stop(`Ukendt kontrol: "${unknown.join(', ')}". Vælg mellem ${names.join(', ')}.`)
-  const wanted = new Set(only ?? names.filter((name) => !except.includes(name)))
+  const wanted = new Set(named)
   // Needs always stand earlier in the list, so going backwards finds them all.
   for (const step of available.toReversed()) {
     if (wanted.has(step.name)) step.needs?.forEach((name) => wanted.add(name))
   }
-  const needed = except?.filter((name) => wanted.has(name)) ?? []
-  if (needed.length > 0) throw new Stop(`Ukendt valg: Andre kontroller bruger ${needed.join(', ')}, så de skal med.`)
   return available.filter((step) => wanted.has(step.name))
 }
 
@@ -150,11 +154,11 @@ function printReport({ ok, mode, isPart, seconds, budget, steps, slowestTests })
 /** Leaves out the full list of tests, which is long and rarely needed. */
 const asJson = (report) => JSON.stringify(report, (key, value) => (key === 'tests' ? undefined : value), 2)
 
-async function runChecks({ quick, all, only, except }) {
+async function runChecks({ quick, all, only, part }) {
   const mode = quick ? 'quick' : 'full'
-  const isPart = Boolean(only ?? except)
+  const isPart = Boolean(only ?? part)
   const budget = BUDGETS[!quick && (all || isPart) ? 'all' : mode]
-  const steps = chooseSteps({ quick, only, except })
+  const steps = chooseSteps({ quick, only, part })
   const proof = `check-${mode}`
   // Half the machine, so it can still be used for other things meanwhile.
   const limit = Math.max(1, Math.floor(availableParallelism() / 2))
@@ -196,10 +200,16 @@ process.on('exit', () => {
 
 try {
   const options = readArguments(process.argv.slice(2))
-  const report = await runChecks(options)
-  if (options.json) console.log(asJson(report))
-  else printReport(report)
-  isGreen = report.ok
+  // GitHub asks as the newest checks.yml does. A part that came later is no reason to keep users from an old version.
+  if (isRollback && isUnknownPart(options.part)) {
+    console.log(`Delen "${options.part}" er kommet til efter denne version og springes over i en tilbagerulning.`)
+    isGreen = true
+  } else {
+    const report = await runChecks(options)
+    if (options.json) console.log(asJson(report))
+    else printReport(report)
+    isGreen = report.ok
+  }
 } catch (error) {
   console.error(error instanceof Stop ? error.message : `Kontrollen gik i stykker og er ikke færdig.\n${error.stack}`)
 }

@@ -76,15 +76,15 @@ describe.concurrent('the check program', () => {
     ['--only=colors,nope'],
     ['--quick', '--only=colors'],
     ['--quick', '--all'],
-    ['--except='],
-    ['--except=nope'],
-    ['--only=colors', '--except=scripts'],
-    ['--except=build', '--all'],
+    ['--part='],
+    ['--part=nope'],
+    ['--part=toString'],
+    ['--only=colors', '--part=app'],
     ['--fast'],
   ])('is red for %s %s', async (...args) => {
     const { status, stderr } = await run(createCheckedProject(), ['scripts/check.mjs', ...args])
     expect(status).toBe(1)
-    expect(stderr).toMatch(/Ukendt (kontrol|valg)/)
+    expect(stderr).toMatch(/Ukendt (kontrol|valg|del)/)
   })
 
   it('does not start a step when the one before it is red', async () => {
@@ -101,9 +101,11 @@ describe.concurrent('parts and budgets', () => {
   function createWithSteps() {
     const root = createCheckedProject()
     const steps = ['a', 'scripts', 'b'].map((name) => `{ name: '${name}', quick: true, run: () => ({ findings: [] }) }`)
+    const parts = "export const PARTS = { app: ['a', 'b'], 'check-program': ['scripts'] }"
+    write(root, 'scripts/lib/parts.mjs', `${parts}\n`)
     write(root, 'scripts/lib/steps.mjs', `export const STEPS = [${steps.join()}]\n`)
-    const check = async (...args: string[]) => {
-      const { status, stdout } = await run(root, ['scripts/check.mjs', ...args])
+    const check = async (args: string[], env: Record<string, string> = {}) => {
+      const { status, stdout } = await run(root, ['scripts/check.mjs', ...args], env)
       const ran = Array.from(stdout.matchAll(/\[(\w+)\]: grøn/g), ([, name]) => name)
       return { status, ran, stdout, budget: /Budget for .*/.exec(stdout)?.[0] }
     }
@@ -116,13 +118,19 @@ describe.concurrent('parts and budgets', () => {
     [['--all'], 'Budget for alle eller udvalgte kontroller: 180 s.'],
     [['--only=scripts'], 'Budget for alle eller udvalgte kontroller: 180 s.'],
   ])('says which budget applies for %j', async (args, budget) => {
-    expect(await createWithSteps().check(...args)).toMatchObject({ status: 0, budget })
+    expect(await createWithSteps().check(args)).toMatchObject({ status: 0, budget })
+  })
+
+  it('goes past a part it does not know only when an earlier release is put back', async () => {
+    const { check } = createWithSteps()
+    expect((await check(['--all', '--part=new'])).status).toBe(1)
+    expect(await check(['--all', '--part=new'], { ROLLBACK: 'true' })).toMatchObject({ status: 0, ran: [] })
   })
 
   it('can be split in two that cover everything, and neither counts as the whole check', async () => {
     const { root, check } = createWithSteps()
-    const one = await check('--all', '--only=scripts')
-    const rest = await check('--all', '--except=scripts')
+    const one = await check(['--all', '--part=check-program'])
+    const rest = await check(['--all', '--part=app'])
     expect([one.status, one.ran, rest.status, rest.ran]).toEqual([0, ['scripts'], 0, ['a', 'b']])
     expect(rest.stdout).toContain('De valgte kontroller er GRØNNE.')
     expect(existsSync(join(root, '.cache', 'check-full.json'))).toBe(false)
@@ -278,6 +286,13 @@ describe.concurrent('the pinned tools', () => {
     const { status, messages } = await runSteps(createWithAnswer(1, hole(score, severity)), 'osv-scanner')
     expect(status).toBe(1)
     expect(messages).toContain('left 1.0.0: kendt sikkerhedshul GHSA-1')
+  })
+
+  it('tells about a serious hole without stopping a rollback', async () => {
+    const root = createWithAnswer(1, hole('9.8', 'CRITICAL'))
+    const { status, step } = await runSteps(root, 'osv-scanner', { ROLLBACK: 'true' })
+    expect(status).toBe(0)
+    expect(step.notes.join()).toContain('Stopper ikke en tilbagerulning: left 1.0.0: kendt sikkerhedshul GHSA-1')
   })
 
   it.each([

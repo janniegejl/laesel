@@ -7,7 +7,7 @@
 - **Kontrolprogrammets egne tests** (`tests/scripts/`) gør, at den fulde kontrol tager ca. 136 sekunder. `npm run check` springer dem over, når intet, de afhænger af, er ændret, siden de sidst var grønne på denne Mac, og siger det. Alt uden for appen (`src/`, `public/`), appens egne tests og dokumenterne tæller med: `scripts/`, `eslint/`, Git-kontrollerne, indstillingerne, pakkerne, værktøjerne og versionen af Node og Git. Efter en rød kørsel køres de altid igen.
 - **`npm run check -- --all`** springer intet over. Den bruges på GitHub. `.cache/check-full.json` viser under `skipped`, om noget blev sprunget over.
 - **To grænser for tiden:** `npm run check` må tage 90 sekunder, for den venter man på, før arbejde afleveres. `npm run check -- --all` må tage 180, for den er til GitHub og til ændringer af kontrolprogrammet, og de to tunge trin kører med vilje ikke samtidig. Kontrollen skriver, hvilken grænse der gælder.
-- **Delt i to job på GitHub:** `npm run check -- --all --only=scripts` og `npm run check -- --all --except=scripts` dækker tilsammen alt, også trin, der kommer til senere.
+- **Delt i job på GitHub:** `npm run check -- --all --part=<job>` kører trinene i ét job. Hvilke det er, står i `scripts/lib/parts.mjs`, og en test fejler, hvis et trin ikke står i præcis ét.
 - **På GitHub** kommer CodeQL, nye pakker og SonarQube til. Se [Kontroller på GitHub](#kontroller-på-github).
 - **Når en test er rød,** er svaret kort, fordi Claude læser det hele: højst 15 linjer om hver fejl og kun de fem første forklaret, uden sidens HTML og uden linjer fra pakkerne. Hele teksten ligger i `.cache/` i en fil for hvert trin, f.eks. `red-tests.txt`. Kontrollen skriver hvor. Den fil kan være lang, så søg i den.
 - **`npm run check -- --only=browser`** kører browsertestene alene. I den fulde kontrol venter de på de andre tests og køres ikke, hvis de er røde.
@@ -41,7 +41,9 @@
 
 | Job | Ser på |
 |---|---|
-| **Appen** og **Kontrolprogrammet** | De to halvdele af `npm run check -- --all` |
+| **Regler** | Alt det, der kan afgøres uden at køre kode fra ændringen: typer, regler, nøgler, pakker og workflows |
+| **Appen** | Appens tests, bygningen og browsertestene |
+| **Kontrolprogrammet** | Kontrollernes egne tests |
 | **CodeQL** | Farlige mønstre i koden og i workflows. Ethvert fund gør jobbet rødt |
 | **Nye pakker** | Kendte sårbarheder i de pakker, en pull request tilføjer |
 | **SonarQube** | Kravet "Sonar way", og om nogen har accepteret et fund, der ikke står i `sonar-accepted.json` med en grund |
@@ -51,6 +53,8 @@
 - **Klar til main kan ikke gøres grøn ved at fjerne et job.** Listen over job står både i workflowet, i `scripts/github/all-checks.mjs` og i `tests/scripts/github.test.ts`.
 - **Et accepteret fund i SonarQube** skrives i `sonar-accepted.json` med regel, fil, besked og grund. Filen er beskyttet. To ens fund skal stå der to gange.
 - **Låsene i workflows** (`workflow-locks`): Kun jobbet, der udgiver, må bede Google om adgang. De tre workflows, der udgiver, kalder `deploy.yml` på `main` hos repoets ejer. `pull_request_target` og `workflow_run` er forbudt, og intet gemmes mellem kørsler.
+- **Det kan en test stadig forfalske:** Tests er kode og kører på samme maskine som det, der tæller dem. En ondsindet test kunne derfor få jobbet **Appen** til at se grønt ud: tests, dækning, bygning og browsertests. Den kan ikke nå de andre job, ikke Google og ikke det, der bliver udgivet, for appen bygges igen i et job uden tests. Værnet er, at en test læses, før den kommer på `main`.
+- **En tilbagerulning** kører de samme kontroller på den gamle version, men dommen fældes af `main`. Kendte sikkerhedshuller i pakker og nye fund fra CodeQL bliver fortalt og stopper ikke. Et job, der er kommet til siden, springes over.
 - **Hvor pakkerne kommer fra** (`packages`): Hver pakke i `package-lock.json` skal hentes fra npm under sit eget navn og sin egen version og have en kontrolsum. Fire pakker må ligge under et andet navn, og de står i kontrollen. `package.json` må kun have kendte felter og bestemte versioner. På GitHub kører den, før noget installeres. `.npmrc` får desuden npm selv til at afvise alt andet end npm.
 - **Versionerne af værktøjerne til kontrollerne** står i `scripts/check-tools.json`, som er beskyttet. `packages` sammenligner dem med `package.json` og `package-lock.json`. `package.json` er ikke selv beskyttet, så en ny pakke til appen kræver ikke Lars.
 - **Indstillinger til værktøjerne** (`settings-files`): ESLint, Prettier, Vite, Vitest, Playwright og TypeScript har hver sin fil i roden. Kontrollerne giver værktøjet filen ved navn, og en ekstra fil af samme slags afvises overalt i projektet. Ellers kunne `src/eslint.config.js` slå reglerne fra.
