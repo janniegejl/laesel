@@ -1,0 +1,267 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useBackCloses } from '../../composables/useBackCloses'
+import { useBookDeletion } from '../../composables/useBookDeletion'
+import { useBookForm } from '../../composables/useBookForm'
+import { useCloseWarning } from '../../composables/useCloseWarning'
+import { useKeptDrafts, type KeptDraft } from '../../composables/useKeptDrafts'
+import { useSortOrder } from '../../composables/useSortOrder'
+import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
+import { useAuth } from '../../data/auth'
+import { useLibrary } from '../../data/library'
+import { running } from '../../data/running'
+import { toDateText } from '../../logic/dates'
+import { afterSaving, chooseYear, leadOf, shelfView, START } from '../../logic/shelfView'
+import { HOME } from '../../logic/signInPath'
+import { bookForm as formTexts, genreNames } from '../../texts/bookForm'
+import { bookshelf as texts } from '../../texts/bookshelf'
+import { errorText } from '../../texts/errorText'
+import AppButton from '../atoms/AppButton.vue'
+import EmptyState from '../molecules/EmptyState.vue'
+import SearchAndSort from '../molecules/SearchAndSort.vue'
+import SortMenu from '../molecules/SortMenu.vue'
+import YearPicker from '../molecules/YearPicker.vue'
+import AppDialog from '../organisms/AppDialog.vue'
+import BookForm from '../organisms/BookForm.vue'
+import BookShelf from '../organisms/BookShelf.vue'
+import CurrentlyReading from '../organisms/CurrentlyReading.vue'
+import SpineShelf from '../organisms/SpineShelf.vue'
+import PageLayout from '../templates/PageLayout.vue'
+
+// App.vue makes a new page for each user, so this one belongs to one user from beginning to end.
+const { user } = useAuth()
+const uid = user.value?.uid ?? ''
+const { books, dogEars, loaded, error, updateBook } = useLibrary()
+const toast = useToast()
+const router = useRouter()
+const findBook = (id?: string) => books.value.find((book) => book.id === id)
+
+/** The page can be open for days. */
+const today = ref('')
+const lookAtClock = () => {
+  today.value = toDateText(new Date())
+}
+lookAtClock()
+onMounted(() => document.addEventListener('visibilitychange', lookAtClock))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookAtClock))
+
+const choice = ref({ ...START })
+const order = useSortOrder()
+const view = computed(() =>
+  shelfView(books.value, choice.value, { order: order.value, today: today.value, genreNames }),
+)
+const year = computed({
+  get: () => view.value.year,
+  set: (chosen) => (choice.value = chooseYear(books.value, chosen)),
+})
+const lead = computed(() => {
+  const found = leadOf(books.value, view.value.year, today.value)
+  if (found.kind === 'year') return texts.lead.year(found.year)
+  return found.kind === 'this-year' ? texts.lead.readThisYear(found.count) : texts.lead.start
+})
+const readTitle = computed(() => {
+  const { year: shown, years, isSearching } = view.value
+  return shown === 'all' || isSearching || years.length < 2 ? texts.status.read : texts.readIn(shown)
+})
+/** A book that cannot be shown is still there, so then the shelf is not empty. */
+const hasNoBooks = computed(
+  () => books.value.length === 0 && !error.value?.some((problem) => problem.kind === 'unreadable'),
+)
+
+const form = useTemplateRef('form')
+const { drafts, keep, drop, offer, take, letGo, withdrawOffers } = useKeptDrafts()
+const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
+  uid,
+  form,
+  show: toast.show,
+  keep,
+  offer: offerBack,
+  onSaved: async (book) => {
+    withdrawOffers(uid, book.id)
+    choice.value = afterSaving(choice.value, book)
+    await nextTick()
+    // The form was opened by Fortryd, which is gone.
+    if (document.activeElement === document.body) await focusBook(book.id)
+  },
+})
+const openedBook = computed(() => findBook(openForm.value?.bookId))
+const dogEarCount = computed(() => dogEars.value.filter(({ bookId }) => bookId === openForm.value?.bookId).length)
+function edit(bookId?: string) {
+  lookAtClock()
+  open({ bookId })
+}
+useBackCloses(
+  () => openForm.value !== undefined,
+  () => form.value?.cancel(),
+)
+useCloseWarning(() => form.value?.readDraft().isDirty ?? false)
+
+/** Fortryd opens the form again, also when it is pressed on another page. */
+function takeBack(draft: KeptDraft) {
+  take(draft)
+  if (router.currentRoute.value.path !== HOME) void router.push(HOME)
+}
+function offerBack(draft: KeptDraft) {
+  const message = formTexts.messages.unsaved(draft.draft.values.title)
+  const onWithdrawn = toast.show(message, {
+    undo: () => takeBack(draft),
+    whenGone: () => letGo(draft),
+    comesBack: true,
+  })
+  offer(draft, { onWithdrawn })
+}
+const canOpen = ({ bookId }: KeptDraft) => bookId === undefined || loaded.value || findBook(bookId) !== undefined
+/** The form must know the stored book from the beginning, so it waits for it. Nothing can be saved during a deletion. */
+const nextDraft = computed(() =>
+  running.value === 'deletion' ? undefined : drafts.value.find((kept) => kept.uid === uid && canOpen(kept)),
+)
+watch(
+  nextDraft,
+  (kept) => {
+    if (!kept) return
+    drop(kept)
+    open(kept)
+  },
+  // After the form is drawn: with two that wait, the first must be open before it can be left for the second.
+  { immediate: true, flush: 'post' },
+)
+onBeforeUnmount(() => {
+  // Signed out in another tab, the sign-in page tells her. Otherwise she has left this page, and is told here.
+  const kept = keepOpenDraft()
+  if (kept && user.value?.uid === uid) {
+    toast.show(formTexts.messages.unsaved(kept.draft.values.title), { undo: () => void router.push(HOME) })
+  }
+})
+
+const { remove } = useBookDeletion({
+  show: (message, options) => toast.show(message, { ...options, ...(options && { seconds: SECONDS_AFTER_DELETING }) }),
+})
+const page = useTemplateRef('page')
+/** The keyboard was on Fortryd, which is gone. A book that the filter hides cannot get it. */
+async function focusBook(id: string) {
+  await nextTick()
+  const cover = page.value?.querySelector<HTMLElement>(`[data-book="${CSS.escape(id)}"]`)
+  ;(cover ?? document.getElementById('page-title'))?.focus()
+}
+async function removeOpened() {
+  const { value: book } = openedBook
+  if (!book) return
+  const { isDirty = false, draft } = form.value?.readDraft() ?? {}
+  // What she had written before she deleted the book comes back with it, and goes with it.
+  const written = isDirty && draft ? { uid, bookId: book.id, newId: undefined, draft } : undefined
+  await remove(book, dogEarCount.value, {
+    onHidden: () => {
+      close()
+      if (written) offer(written, { isBookDeleted: true })
+    },
+    onRestored: () => {
+      if (written) take(written)
+      else void focusBook(book.id)
+    },
+    onGone: () => {
+      if (written) letGo(written)
+      withdrawOffers(uid, book.id)
+    },
+  })
+}
+
+async function toggleFavorite(id: string) {
+  try {
+    await updateBook(id, { isFavorite: !findBook(id)?.isFavorite })
+  } catch (problem) {
+    toast.show(errorText(problem))
+  }
+}
+</script>
+
+<template>
+  <PageLayout
+    :title="texts.menu.bookshelf"
+    is-title-hidden
+    :lead="lead"
+    :has-dialog="openForm !== undefined"
+    @restart="choice = { ...START }"
+  >
+    <template #shelf>
+      <!-- An empty shelf says that the first book is missing, which nobody knows before the books are here. -->
+      <SpineShelf v-if="loaded || books.length > 0" :books="view.spines" :year="view.year" @open="edit" />
+      <div v-else class="shelf-place" />
+    </template>
+
+    <div ref="page" class="my-bookshelf">
+      <p v-if="!loaded && hasNoBooks" class="loading" role="status">{{ texts.loading }}</p>
+      <EmptyState
+        v-else-if="hasNoBooks"
+        :title="texts.empty.title"
+        :message="texts.empty.message"
+        :hint="texts.empty.otherUser"
+      >
+        <AppButton variant="primary" @click="edit()">{{ texts.empty.add }}</AppButton>
+      </EmptyState>
+      <template v-else>
+        <SearchAndSort v-model:status="choice.status" v-model:query="choice.query" :counts="view.counts">
+          <AppButton v-if="loaded" class="add" variant="primary" @click="edit()">{{ texts.add }}</AppButton>
+        </SearchAndSort>
+        <EmptyState v-if="view.isEmpty" :message="texts.noMatches" />
+        <CurrentlyReading :books="view.reading" @open="edit" @toggle-favorite="toggleFavorite" />
+        <BookShelf
+          :title="readTitle"
+          :books="view.read"
+          :group-by-year="order === 'date'"
+          @open="edit"
+          @toggle-favorite="toggleFavorite"
+        >
+          <template v-if="view.read.length > 1" #actions><SortMenu v-model="order" /></template>
+          <YearPicker v-if="!view.isSearching" v-model="year" :years="view.years" />
+        </BookShelf>
+        <BookShelf :title="texts.status.want" :books="view.want" @open="edit" @toggle-favorite="toggleFavorite" />
+      </template>
+    </div>
+
+    <!-- Outside everything that depends on the books: they can go away while she is writing. -->
+    <AppDialog
+      v-if="openForm"
+      :key="openForm.key"
+      :title="openForm.bookId === undefined ? formTexts.add : formTexts.edit"
+      @close="form?.cancel()"
+    >
+      <template #actions>
+        <AppButton variant="primary" type="submit" form="book-form">{{ formTexts.save }}</AppButton>
+      </template>
+      <BookForm
+        id="book-form"
+        ref="form"
+        :book="openedBook"
+        :draft="openForm.draft"
+        :today="today"
+        :dog-ear-count="dogEarCount"
+        @save="save"
+        @remove="removeOpened"
+        @cancel="leave"
+      />
+    </AppDialog>
+  </PageLayout>
+</template>
+
+<style scoped>
+.my-bookshelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-36);
+}
+
+/* As high as the shelf that comes. */
+.shelf-place {
+  height: 230px;
+}
+
+.loading {
+  margin: 0;
+  color: var(--muted);
+}
+
+.add {
+  white-space: nowrap;
+}
+</style>

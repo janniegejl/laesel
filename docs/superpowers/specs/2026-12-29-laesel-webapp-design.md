@@ -1,7 +1,7 @@
 # Læsel som web app: design
 
 Dato: 29. december 2026
-Status: godkendt af Lars 29. december 2026
+Status: godkendt af Lars 29. december 2026. Rettet 30. december 2026: login med Apple er kommet til
 
 ## 1. Formål
 
@@ -12,6 +12,13 @@ Lars træffer teknologivalg. Jannie bestemmer, hvad appen skal kunne, og hvordan
 ### Det bærende princip
 
 **Teknik og proces må ikke bremse den kreative.** Når Jannie skaber, er der ingen porte: Hun ser ændringen med det samme, kan prøve vildt og kan altid komme tilbage. Kontrollerne ligger mellem hendes branch og den fælles app, og det er Claude, ikke Jannie, der får dem grønne. En ny regel, tjeneste eller godkendelse tages kun med, hvis den fanger noget, de andre ikke fanger.
+
+### Appen bruger ikke AI
+
+Claude bygger appen, men **appen selv må ikke bruge AI eller en sprogmodel**. Alle funktioner bygges med almindelig kode. AI i appen er en selvstændig beslutning for fremtiden, fordi den koster penge pr. brug og sender brugernes data til endnu en leverandør. Lars og Jannie tager den sammen.
+
+- Kan et ønske kun løses med AI, siger Claude det, foreslår en løsning uden og skriver idéen i `docs/flytteplan.md` under "Kræver en beslutning". Den bygges ikke.
+- En kontrol afviser AI-pakker, Firebases AI-del og adresser til AI-tjenester i appens kode.
 
 ### Mål
 
@@ -26,6 +33,7 @@ Lars træffer teknologivalg. Jannie bestemmer, hvad appen skal kunne, og hvordan
 - Alle sider ud over Min bogreol. De får en flytteplan.
 - Offentlig lancering. Afsnit 10 viser, hvad der skal være på plads først.
 - Deling mellem brugere, fælles bogklub, betaling og mobilapps.
+- AI-funktioner i appen.
 
 ### Det må ikke ske
 
@@ -58,7 +66,7 @@ Det koster Firebase os: Login-data behandles i USA, backup og billedupload kræv
 |---|---|
 | Sprog | TypeScript |
 | App | Vue 3 (`<script setup>`), Vite, Vue Router |
-| Login | Firebase Authentication: e-mail med adgangskode og Google. Egne danske skærmbilleder i designsystemet. |
+| Login | Firebase Authentication: e-mail med adgangskode, Apple og Google, og aldrig anonymt (Lars, 30. december 2026). Egne danske skærmbilleder i designsystemet. En måde, der ikke er slået til i et miljø, vises ikke. Apple kræver et betalt medlemskab og kan komme senere. |
 | Database | Cloud Firestore i EU (`eur3`). Placeringen kan ikke ændres senere. |
 | Hosting | Firebase Hosting |
 | Adgang | Firestore-regler i `firestore.rules` |
@@ -231,7 +239,7 @@ Versioner hedder `v2026.1`, `v2026.2` og så videre. En release indeholder altid
 
 ### Tilbagerulning
 
-- Workflowet "Rul tilbage" udgiver appen fra en tidligere release. Claude kan starte det, og Jannie godkender på samme måde som ved en release. Det rører hverken data eller adgangsregler.
+- Workflowet "Rul tilbage" udgiver appen fra en tidligere release. Jannie starter det med knappen på GitHub og godkender på samme måde som ved en release. Claude kan kun læse, hvad der sker (besluttet 30. december 2026). Det rører hverken data eller adgangsregler.
 - Derfor skal nye data og regler også virke med den forrige version af appen. Et felt eller en adgang fjernes først i en senere release.
 - Er det reglerne, der er forkerte, rettes de med en ny ændring gennem QA. En strammere regel kan altid haste igennem samme vej.
 - Ødelagte data kan gendannes fra backup, når den er slået til. Det er sidste udvej, fordi alt nyere kan gå tabt, og kræver Lars eller en anden teknisk person.
@@ -312,7 +320,7 @@ Repoet bliver offentligt og kommer til at ligge på Jannies gratis konto. Så er
 - Der kobles ikke flere på nu. Black Duck SCA har ingen synlig gratis plan, og Coverity Scan nævner hverken TypeScript eller Vue. Snyk overlapper GitHubs egne kontroller. Socket er gratis og har adgang for agenter; det er første valg, hvis vi senere vil beskytte os bedre mod ondsindede pakker.
 - SonarQube bruger standardkravet "Sonar way", som ikke kan sænkes på gratisplanen. EU vælges ved oprettelsen.
 - Claude må læse fund, men ikke acceptere eller afvise dem. En kontrol stopper `NOSONAR` og tilsvarende kommentarer, der skjuler fund.
-- Adgangen fra GitHub til SonarQube laves uden fast nøgle, hvis gratisplanen tillader det. Ellers ligger nøglen som GitHub-hemmelighed.
+- GitHubs adgang til SonarQube er en nøgle, der ligger som GitHub-hemmelighed. Adgang uden nøgle ville give endnu et job retten til at bede Google om adgang (besluttet 30. december 2026).
 - SonarQube og adgangen til Google sættes først op, når repoet ligger på Jannies konto. Så skal det kun gøres én gang.
 
 **Skal bevises ved forsøg, fordi dokumentationen ikke svarer klart**
@@ -369,7 +377,7 @@ En fejl skal fanges dér, hvor den er billigst at rette. GitHub er sikkerhedsnet
 
 **Praktisk**
 - Alle lokale værktøjer er gratis og kræver ingen konto. `npm run setup` kontrollerer, hvad der mangler på Mac'en, og installerer det efter et ja.
-- `eslint-plugin-sonarjs` har ikke alle SonarQubes regler, og Sonar skriver ikke, om den virker i Vue-filer. Det bevises med en bevidst fejl i en `.vue`-fil.
+- `eslint-plugin-sonarjs` har ikke alle SonarQubes regler, men dem, den har, virker også i Vue-filer (se `docs/kontroller.md`). `package.json` siger LGPL-3.0, mens pakkens licensfil er Sonar Source-Available License v1.0, som har en begrænsning om brug af AI. Lars har den 29. december 2026 besluttet, at projektet bruger pakken. En ny version gør licenskontrollen rød, så et menneske ser på den igen.
 - CodeQL køres kun på GitHub. Licensen tillader ikke lokal brug på et repo uden åben licens.
 - Finder GitHub noget, der kunne være fanget lokalt, tilføjer Claude den lokale kontrol i samme ændring.
 
@@ -389,6 +397,7 @@ En fejl skal fanges dér, hvor den er billigst at rette. GitHub er sikkerhedsnet
 | Test i en rigtig browser | At login eller Min bogreol ikke virker, og alvorlige tilgængelighedsfejl |
 | Nøglescanning | Hemmeligheder i koden og i historikken |
 | Pakketjek | Nye pakker med alvorlige sikkerhedshuller eller uønsket licens, og pakker, der ikke matcher låsefilen |
+| Ingen AI i appen | Pakker, importer og adresser til AI-tjenester |
 | Offentligt indhold | Kopier, personlige data og ikke-godkendte medier |
 | Bygning og eftersyn af resultatet | At emulator, testdata eller komponentsiden kommer med i produktion |
 | Tjek efter udgivelse | At QA eller produktion viser en anden version end den, der blev udgivet, eller ikke svarer |
@@ -445,7 +454,7 @@ Jannie skal ikke kende opbygningen. Hun skriver almindeligt dansk, og Claude væ
 | `.claude/agents/` | Undersøgelse og kontrol i baggrunden | Når Claude uddelegerer |
 | Hooks og `settings.json` | Det, der ikke må glemmes på Mac'en | Automatisk |
 
-**`CLAUDE.md`** indeholder: sikkerhed og "antag aldrig, verificér altid", dansk samtale og engelsk kode, princippet om ikke at bremse den kreative, branchreglerne i kort form, hvad der kræver et ja, hvornår der uddelegeres, og hvor resten står.
+**`CLAUDE.md`** indeholder: sikkerhed og "antag aldrig, verificér altid", dansk samtale og engelsk kode, princippet om ikke at bremse den kreative, branchreglerne i kort form, at appen ikke må bruge AI, hvad der kræver et ja, hvornår der uddelegeres, og hvor resten står.
 
 **Regler**
 
@@ -581,7 +590,7 @@ Indtil punkterne er opfyldt, er oprettelse af nye brugere slået fra i både QA 
 
 **Lars gør:**
 1. Opretter to Firebase-projekter, QA og produktion, og vælger `eur3` til databasen.
-2. Slår login med e-mail og Google til, slår oprettelse af nye brugere fra og opretter Jannies konti.
+2. Slår login med e-mail og Google til (Apple kan vente, se `docs/opsaetning.md`), slår oprettelse af nye brugere fra og opretter Jannies konti.
 3. Giver GitHub adgang til at udgive efter `docs/opsaetning.md`. Intet hemmeligt skrives i chatten.
 4. Gennemgår repoet, gør det offentligt og flytter det til Jannies konto, før SonarQube og Google kobles på.
 5. Gør Jannie til ejer af begge Firebase-projekter, så hun ikke er afhængig af Lars' konto, og forbliver selv samarbejdspartner på repoet.
@@ -601,7 +610,7 @@ QA og produktion udgiver først noget, når projekterne er sat op. Indtil da spr
 - Hver spærring er afprøvet med en bevidst fejl, blandt andet push til `main`, en pull request, der svækker en kontrol, et ændret udgivelsesworkflow på en branch, en falsk nøgle, en for åben adgangsregel og en oversprunget test og et forsøg på at udgive gennem Firebase-serveren. Resultaterne står i `docs/kontroller.md`.
 - Harness-kontrollen er grøn, og alle beskeder i `docs/harness-proeve.md` er prøvet i nye samtaler. Afvigelser er rettet eller skrevet ned.
 - En person, der kun læser guiden, kan følge vejen fra idé til release.
-- Låsen på `main`, Googles afvisning af fremmede workflows, QA, produktion og Google-login afprøves sammen med Lars, når repoet er offentligt og flyttet, og Firebase-projekterne findes. Indtil da er de **ikke** bekræftet.
+- Låsen på `main`, Googles afvisning af fremmede workflows, QA, produktion og login med Google og Apple afprøves sammen med Lars, når repoet er offentligt og flyttet, og Firebase-projekterne findes. Indtil da er de **ikke** bekræftet.
 
 ## 13. Overladt til den, der bygger
 

@@ -1,0 +1,6 @@
+# CodeQL looks for dangerous patterns in the code and in the workflows. A finding makes the check red.
+# If one is a mistake, it is left out here with its reason: a change of this file needs an approval.
+name: Læsel
+paths-ignore:
+  # Broken on purpose: the tests of our own checks use them.
+  - tests/fixtures/violations

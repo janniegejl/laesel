@@ -1,0 +1,5 @@
+{
+  // The two halves of the project. Editors read this file; `npm run typecheck` checks both.
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}

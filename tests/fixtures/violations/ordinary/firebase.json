@@ -1,0 +1,1 @@
+{ "csp": "connect-src https://firestore.googleapis.com" }

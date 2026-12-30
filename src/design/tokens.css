@@ -1,0 +1,168 @@
+/* Design tokens. Colours with a dark variant follow the system theme through light-dark(). */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#fbf8f4, #17121a);
+  --card: light-dark(#ffffff, #211a23);
+  --surface-pink: light-dark(#f4dfe6, #33202d);
+  --ink: light-dark(#1d1520, #f3ecef);
+  --muted: light-dark(#6b5a66, #b9a8b3);
+  --line: light-dark(#e6dbe1, #3d2d38);
+  --plum: light-dark(#4a1f3d, #2b1226);
+  --plum-fixed: #4a1f3d;
+  --plum-deep: #2a0f22;
+  --on-plum: #fbeff4;
+  --on-plum-muted: #f0d9e3;
+  --accent: #ff7a3d;
+  --on-accent: #1d1520;
+  /* Only the filled buttons, so they can change without anything else. */
+  --button: var(--accent);
+  --on-button: var(--on-accent);
+  /* The only two colours Apple allows for its button. */
+  --apple: light-dark(#000000, #ffffff);
+  --on-apple: light-dark(#ffffff, #000000);
+  --hover: light-dark(#c2410c, #ff9a6b);
+  --selected: #d4521a;
+  --selected-surface: light-dark(#fff0e7, #43271f);
+  --star: light-dark(#d9541c, #ff7a3d);
+  --star-empty: light-dark(#dccfc5, #6b5262);
+  --brand-highlight: #ff8b52;
+  --ribbon-orange: #c2410c;
+  --ribbon-orange-edge: #8a2c06;
+  /* #e8652a in the design. Darker here, so the white text on it can be read (4.7:1). */
+  --ribbon-orange-shine: #cc4810;
+  --ribbon-orange-fold: #6b2003;
+  --ribbon-plum: #4a1f3d;
+  --ribbon-plum-edge: #2b1226;
+  --ribbon-plum-shine: #74406a;
+  --ribbon-plum-fold: #2b1226;
+  /* Text on the ribbons, and the icon on the filled round button. */
+  --on-ribbon: #ffffff;
+  --highlight-new: light-dark(#ffe6d3, #4a2c20);
+  --paper: #fffaf5;
+  --paper-line: #dccbd2;
+  --paper-accent: #b8481a;
+  --logo: #fff6ec;
+  /* On the plum top of the page: thin lines, and the outline of the books that are not there yet. */
+  --plum-line: #6e3359;
+  --plum-outline: rgba(251,239,244,.45);
+  --progress-track: light-dark(#ffffff, #4a3040);
+  --search-icon: #8a7884;
+  --backdrop: rgba(20,8,16,.55);
+  --plank: light-dark(#c98a6c, #6b4152);
+  --edge: light-dark(#a5674b, #4a2a39);
+  /* A small sheet of paper with a list on it. As light in both themes as other paper. */
+  --paper-sheet: linear-gradient(180deg,#dcc8b8 0,#f3e7dc 7px,#fffaf3 20px,#faf1e8 65%,#eedfd2);
+  --paper-sheet-text: #3a231b;
+  --paper-sheet-muted: #7a5a4c;
+  --paper-sheet-line: rgba(90,60,50,.14);
+  /* The stars on the paper mark of a cover. */
+  --paper-star: #e2581a;
+  --yellow: #e9c15a;
+  --error: light-dark(#b4233c, #ff8fa3);
+  --lilac-surface: #e3cfdc;
+  --lilac-text: #3a1530;
+  --chart-1: light-dark(#8a2f6b, #c25c9d);
+  --chart-2: light-dark(#ea6426, #e06a30);
+  --chart-3: light-dark(#0f8f83, #1f9e90);
+  --chart-4: light-dark(#5468c8, #7083dc);
+  --chart-0: light-dark(#d9ccd3, #5a4a56);
+  --chart-bar: light-dark(#4a1f3d, #c98bb3);
+  --book-plum: #4a1f3d;
+  --book-plum-motif: #ff7a3d;
+  --book-plum-text: #fbeff4;
+  --book-coral: #ff9a6b;
+  --book-coral-motif: #4a1f3d;
+  --book-coral-text: #2a0f22;
+  --book-rose: #f2c4d2;
+  --book-rose-motif: #c2456b;
+  --book-rose-text: #3d1230;
+  --book-mustard: #e9c15a;
+  --book-mustard-motif: #a8431c;
+  --book-mustard-text: #33170c;
+  --book-teal: #1f5c57;
+  --book-teal-motif: #f0c987;
+  --book-teal-text: #fdf3e4;
+  --book-blue: #2f4a8a;
+  --book-blue-motif: #ff9fb2;
+  --book-blue-text: #f3f1ff;
+  --book-cream: #efe6da;
+  --book-cream-motif: #d9502e;
+  --book-cream-text: #2a1a14;
+  --book-lilac: #b79ad6;
+  --book-lilac-motif: #3b1d5c;
+  --book-lilac-text: #23103a;
+  --book-red: #a92c2f;
+  --book-red-motif: #ffc9a3;
+  --book-red-text: #fff3ea;
+  /* The light parts of a drawing on a cover, and the light and shade that make a cover and a spine round. */
+  --book-highlight: #ffffff;
+  --cover-shade: linear-gradient(90deg,rgba(0,0,0,.22),rgba(255,255,255,.2) 3.5%,rgba(0,0,0,.14) 6.5%,transparent 11%);
+  --spine-shade: linear-gradient(90deg,rgba(0,0,0,.22),transparent 26%,rgba(255,255,255,.16) 62%,rgba(0,0,0,.1));
+
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-18: 18px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-30: 30px;
+  --space-36: 36px;
+  --space-44: 44px;
+  --space-48: 48px;
+
+  --radius-pill: 999px;
+  /* Both look like a pill on one line, and leave room for the text in the corners on several. */
+  --radius-button: 24px;
+  /* What is not a button: choices, links and filters. */
+  --radius-control: 24px;
+  --radius-surface: 22px;
+  --radius-dialog: 20px;
+  --radius-empty: 18px;
+  --radius-panel: 16px;
+  --radius-card: 14px;
+  --radius-field: 10px;
+  --radius-book: 7px;
+  --radius-paper: 4px;
+
+  --shadow-book: 7px 0 12px -5px rgba(0,0,0,.4);
+  --shadow-badge: 0 1px 3px rgba(40,10,30,.35);
+  --shadow-ribbon: 0 3px 3px rgba(30,8,22,.5);
+  --shadow-round: 0 2px 6px rgba(43,18,38,.3);
+  --shadow-paper-list: 0 0 0 .8px #dcc8b8, -3px 10px 22px -6px rgba(74,36,24,.4);
+  --shadow-toast: 0 8px 30px rgba(0,0,0,.25);
+  --shadow-large-book: 0 22px 34px -14px rgba(43,18,38,.5);
+  --shadow-image: 0 24px 60px rgba(0,0,0,.5);
+
+  --font-title: Fraunces, Georgia, serif;
+  --font-text: Inter, system-ui, sans-serif;
+
+  /* Type styles, used as: font: var(--text-body); */
+  --text-app-title: 600 clamp(32px, 5vw, 48px)/1.05 var(--font-title);
+  --text-page-title: 600 clamp(28px, 4vw, 38px)/1.05 var(--font-title);
+  --text-section-title: 600 clamp(26px, 3.4vw, 34px)/1.05 var(--font-title);
+  --text-dialog-title: 600 28px/1.05 var(--font-title);
+  --text-panel-title: 600 24px/1.05 var(--font-title);
+  --text-quote-large: 600 clamp(21px, 3vw, 27px)/1.32 var(--font-title);
+  --text-quote: 600 19px/1.35 var(--font-title);
+  --text-number-large: 600 clamp(34px, 5vw, 48px)/1 var(--font-title);
+  --text-spine: 600 14px/1.2 var(--font-title);
+  --text-body: 400 16px/1.55 var(--font-text);
+  --text-reading: 400 17px/1.6 var(--font-text);
+  --text-button-primary: 600 16px/1.55 var(--font-text);
+  --text-button: 400 16px/1.55 var(--font-text);
+  --text-provider: 500 19px/1.2 var(--font-text);
+  --text-option: 500 15px/1.55 var(--font-text);
+  --text-menu: 500 16px/1.55 var(--font-text);
+  --text-book-title: 700 15px/1.3 var(--font-text);
+  --text-author: 300 14px/1.45 var(--font-text);
+  --text-small: 400 14px/1.45 var(--font-text);
+  --text-label: 500 14px/1.55 var(--font-text);
+  --text-tooltip: 500 13px/1 var(--font-text);
+  --text-ribbon: 600 12.3px/1 var(--font-text);
+  --text-micro: 300 12px/1.5 var(--font-text);
+}

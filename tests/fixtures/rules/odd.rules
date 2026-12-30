@@ -1,0 +1,22 @@
+// Legal rules in every odd form the language allows. Never used for a database with data in it.
+rules_version = '2';
+service cloud.firestore{match/databases/{ database }/documents{
+  // match /comment/{id} { allow read; }
+  /* match /comment/{id} { */
+  match /plain/{id} { allow read: if false; }
+  match/glued/{id}{allow read:if false;}
+  match /spaces /{ id } { allow read: if false; }
+  match
+    /lines
+    /{id}
+  { allow read: if false; }
+  match /* one */ /comments/* two *//{id} // three {
+  { allow read: if false; }
+  match /first/{id} { allow read: if false; } match /second/{id} { allow read: if false; }
+  match /match/{id}/deep-er/{rest = **} {
+    allow read: if resource.data.match == {'a': 1}.a && exists(/databases/$(database)/documents/match/one);
+    match /inside/{x} { allow read: if false; }
+  }
+  match /strings/{id} { allow read: if 'it\'s } match /no/{id} {' == "\"} match /no/{id} {"; }
+  match /last/{id} { allow read: if '//' == "/*"; }
+}}

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refuses pushes to main and of version tags. See scripts/pre-commit.mjs.
+# Git describes what is being pushed on standard input, which node reads.
+set -- push
+. "${0%/*}/run-node"

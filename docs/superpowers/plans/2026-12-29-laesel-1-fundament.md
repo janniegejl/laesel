@@ -73,7 +73,7 @@ it('works in a folder named "Læsel projekt"', async () => { expect(await verify
 
 ### Task 4: Lint og kontrolprogrammet
 
-**Files:** Create: `eslint.config.js`, `eslint.fast.config.js`, `eslint/no-danish-outside-texts.js`, `.prettierrc.json`, `vitest.config.ts`, `scripts/check.mjs`, `scripts/checks/{colors,suppressions,tests-policy,public-content,licenses,build-output}.mjs`, `.gitleaks.toml`, `osv-scanner.toml`, `tests/scripts/checks.test.ts`, `tests/fixtures/violations/`
+**Files:** Create: `eslint.config.js`, `eslint.fast.config.js`, `eslint/no-danish-outside-texts.js`, `.prettierrc.json`, `vitest.config.ts`, `scripts/check.mjs`, `scripts/checks/{colors,suppressions,tests-policy,public-content,licenses,no-ai,build-output}.mjs`, `.gitleaks.toml`, `osv-scanner.toml`, `tests/scripts/checks.test.ts`, `tests/fixtures/violations/`
 
 **Interfaces:**
 - Produces: hvert modul i `scripts/checks/` eksporterer `run({root: string}): Promise<{file: string, line?: number, message: string}[]>`. `node scripts/check.mjs [--quick] [--only=a,b] [--json]` med exitkode 0 eller 1. Efter grønt skrives kodens fingeraftryk i `.cache/check-<quick|full>.json`; `fingerprint(): Promise<string>` ligger i `scripts/lib/fingerprint.mjs`.
@@ -87,7 +87,8 @@ it('works in a folder named "Læsel projekt"', async () => { expect(await verify
 | suppressions | `NOSONAR`, `@ts-ignore`, `@ts-nocheck`, `eslint-disable`, `v8 ignore` |
 | tests-policy | `it.skip`, `test.only`, `toMatchSnapshot`, `retries: 1`, seks browsertests |
 | public-content | `privat/x`, `id="eeyorear"` uden for `tests/fixtures/copy/`, `claude.ai/artifact`, mailadresse uden for `example.com` og noreply, servicekonto-JSON, fil over 500 KB, billede uden for `public/` og `docs/guide/billeder/` |
-| licenses | pakke med `GPL-3.0`. Tilladt: MIT, ISC, Apache-2.0, BSD-2/3, 0BSD, BlueOak-1.0.0, CC0-1.0, CC-BY-4.0, Python-2.0, MPL-2.0, OFL-1.1 og LGPL-3.0-only for `eslint-plugin-sonarjs` |
+| licenses | pakke med `GPL-3.0`. Tilladt: MIT, ISC, Apache-2.0, BSD-2/3, 0BSD, BlueOak-1.0.0, CC0-1.0, CC-BY-4.0, Python-2.0, MPL-2.0, OFL-1.1. Pakkens egen licensfil kontrolleres også. Undtagelser, låst til præcis version: `eslint-plugin-sonarjs` (godkendt af Lars), `@sonarsource/analyzer-commons-configurations` og `deep-freeze` |
+| no-ai | en afhængighed som `openai`, `@anthropic-ai/sdk`, `@google/genai`, `@ai-sdk/openai`, `ai` eller `langchain`; import af `firebase/ai`; adresser som `api.openai.com`, `api.anthropic.com` og `generativelanguage.googleapis.com` i `src/`, `index.html` eller `firebase.json`. Filer til Claude selv (`.claude/`, `CLAUDE.md`, `docs/`) er ikke omfattet |
 | build-output | `demo-laesel`, `laesel-emulator-enabled` eller `ComponentGallery` i `dist/` til produktion |
 
 Desuden: `it('reports red when a check crashes')`, hvor et modul kaster en fejl og exitkoden er 1.

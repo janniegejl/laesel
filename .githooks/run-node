@@ -1,0 +1,25 @@
+# Sourced by the hooks next to it. Finds node and hands over to scripts/pre-commit.mjs.
+# Git apps often start with a short PATH, so the usual places are searched as well.
+node_program=$(command -v node)
+if [ -z "$node_program" ]; then
+  for candidate in \
+    "$HOME/.local/bin/node" \
+    /opt/homebrew/bin/node \
+    /usr/local/bin/node \
+    "$HOME/.volta/bin/node" \
+    "$HOME/.local/share/fnm/aliases/default/bin/node" \
+    "$HOME/.local/share/mise/shims/node" \
+    "$HOME/.asdf/shims/node" \
+    "$HOME"/.nvm/versions/node/v24.*/bin/node; do
+    if [ -x "$candidate" ]; then
+      node_program=$candidate
+      break
+    fi
+  done
+fi
+if [ -z "$node_program" ]; then
+  echo "Afvist: Node blev ikke fundet, så Git-kontrollen kunne ikke køre." >&2
+  echo "Installér Node 24, og kør: npm run setup" >&2
+  exit 1
+fi
+exec "$node_program" "${0%/*}/../scripts/pre-commit.mjs" "$@"

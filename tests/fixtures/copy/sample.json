@@ -1,0 +1,413 @@
+{
+  "eeyorear": 1,
+  "gemt": "2026-12-29",
+  "books": [
+    {
+      "id": "b1",
+      "title": "Haven om natten",
+      "author": "Ida Lund",
+      "status": "read",
+      "rating": 5,
+      "pages": 312,
+      "genre": "Roman",
+      "gender": "Kvinde",
+      "motif": "sol",
+      "color": "#1f5c57",
+      "started": "2026-03-01",
+      "finished": "2026-03-19",
+      "fav": true,
+      "audio": false,
+      "club": false,
+      "country": "Danmark",
+      "page": 0,
+      "note": "En have, der kun blomstrer om natten.",
+      "review": "Smuk & stille.\nJeg læste <script>alert(\"hej\")</script> og &amp; og \\u003c på side 3.",
+      "mates": [
+        "b2",
+        "b3"
+      ],
+      "ejMates": [
+        "b4"
+      ],
+      "added": 1772323200000,
+      "foer": [
+        {
+          "s": "2019-06-01",
+          "f": "2019"
+        },
+        {
+          "s": "",
+          "f": "2022-08-14"
+        }
+      ],
+      "genl": true,
+      "img": "forsider/haven-om-natten.jpg",
+      "drawn": false,
+      "ryg": {
+        "ink": "#FDF3E4",
+        "m": "#f0c987"
+      },
+      "size": {
+        "w": 135,
+        "h": 210,
+        "d": 22
+      },
+      "blurb": "Bagsidens tekst med “citationstegn”.",
+      "publisher": "Forlaget Prøve",
+      "published": "2018",
+      "isbn": "9780000000002",
+      "fellows": "Fyret og Åen & øen",
+      "mood": {
+        "lys": 3,
+        "ord": [
+          "grøn",
+          null
+        ]
+      }
+    },
+    {
+      "id": "b2",
+      "title": "Fyret",
+      "author": "Otto Falk",
+      "status": "read",
+      "rating": "4",
+      "pages": "96",
+      "genre": "Novelle",
+      "gender": "Mand",
+      "motif": "bue",
+      "color": "",
+      "started": "",
+      "finished": "2025",
+      "fav": false,
+      "audio": false,
+      "club": true,
+      "country": "Danmark",
+      "page": 0,
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": []
+    },
+    {
+      "id": "b3",
+      "title": "Åen & øen",
+      "author": "",
+      "status": "read",
+      "rating": 0,
+      "pages": 0,
+      "genre": "Novellesamling",
+      "gender": "Begge",
+      "motif": "bolge",
+      "color": "#123ABC",
+      "started": "2025-01-02",
+      "finished": "2025-02-03",
+      "fav": false,
+      "audio": true,
+      "club": false,
+      "country": "Danmark",
+      "page": 0,
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": []
+    },
+    {
+      "id": "b4",
+      "title": "Bjerget",
+      "author": "Otto Falk",
+      "status": "reading",
+      "rating": 0,
+      "pages": 480,
+      "genre": "Grafisk roman",
+      "gender": "",
+      "motif": "bjerg",
+      "color": "#F2F2F2",
+      "started": "2026-12-01",
+      "finished": "",
+      "fav": false,
+      "audio": false,
+      "club": false,
+      "country": "Danmark",
+      "page": "120",
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": [],
+      "genl": false
+    },
+    {
+      "id": "b5",
+      "title": "Regnbuehuset",
+      "author": "Lea Skov",
+      "status": "reading",
+      "rating": 3,
+      "pages": 210,
+      "genre": "Faglitteratur",
+      "gender": "Kvinde",
+      "motif": "prik",
+      "color": "",
+      "started": "2026-11-11",
+      "finished": "",
+      "fav": false,
+      "audio": false,
+      "club": false,
+      "country": "Danmark",
+      "page": 40,
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": [],
+      "foer": [
+        {
+          "s": "2020-01-01",
+          "f": "2020-02-02"
+        }
+      ],
+      "drawn": true,
+      "img": "/_blob/test-1"
+    },
+    {
+      "id": "b6",
+      "title": "Seks små breve",
+      "author": "Lea Skov",
+      "status": "want",
+      "rating": 0,
+      "pages": 0,
+      "genre": "Essays",
+      "gender": "Kvinde",
+      "motif": "blad",
+      "color": "",
+      "started": "",
+      "finished": "",
+      "fav": false,
+      "audio": false,
+      "club": false,
+      "country": "Danmark",
+      "page": 0,
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": []
+    },
+    {
+      "id": "b7",
+      "title": "Sporet i sneen",
+      "author": "Per Eng",
+      "status": "read",
+      "rating": 2,
+      "pages": 399,
+      "genre": "Krimi",
+      "gender": "Mand",
+      "motif": "dor",
+      "color": "",
+      "started": "2024-10-10",
+      "finished": "2024-11-01",
+      "fav": false,
+      "audio": false,
+      "club": false,
+      "country": "Danmark",
+      "page": 0,
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": []
+    },
+    {
+      "id": "b8",
+      "title": "Min mormors køkken",
+      "author": "Ane Holm",
+      "status": "read",
+      "rating": 4,
+      "pages": 180,
+      "genre": "Erindringer",
+      "gender": "Kvinde",
+      "motif": "maane",
+      "color": "",
+      "started": "",
+      "finished": "",
+      "fav": false,
+      "audio": false,
+      "club": false,
+      "country": "Danmark",
+      "page": 0,
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": []
+    },
+    {
+      "id": "b9",
+      "title": "Tre akter",
+      "author": "Bo Vig",
+      "status": "want",
+      "rating": 0,
+      "pages": 88,
+      "genre": "Drama",
+      "gender": "Mand",
+      "motif": "hus",
+      "color": "",
+      "started": "",
+      "finished": "",
+      "fav": false,
+      "audio": false,
+      "club": false,
+      "country": "Danmark",
+      "page": 0,
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": []
+    },
+    {
+      "id": "b10",
+      "title": "Musen Mikkeline",
+      "author": "Bo Vig & Ane Holm",
+      "status": "read",
+      "rating": 5,
+      "pages": 32,
+      "genre": "Børnebog",
+      "gender": "Begge",
+      "motif": "tom",
+      "color": "",
+      "started": "2026-05-05",
+      "finished": "2026-05-05",
+      "fav": false,
+      "audio": false,
+      "club": false,
+      "country": "Danmark",
+      "page": 0,
+      "note": "",
+      "review": "",
+      "mates": [],
+      "ejMates": []
+    },
+    {
+      "id": "b11",
+      "title": "Den skæve bog",
+      "author": null,
+      "status": "read",
+      "rating": 4.5,
+      "pages": "ca. 300",
+      "genre": "",
+      "gender": "Ukendt",
+      "motif": "",
+      "color": "grøn",
+      "started": "engang i maj",
+      "finished": "2023-07",
+      "fav": "ja",
+      "size": {
+        "w": 1,
+        "h": 2
+      },
+      "foer": [
+        {
+          "s": "2020",
+          "f": "2021",
+          "x": 1
+        }
+      ]
+    },
+    {
+      "id": "b12",
+      "title": "Kun en titel",
+      "status": "want"
+    },
+    {
+      "id": "lists",
+      "title": "Navnet er optaget",
+      "status": "read"
+    },
+    {
+      "id": "b14",
+      "title": "",
+      "author": "Uden Titel",
+      "status": "read"
+    },
+    {
+      "id": "b15",
+      "title": "Sat på pause",
+      "status": "paused"
+    },
+    {
+      "id": "b16",
+      "title": "Alt for lang forfatter",
+      "author": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "status": "read"
+    }
+  ],
+  "ears": [
+    {
+      "id": "e1",
+      "book": "b1",
+      "kind": "citat",
+      "who": "Alma",
+      "text": "Natten er også en slags dag.",
+      "page": 12,
+      "fav": true,
+      "added": 1772323200001,
+      "mood": "glad"
+    },
+    {
+      "id": "e2",
+      "book": "b1",
+      "kind": "note",
+      "who": "",
+      "text": "Husk <b>haven</b> & månen.",
+      "page": "7",
+      "added": 1772323200002
+    },
+    {
+      "id": "e3",
+      "book": "b1",
+      "kind": "person",
+      "who": "Alma",
+      "text": "",
+      "page": 0,
+      "added": 1772323200003
+    },
+    {
+      "id": "e4",
+      "book": "b4",
+      "kind": "citat",
+      "text": "Op, op, op."
+    },
+    {
+      "id": "e5",
+      "book": "b99",
+      "kind": "note",
+      "text": "Bogen findes ikke."
+    },
+    {
+      "id": "e6",
+      "book": "b1",
+      "kind": "note",
+      "who": "",
+      "text": ""
+    },
+    {
+      "id": "e7",
+      "book": "b16",
+      "kind": "note",
+      "text": "Bogen kom ikke med."
+    },
+    {
+      "id": "e8",
+      "book": "b1",
+      "kind": "tegning",
+      "text": "En ukendt slags."
+    }
+  ],
+  "goal": 30,
+  "goals": {
+    "2024": 0,
+    "2025": 24,
+    "2026": 30
+  },
+  "appearance": {
+    "theme": "dark",
+    "sizes": [
+      1,
+      2
+    ]
+  }
+}

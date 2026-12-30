@@ -1,0 +1,229 @@
+# Every check, for pull requests and as the first step of every deploy. main requires `Klar til main`.
+# On main it runs through qa.yml, so nothing runs twice.
+name: Kontroller
+
+on:
+  # Only to main. A pull request to another branch is checked together with that branch, but its marks are put on
+  # the same commit and would count for main. If somebody changes the branch of a pull request to main, nothing
+  # starts and main waits for the mark: it comes with the next push, or when it is closed and opened again.
+  pull_request:
+    branches: [main]
+  workflow_call:
+    inputs:
+      commit:
+        description: The commit to check. Without it, the one that started the run.
+        type: string
+        required: true
+      rollback:
+        description: Whether an earlier release is put back. Holes that were found since are told and stop nothing.
+        type: boolean
+        required: true
+    secrets:
+      SONAR_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+# A new push to a pull request makes the run before it pointless. Runs before a deploy never stop each other.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ROLLBACK: ${{ inputs.rollback == true }}
+
+jobs:
+  # The first three run every step of the check program: see scripts/lib/parts.mjs. This one runs nothing
+  # from the app, so no test or build can touch its answer.
+  rules:
+    name: Regler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          # The whole history is searched for keys.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      # Before anything is installed: is each package the one its name says?
+      - run: node scripts/check.mjs --part=packages
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/setup.mjs --yes --only=gitleaks,actionlint,zizmor,osv-scanner
+      - run: node scripts/check.mjs --all --part=rules
+
+  app:
+    name: Appen
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      # Before anything is installed: is each package the one its name says?
+      - run: node scripts/check.mjs --part=packages
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node node_modules/@playwright/test/cli.js install-deps chromium
+      - run: node scripts/setup.mjs --yes --only=java,chromium,emulator
+      - run: node scripts/check.mjs --all --part=app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: vars.SONAR_PROJECT_KEY != ''
+        with:
+          name: coverage
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+  check-program:
+    name: Kontrolprogrammet
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      # Before anything is installed: is each package the one its name says?
+      - run: node scripts/check.mjs --part=packages
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node node_modules/@playwright/test/cli.js install-deps chromium
+      - run: node scripts/setup.mjs --yes --only=java,gitleaks,actionlint,zizmor,osv-scanner,chromium,emulator
+      - run: node scripts/check.mjs --all --part=check-program
+
+  codeql:
+    name: CodeQL
+    # Free for public repositories only.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript, actions
+          build-mode: none
+          config-file: ./.github/codeql.yml
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          output: ${{ runner.temp }}/codeql
+          # An older version would be saved on GitHub as the newest.
+          upload: ${{ contains(fromJSON('["pull_request", "push"]'), github.event_name) && 'always' || 'never' }}
+      - run: node scripts/github/codeql-findings.mjs
+        env:
+          CODEQL_RESULTS: ${{ runner.temp }}/codeql
+
+  dependencies:
+    name: Nye pakker
+    # Compares with main, so it needs a pull request. Free for public repositories only.
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # The same limit as in the check program, which also looks at the licenses.
+          fail-on-severity: high
+          license-check: false
+
+  sonarqube:
+    name: SonarQube
+    needs: app
+    if: ${{ vars.SONAR_PROJECT_KEY != '' && contains(fromJSON('["pull_request", "push"]'), github.event_name) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+      HAS_KEY: ${{ secrets.SONAR_TOKEN != '' }}
+    steps:
+      - name: Er nøglen der?
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "Nøglen SONAR_TOKEN mangler. Dependabot har sin egen liste over hemmeligheder, og ændringer fra fremmede får den aldrig. Se docs/flytning.md." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          # SonarQube uses the history to tell what is new.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          path: approved
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: approved/.node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: coverage
+      # The key can do whatever the person behind it can, so only the next two steps get it, and everything that
+      # decides what they do is from main: the settings of the scan, the program after it and its list. The settings
+      # of the branch could send the key to another server. The address is the one for the EU.
+      - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dproject.settings=approved/sonar-project.properties
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+      - run: node approved/scripts/checks/sonar-accepted.mjs
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+
+  # The only check that main requires. Its name is written in GitHub's settings, so do not change it. It was
+  # called all-checks while this file looked at every pull request, so never use that name again.
+  all-checks:
+    name: Klar til main
+    needs: [rules, app, check-program, codeql, dependencies, sonarqube]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Before a deploy the judge comes from main, as this file does. An older version does not know newer jobs.
+          ref: ${{ inputs.commit && 'refs/heads/main' || '' }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node scripts/github/all-checks.mjs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses commits on main, private files and secrets. See scripts/pre-commit.mjs.
+set -- commit
+. "${0%/*}/run-node"

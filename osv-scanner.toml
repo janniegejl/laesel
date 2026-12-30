@@ -1,0 +1,7 @@
+# Known security holes that are accepted for a while. Keep it empty if at all possible.
+# Every entry needs a reason and an end date, after which the check turns red again:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-01-31
+# reason = "Why it cannot be used against Læsel"

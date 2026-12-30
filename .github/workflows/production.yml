@@ -1,0 +1,28 @@
+# A release that is published on GitHub goes to the real users, after the owner has approved it.
+name: Produktion
+run-name: ${{ github.event.release.tag_name }} til produktion
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Produktion
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      id-token: write
+    # The whole address, so it is always the file on main. A change of owner must be corrected here.
+    uses: larsbaunwall/laesel/.github/workflows/deploy.yml@main
+    with:
+      environment: production
+      # The commit of the release. main may have moved on while it waited.
+      commit: ${{ github.sha }}
+      version: ${{ github.event.release.tag_name }}
+      include_rules: true
+      rollback: false

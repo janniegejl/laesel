@@ -1,0 +1,4 @@
+#!/bin/sh
+# The same checks when a merge makes a commit of its own. See scripts/pre-commit.mjs.
+set -- merge
+. "${0%/*}/run-node"

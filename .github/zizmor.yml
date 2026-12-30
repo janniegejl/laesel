@@ -1,0 +1,13 @@
+# zizmor looks for security holes in the workflows. These are its only two exceptions.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # Google only gives access to deploy.yml as it is on main. A fixed commit there would be refused.
+        # main itself is protected. A change of owner must be corrected here too.
+        larsbaunwall/laesel/.github/workflows/deploy.yml: ref-pin
+        '*': hash-pin
+  self-repository:
+    # It wants $/ in front of checks.yml in deploy.yml instead of ./. For a workflow they mean the same, and
+    # actionlint 1.7.12 does not know $/ yet. Take this out when a newer version of it does.
+    disable: true

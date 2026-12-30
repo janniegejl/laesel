@@ -1,0 +1,59 @@
+# Publishes the app from an earlier release. The data and the access rules are not touched.
+name: Rul tilbage
+run-name: Rul ${{ inputs.environment }} tilbage til ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Hvilken release skal vi tilbage til? For eksempel v2026.1
+        type: string
+        required: true
+      environment:
+        description: Hvor? Øv i qa. Brugerne er i production
+        type: choice
+        options: [qa, production]
+        default: qa
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Find versionen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.find.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: find
+        run: node scripts/deploy/find-release.mjs
+        env:
+          VERSION: ${{ inputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+  deploy:
+    name: Rul tilbage
+    needs: release
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      id-token: write
+    # The whole address, so it is always the file on main. A change of owner must be corrected here.
+    uses: larsbaunwall/laesel/.github/workflows/deploy.yml@main
+    with:
+      environment: ${{ inputs.environment }}
+      commit: ${{ needs.release.outputs.commit }}
+      version: ${{ inputs.version }}
+      include_rules: false
+      rollback: true

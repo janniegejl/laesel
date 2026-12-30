@@ -1,0 +1,8 @@
+{
+  "name": "laesel-deploy",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "firebase-tools": "16.0.1"
+  }
+}
