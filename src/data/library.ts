@@ -125,8 +125,10 @@ function takeOver<Item extends { id: string }>(
   )
 }
 
+/** Firestore may never call at all, for example when the connection is there and the answer is held back. */
+const PATIENCE_MS = 8000
 /** When a user comes back with changes that wait, Firestore shows those before it has asked the server. */
-const PATIENCE_MS = 2000
+const PATIENCE_AFTER_CACHE_MS = 2000
 
 /** Keeps `items` like the list in the database until the function it returns is called. */
 function follow<Item extends { id: string }>(
@@ -136,7 +138,9 @@ function follow<Item extends { id: string }>(
   items: { value: Items<Item> },
 ) {
   const state = lists[name]
+  const waitFor = (ms: number) => setTimeout(() => (state.isUnavailable = !state.isLoaded), ms)
   let patience: ReturnType<typeof setTimeout> | undefined
+  let isFromCache = false
   const stop = onSnapshot(
     collection(connect().database, 'users', uid, name),
     { includeMetadataChanges: true },
@@ -148,7 +152,10 @@ function follow<Item extends { id: string }>(
       }
       // Without a connection Firestore says that the list is empty. Only the server knows.
       if (snapshot.metadata.fromCache) {
-        patience ??= setTimeout(() => (state.isUnavailable = !state.isLoaded), PATIENCE_MS)
+        if (isFromCache) return
+        isFromCache = true
+        clearTimeout(patience)
+        patience = waitFor(PATIENCE_AFTER_CACHE_MS)
       } else {
         Object.assign(state, { isLoaded: true, isUnavailable: false })
       }
@@ -159,6 +166,7 @@ function follow<Item extends { id: string }>(
       Object.assign(state, stopped())
     },
   )
+  patience = waitFor(PATIENCE_MS)
   return () => {
     clearTimeout(patience)
     stop()

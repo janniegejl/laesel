@@ -3,7 +3,10 @@ export const layout = {
   /** The name of the page and the app, in the tab of the browser. */
   tabTitle: (page: string) => `${page} · Læsel`,
   skipToContent: 'Gå til indholdet',
+  /** Also in index.html, where it stands until the app is loaded. */
   starting: 'Åbner Læsel…',
+  /** When she still waits after 10 seconds. */
+  startingSlowly: 'Det tager længere tid, end det plejer. Tjek nettet, og genindlæs siden.',
 
   notSaved: 'Ikke gemt endnu. Lad siden være åben så længe.',
   loadAgain: 'Genindlæs siden',

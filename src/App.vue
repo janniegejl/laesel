@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
+import AppButton from './components/atoms/AppButton.vue'
 import { useAccountEnding } from './composables/useAccountEnding'
 import { useCloseWarning } from './composables/useCloseWarning'
 import { useDelayed } from './composables/useDelayed'
@@ -45,19 +46,18 @@ watch(
 )
 useCloseWarning(() => !isLeaving.value && (hasUnsavedChanges.value || hasText.value || running.value !== null))
 
-/** Finding out whether she is signed in is mostly too quick to be told about. */
-const isSlow = useDelayed(() => route.matched.length === 0, 700)
+/** Finding out whether she is signed in can stop without an error, for example when a script from Google never comes. */
+const isStarting = () => route.matched.length === 0
+const isSlow = useDelayed(isStarting, 10_000)
+const loadAgain = () => location.reload()
 </script>
 
 <template>
   <!-- A new page for each user, so nothing of the one before is left in it. -->
   <RouterView :key="user?.uid" />
-  <p v-if="isSlow" class="starting" role="status">{{ layout.starting }}</p>
+  <!-- As in index.html, which stands here until now. -->
+  <div v-if="isStarting()" class="starting">
+    <p role="status">{{ isSlow ? layout.startingSlowly : layout.starting }}</p>
+    <AppButton v-if="isSlow" variant="ghost" @click="loadAgain">{{ layout.loadAgain }}</AppButton>
+  </div>
 </template>
-
-<style scoped>
-.starting {
-  padding: var(--space-48) max(5vw, var(--space-16));
-  color: var(--muted);
-}
-</style>

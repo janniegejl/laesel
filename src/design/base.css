@@ -26,6 +26,16 @@ h3 {
   line-height: 1.05;
 }
 
+/* Before the first page, also in index.html. */
+.starting {
+  padding: var(--space-48) max(5vw, var(--space-16));
+  color: var(--muted);
+}
+
+.starting p {
+  margin: 0 0 var(--space-14);
+}
+
 /* Fields must be at least 16px, or iPhone zooms in on them. */
 button,
 input,
