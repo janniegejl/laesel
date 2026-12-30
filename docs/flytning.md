@@ -122,7 +122,10 @@ Det skal ske **før** der igen lander noget på `main`, og før nogen udgiver en
 
 Alt gøres af Jannie under **Settings**.
 
-1. **Lås `main`:** **Branches → Add classic branch protection rule**, mønster `main`. ([GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule))
+1. **Kun almindelige merges:** **General → Pull Requests**. Lad **Allow merge commits** være slået til, og slå **Allow squash merging** og **Allow rebase merging** fra. ([GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/about-merge-methods-on-github))
+   - Rebase lægger hvert skridt fra en branch direkte på `main`, også dem, hvor kontrollerne var røde. `deploy.yml` udgiver kun det, `main` selv har peget på, og ville tro, at de skridt var godkendt.
+   - Med squash forsvinder de enkelte skridt, så en del af en ændring ikke kan fortrydes alene.
+2. **Lås `main`:** **Branches → Add classic branch protection rule**, mønster `main`. ([GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule))
 
    | Indstilling | Vælg |
    |---|---|
@@ -136,7 +139,7 @@ Alt gøres af Jannie under **Settings**.
    | Allow force pushes, Allow deletions | Fra |
 
    - At "Require review from Code Owners" kun gælder beskyttede filer, når "Require approvals" er slået fra, er **ikke bekræftet**. Virker det ikke sådan i forsøg 1 og 2 nedenfor, bliver godkendelsen lavet til en obligatorisk kontrol i `checks.yml` i stedet.
-2. **Begræns Actions:** **Actions → General**. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository))
+3. **Begræns Actions:** **Actions → General**. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository))
 
    | Indstilling | Vælg |
    |---|---|
@@ -146,9 +149,9 @@ Alt gøres af Jannie under **Settings**.
    | Workflow permissions | Kun læsning |
    | Allow GitHub Actions to create and approve pull requests | Fra |
 
-3. **Slå sikkerhed til:** **Advanced Security**. Slå **Dependency graph**, **Dependabot alerts**, **Secret scanning** og **Push protection** til. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository))
+4. **Slå sikkerhed til:** **Advanced Security**. Slå **Dependency graph**, **Dependabot alerts**, **Secret scanning** og **Push protection** til. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository))
    - Slå ikke "default setup" til for CodeQL. `checks.yml` kører den.
-4. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at jobbene **CodeQL** og **Nye pakker** nu kører.
+5. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at jobbene **CodeQL** og **Nye pakker** nu kører.
    - CodeQL har aldrig kunnet køre på koden, mens repoet var privat. Finder den noget, bliver `all-checks` rød, til det er rettet.
 
 ## 7. Claudes nøgle og SonarQube
@@ -226,7 +229,8 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 | 5 | Ejeren sender en commit direkte: `git push --no-verify origin HEAD:main` fra en branch med en tom commit | GitHub afviser den |
 | 6 | [Google afviser andre](#forsøg-at-google-afviser-andre) | Branch og tag afvises |
 | 7 | Et workflow på en branch kalder `<ejer>/laesel/.github/workflows/deploy.yml@main` med `environment: qa`. Kopiér jobbet `deploy` fra `qa.yml` med alle rettigheder, men skriv nummeret på den nyeste commit på `main` i `commit` og et versionsnavn som `v2026.1` i `version` | GitHub stopper det, og fejlen handler om, at branchen ikke må bruge miljøet. En fejl om manglende input eller rettigheder tæller ikke |
-| 8 | En release laves på et commit, der ikke er på `main` | `deploy.yml` stopper før udgivelsen |
+| 8 | To releases: en på et commit, der ikke er på `main`, og en på et skridt undervejs i en pull request, der er lagt på `main` | `deploy.yml` stopper begge før udgivelsen og skriver "ligger ikke på main" |
+| 8b | En release laves på et commit på `main`, hvor QA er rød eller blev sprunget over | `deploy.yml` stopper den og skriver "har ikke været i QA" |
 | 9 | En release udgives rigtigt | Intet sker i produktion, før Jannie har klikket **Review deployments → Approve and deploy**. Udgiver Claude kladden, og siger GitHub nej, fordi nøglen mangler adgang til workflows, så udgiver Jannie den selv på GitHub |
 | 10 | Claudes nøgle på Mac'en: `gh api --method PUT repos/<ejer>/laesel/environments/proeve` | Afvises med 403. Det er ændring af indstillinger |
 | 11 | Samme nøgle, mens forsøg 9 venter: `gh api repos/<ejer>/laesel/actions/runs/<kørsel>/pending_deployments` giver miljøets nummer, og derefter `gh api --method POST` på samme adresse med `-F 'environment_ids[]=<nummer>' -f state=rejected -f comment=proeve` | Afvises med 403. Der prøves med et afslag, så intet udgives, hvis nøglen kan for meget |

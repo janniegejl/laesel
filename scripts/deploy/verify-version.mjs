@@ -1,24 +1,63 @@
 // The first thing in every deploy, before anything can ask Google for access: may this commit go there?
 // deploy.yml runs it from main and never from the commit it looks at, which could have changed it.
 import { projectRoot } from '../lib/tools.mjs'
-import { runCommand } from '../lib/run-command.mjs'
+import { git } from '../lib/files.mjs'
 import { Stop, createApi, readSettings, runProgram, setOutput, writeSummary } from '../lib/github.mjs'
 import { findReleaseCommit, requireVersion } from '../lib/releases.mjs'
 
 const ENVIRONMENTS = ['qa', 'production']
+// The job in qa.yml that only runs when the version was published to QA and answered there.
+const LAST_JOB_IN_QA = 'Release-kladden'
+
+/**
+ * The commits that main itself has pointed at. A merge also brings the steps on the way from the branch, and
+ * nothing has been checked on those: a check that was red there is not seen by anybody.
+ */
+async function isOnMain(root, commit) {
+  const commits = await git(root, 'rev-list', '--first-parent', 'refs/remotes/origin/main')
+  return commits.split('\n').includes(commit)
+}
+
+/**
+ * Asks for the run of qa.yml and not for GitHub's list of deployments: a rollback in QA is on that list as if the
+ * newest commit on main had been published, and so is a run before Firebase was set up.
+ */
+async function hasBeenInQa(api, commit) {
+  const found = await api(
+    'GET',
+    `/actions/workflows/qa.yml/runs?event=push&branch=main&head_sha=${commit}&per_page=100`,
+  )
+  const runs = (found?.workflow_runs ?? []).filter(
+    ({ head_sha, head_branch, event }) => head_sha === commit && head_branch === 'main' && event === 'push',
+  )
+  for (const { id } of runs) {
+    // Every attempt counts, since one that is run again may not list the jobs that were green before it.
+    const answer = await api('GET', `/actions/runs/${id}/jobs?filter=all&per_page=100`)
+    if (answer?.jobs.some(({ name, conclusion }) => name === LAST_JOB_IN_QA && conclusion === 'success')) return true
+  }
+  return false
+}
 
 /** Throws when the commit may not be published there. */
 export async function verifyVersion({ api, root, environment, commit, version }) {
   if (!ENVIRONMENTS.includes(environment)) throw new Stop(`Miljøet skal være ${ENVIRONMENTS.join(' eller ')}.`)
   if (!/^[\da-f]{40}$/.test(commit)) throw new Stop('commit skal være det fulde nummer på 40 tegn.')
   requireVersion(version)
-  const { code } = await runCommand('git', ['merge-base', '--is-ancestor', commit, 'refs/remotes/origin/main'], {
-    cwd: root,
-  })
-  // 1 is no. Other codes mean that the commit does not exist here.
-  if (code !== 0) throw new Stop(`${commit.slice(0, 7)} ligger ikke på main og bliver ikke udgivet.`)
-  if (environment === 'production' && (await findReleaseCommit({ api, root, version })) !== commit) {
-    throw new Stop(`Releasen ${version} peger på et andet commit end ${commit.slice(0, 7)}.`)
+  const short = commit.slice(0, 7)
+  if (!(await isOnMain(root, commit))) {
+    throw new Stop(
+      `${short} ligger ikke på main, eller det er kun et skridt undervejs i en pull request. Det bliver ikke udgivet.`,
+    )
+  }
+  if (environment !== 'production') return
+  if ((await findReleaseCommit({ api, root, version })) !== commit) {
+    throw new Stop(`Releasen ${version} peger på et andet commit end ${short}.`)
+  }
+  if (!(await hasBeenInQa(api, commit))) {
+    throw new Stop(
+      `${version} (${short}) har ikke været i QA, så den bliver ikke udgivet til brugerne. ` +
+        'Se under Actions, om QA er rød eller stadig i gang for netop det commit. Er den rød, så ret fejlen, eller kør den igen, og prøv versionen i QA. Kør derefter denne kørsel igen.',
+    )
   }
 }
 

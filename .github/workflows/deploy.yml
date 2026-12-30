@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      # To see whether the environment is there and is protected.
+      # To see whether the environment is there and is protected, and whether the version has been in QA.
       actions: read
     outputs:
       ready: ${{ steps.verify.outputs.ready }}

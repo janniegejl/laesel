@@ -4,6 +4,7 @@ import { parse } from 'yaml'
 import { repo } from './project'
 
 export interface Job {
+  name?: string
   needs?: string | string[]
   if?: string
   uses?: string

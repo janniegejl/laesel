@@ -10,6 +10,7 @@ import { readAddress } from '../../scripts/deploy/verify-settings.mjs'
 import { isEnvironmentReady, verifyVersion } from '../../scripts/deploy/verify-version.mjs'
 import { createApi } from '../../scripts/lib/github.mjs'
 import { createProject, git, removeProjects, repo } from './project'
+import { jobOf } from './workflow-files'
 
 afterAll(removeProjects)
 
@@ -45,6 +46,7 @@ describe('verify-version', () => {
   let root: string
   let onMain: string
   let onBranch: string
+  let onTheWay: string
 
   const commit = (message: string) => {
     git(root, 'commit', '-q', '--allow-empty', '-m', message)
@@ -53,7 +55,14 @@ describe('verify-version', () => {
 
   beforeAll(() => {
     root = createProject()
-    onMain = commit('released')
+    // Two steps in a pull request, which is then merged. Only the merge has been through the checks and QA.
+    commit('first')
+    git(root, 'switch', '-q', '-c', 'work/done')
+    onTheWay = commit('half done')
+    git(root, 'tag', 'v2026.3')
+    git(root, 'switch', '-q', '-')
+    git(root, 'merge', '-q', '--no-ff', '-m', 'released', 'work/done')
+    onMain = git(root, 'rev-parse', 'HEAD').trim()
     git(root, 'tag', 'v2026.1')
     const newest = commit('not released')
     git(root, 'update-ref', 'refs/remotes/origin/main', newest)
@@ -62,8 +71,23 @@ describe('verify-version', () => {
     git(root, 'tag', 'v2026.2')
   })
 
-  const published = { 'GET /releases/tags/v2026.1': {}, 'GET /releases/tags/v2026.2': {} }
-  const verify = (changes: object, answers: Answers = published) =>
+  const published = Object.fromEntries(
+    ['v2026.1', 'v2026.2', 'v2026.3'].map((tag) => [`GET /releases/tags/${tag}`, {}]),
+  )
+  /** GitHub where QA has run for the commit, with something changed. */
+  const inQa = (run: object = {}, job: object = {}): Answers => ({
+    ...published,
+    'GET /actions/workflows/qa.yml/runs': {
+      workflow_runs: [{ id: 5, head_sha: onMain, head_branch: 'main', event: 'push', ...run }],
+    },
+    'GET /actions/runs/5/jobs': {
+      jobs: [
+        { name: 'QA / Udgiv', conclusion: 'success' },
+        { name: 'Release-kladden', conclusion: 'success', ...job },
+      ],
+    },
+  })
+  const verify = (changes: object, answers: Answers = inQa()) =>
     verifyVersion({
       ...{ api: createGitHub(answers).api, root, environment: 'production', commit: onMain, version: 'v2026.1' },
       ...changes,
@@ -80,6 +104,30 @@ describe('verify-version', () => {
 
   it.each(['qa', 'production'])('refuses a commit that is not on main, in %s', async (environment) => {
     await expect(verify({ environment, commit: onBranch, version: 'v2026.2' })).rejects.toThrow('ikke på main')
+  })
+
+  it.each(['qa', 'production'])('refuses a step on the way in a merged pull request, in %s', async (environment) => {
+    const answers = inQa({ head_sha: onTheWay })
+    await expect(verify({ environment, commit: onTheWay, version: 'v2026.3' }, answers)).rejects.toThrow('undervejs')
+  })
+
+  it.each<[string, object, object]>([
+    ['another commit', { head_sha: 'b'.repeat(40) }, {}],
+    ['a run that somebody started', { event: 'workflow_dispatch' }, {}],
+    ['a run on a branch', { head_branch: 'work/x' }, {}],
+    ['a red run', {}, { conclusion: 'failure' }],
+    ['a run that published nothing', {}, { conclusion: 'skipped' }],
+    ['a run that is not finished', {}, { conclusion: null }],
+  ])('refuses production when QA only has %s', async (_, run, job) => {
+    await expect(verify({}, inQa(run, job))).rejects.toThrow('ikke været i QA')
+  })
+
+  it('refuses production when QA has never run', async () => {
+    await expect(verify({}, published)).rejects.toThrow('ikke været i QA')
+  })
+
+  it('knows the name of the job that only runs when the version is in QA', () => {
+    expect(jobOf('qa', 'draft').name).toBe('Release-kladden')
   })
 
   it('refuses a commit nobody knows', async () => {
