@@ -59,8 +59,22 @@ Brug ikke cloud-samtaler på claude.ai/code til Læsel, før Lars har prøvet, h
 
 Claude giver højst ét tip, hver gang I er færdige med noget. Skriv "ikke nu", hvis du ikke vil have flere i den samtale. Skriv "lær mig noget om det, vi lige lavede", hvis du vil have mere.
 
-## Når du løber tør
+## Få abonnementet til at række
 
-Tryk på ringen under skrivefeltet for at se, hvor meget af abonnementet du har brugt. Det rækker længere, når du begynder en ny samtale til et nyt emne og kun bruger agenter, når de hjælper.
+**Begynd en ny samtale til et nyt emne.** Det er den vane, der batter mest, for hele samtalen bliver læst igen, hver gang du skriver. Ringen under skrivefeltet viser, hvor meget du har brugt.
 
-Knapper, Remote Control og råd om agenter er slået op 30. december 2026 i Claudes egne vejledninger: [appen](https://code.claude.com/docs/en/desktop), [Remote Control](https://code.claude.com/docs/en/remote-control), [gode vaner](https://code.claude.com/docs/en/best-practices) og [Pro](https://support.claude.com/en/articles/8325606-what-is-the-pro-plan). Appen ændrer sig tit. Passer en knap ikke, så spørg Claude.
+Claude findes i flere modeller. Du vælger i rækken under skrivefeltet:
+
+| Model | Til |
+|---|---|
+| **Sonnet** | Næsten alt. Lad den stå her |
+| **Opus** | Et svært valg, der er dyrt at lave om, for eksempel hvordan bøger bliver gemt |
+| **Haiku** | Ikke noget, du vælger. Claude sætter den selv til at lede i mange filer |
+
+Skift, når du begynder en samtale, og ikke midt i den. Ellers skal den nye model læse det hele forfra. Appen kan huske dit valg, så skift tilbage til Sonnet bagefter.
+
+```text
+Er det her svært nok til Opus, eller kan vi klare det, som vi plejer?
+```
+
+Knapper, modeller, Remote Control og råd om agenter er slået op 30. december 2026 i Claudes egne vejledninger: [appen](https://code.claude.com/docs/en/desktop), [Remote Control](https://code.claude.com/docs/en/remote-control), [gode vaner](https://code.claude.com/docs/en/best-practices), [forbrug](https://code.claude.com/docs/en/costs) og [Pro](https://support.claude.com/en/articles/8325606-what-is-the-pro-plan). Appen ændrer sig tit. Passer en knap ikke, så spørg Claude.

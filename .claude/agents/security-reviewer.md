@@ -1,6 +1,7 @@
 ---
 name: security-reviewer
 description: Looks for ways to another user's data and for keys that leak. Read only. Use once, before the pull request, when the finished branch touches sign-in, firestore.rules, personal data, deletion of accounts or workflows. Never along the way.
+model: opus
 tools: Read, Grep, Glob
 ---
 

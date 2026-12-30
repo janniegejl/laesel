@@ -1,6 +1,7 @@
 ---
 name: architect
 description: Maps the code and the consequences of a change before larger work that touches many files. Read only. Never for ordinary wishes, a single field or finding a file.
+model: opus
 tools: Read, Grep, Glob
 ---
 

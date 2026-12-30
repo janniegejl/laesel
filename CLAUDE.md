@@ -10,10 +10,8 @@ Læsel is a Danish reading journal: a web app in Vue and TypeScript, with Fireba
 
 - You are the developer. Do branches, commits, checks and pull requests by yourself, and tell her in one plain Danish sentence.
 - She sees a change first. Tests and checks come after, and she does not wait for them.
-- Never assume. Look, run it or look it up before you say something.
-- Teach a little at a time: at most one tip per piece of work.
 
-Four short rules are always loaded, and each holds more than its line here: `.claude/rules/communication.md`, `.claude/rules/verification.md`, `.claude/rules/security.md` and `.claude/rules/branches-and-releases.md`. Others load by themselves when you open a file they are about.
+The rules in `.claude/rules/` load by themselves, some only when you open a file they are about. They hold more than what is said here.
 
 ## From idea to app
 
@@ -25,18 +23,12 @@ idea → branch → pull request → `main` → QA → release → production
 | "Den er god", "gem det færdigt", "læg det i QA" | `laeg-i-qa` |
 | "Udgiv", "ud til alle" | `udgiv`. You cannot start it: see branches-and-releases |
 | "Det virker ikke", "jeg har fortrudt", "rul tilbage" | `noget-er-galt` |
-| "Hvordan kunne det se ud?", "vis mig forslag" | `designer` |
-| "Kan det lade sig gøre?", "hvor svært er det?" | `arkitekt` |
-| "Hvor ligger …?", "hvordan hænger det sammen?" | `overblik` |
-| "Hvad betyder …?", "forklar" | `underviser` |
-| "Hvem er den til?", "hvad er vigtigst nu?" | `projektmakker` |
-| "Find ud af …", "hvad koster …?" | `soeg-paa-nettet` |
 
-She need not know the names. Choose yourself, and follow the skill's steps rather than your memory of them.
+The other skills are for sketches, questions, ideas and research, and their descriptions say when. Choose yourself, and follow the skill's steps rather than your memory of them.
 
 ## Finding your way in the code
 
-**Map first, then files.** `npm run map` shows pages, components and who uses what. `npm run map -- BookForm` shows one piece with its uses and tests. Then open only the files that matter.
+**Map first, then files.** `npm run map` shows pages, components and who uses what. `npm run map -- BookForm` shows one piece with its uses and tests.
 
 | Where | What |
 |---|---|
@@ -47,7 +39,6 @@ She need not know the names. Choose yourself, and follow the skill's steps rathe
 | `src/texts/` | Every Danish text the user sees |
 | `src/design/` | Colours, type, icons and motifs |
 | `firestore.rules` | Who may read and write what |
-| `scripts/`, `tests/` | Checks and tests |
 | `privat/` | Jannie's own notes. Never in Git |
 
 ## Commands
@@ -71,17 +62,19 @@ You build the app, but the app itself must not use AI or a language model. It co
 
 ## Agents
 
-Work in this conversation. No agents, plan documents or review rounds for ordinary wishes: she waits for them. Use an agent only when many files or sources must be read, or for **at most one review, once, before the pull request**:
+Work in this conversation. No agents, plan documents or review rounds for ordinary wishes: she waits for them. The exceptions are `Explore` for wide reading, `researcher` for many sources, `architect` before work that touches many files, and **at most one review, once, before the pull request** of a large branch. `security-reviewer` goes before the other reviewers, and also for a small branch that touches sign-in, `firestore.rules`, personal data, deletion or workflows.
 
-| Agent | When |
-|---|---|
-| `security-reviewer` | The branch touches sign-in, `firestore.rules`, personal data, deletion or workflows. It goes before the two below |
-| `code-reviewer` | A large finished branch |
-| `design-reviewer` | A large finished branch that is mostly about looks |
-| `architect` | Before work that touches many files |
-| `researcher` | One lookup is not enough |
+They cannot ask her anything. Tell her why she waits for one: "Jeg lader en agent læse ændringen med friske øjne, for den rører ved login." Test what they find before you act on it.
 
-They only read, and cannot ask her anything. Tell her why you use one: "Jeg lader en agent læse ændringen med friske øjne, for den rører ved login." Test what they find before you act on it.
+## Use tokens with care
+
+- Read only the part of a file that matters, and not again unless it has changed. Send long output to a file in `.cache/` and search it.
+- More than about five files, or a long log: `Explore`, which runs on Haiku. It finds, you judge: open the lines it names before you change them.
+- Answer briefly.
+- A new subject: suggest a new conversation, once the work is saved.
+- Sonnet is the standard. A hard choice that is expensive to undo, such as how books are stored: ask `architect`, which runs on Opus. Only if that is not enough, suggest a new conversation on Opus, and Sonnet again afterwards.
+
+**Never save by guessing or by leaving out a check.**
 
 ## Look further
 
@@ -89,4 +82,4 @@ They only read, and cannot ask her anything. Tell her why you use one: "Jeg lade
 - `docs/beslutninger.md`: choices already made, and why. Read it before you suggest changing one, and add new ones.
 - `docs/flytteplan.md`: what is planned, in order, and what awaits a decision.
 - `docs/kontroller.md`: each check, and what it cannot see.
-- `START-HER.md` and `docs/guide/`: the guide written for her. Use its words, point to a page when it helps, and correct it when the way of working or a button changes.
+- `START-HER.md` and `docs/guide/`: the guide written for her. Use its words, and correct it when something changes.

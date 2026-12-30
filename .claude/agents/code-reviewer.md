@@ -1,6 +1,7 @@
 ---
 name: code-reviewer
 description: Reads a finished branch with fresh eyes before main, for errors and for tests that are not needed. Read only. Use once, before the pull request, and only for a large branch.
+model: sonnet
 tools: Read, Grep, Glob
 ---
 

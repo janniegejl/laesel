@@ -1,6 +1,7 @@
 ---
 name: design-reviewer
 description: Compares a finished, visible change with the design rules, from the code and from screenshots. Read only. Use once, before the pull request, and only for a large visible change. Never for sketches.
+model: sonnet
 tools: Read, Grep, Glob
 ---
 

@@ -23,6 +23,7 @@ Hvad er en pull request? Forklar det med det, vi lige har lavet.
 | **`main`** | Den fælles udgave af koden. Det, der ligger her, kommer i QA |
 | **Merge** | At lægge en branch sammen med `main` |
 | **Miljø** | Et sted, appen kører: din Mac, QA eller produktion |
+| **Model** | Den udgave af Claude, der svarer. Sonnet er den, vi bruger til daglig |
 | **Nøgle** | En lang kode, der giver et program adgang til noget. Skal behandles som en adgangskode |
 | **Produktion** | Den udgave, rigtige brugere har |
 | **Projekt eller repo** | Mappen med alt det, Læsel er lavet af |

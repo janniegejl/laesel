@@ -1,6 +1,7 @@
 ---
 name: researcher
 description: Investigates one question across many web sources and reports with links, dates and what is uncertain. Has no access to the project. Use when one lookup is not enough. Put nothing private in the prompt.
+model: sonnet
 tools: WebSearch, WebFetch, mcp__context7__*
 omitClaudeMd: true
 ---
