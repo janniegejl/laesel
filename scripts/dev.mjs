@@ -5,7 +5,6 @@ import {
   WEB_PORT,
   clearEarlierRun,
   getSet,
-  ownProcesses,
   requireFreePorts,
   requireTools,
   startKeeper,
@@ -25,18 +24,19 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   })
 }
 
+let isTold = false
+
 /** A second start takes over from the first. Its keeper is asked directly, and it saves the data first. */
-async function replaceEarlierDev(set) {
-  const { keepers } = await ownProcesses(set)
-  if (keepers.length > 0) console.log('Læsel kører allerede. Den gemmer og stopper, og så startes den igen.')
+function takeOver(keepers) {
+  if (!isTold) console.log('Læsel kører allerede. Den gemmer og stopper, og så startes den igen.')
+  isTold = true
   keepers.forEach(({ pid }) => sendSignal(pid, 'SIGTERM'))
-  await clearEarlierRun(set)
 }
 
 async function start() {
   const set = getSet('dev')
   requireTools()
-  await replaceEarlierDev(set)
+  if (!(await clearEarlierRun(set, { isStopped: () => stopping, onKeepers: takeOver }))) return 0
   await requireFreePorts(set)
   if (stopping) return 0
   console.log('Læsel starter ...')

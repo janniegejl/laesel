@@ -134,10 +134,13 @@ function start(root: string, args: string[]) {
   return { child, ended, output: () => output }
 }
 
+// The last line it writes when it has started. The tests look at the lines before it too.
+const isReady = (dev: ReturnType<typeof start>) => dev.output().includes('Stop med Ctrl+C')
+
 async function startDev({ root }: Copy) {
   const dev = start(root, ['scripts/dev.mjs'])
   await Promise.race([
-    waitFor(() => dev.output().includes('Klar:')),
+    waitFor(() => isReady(dev)),
     dev.ended.then(() => {
       const log = join(root, '.emulator-data', 'work', 'emulators.log')
       throw new Error(`dev.mjs stopped: ${dev.output()}${existsSync(log) ? readFileSync(log, 'utf8') : ''}`)
@@ -155,11 +158,12 @@ const documentAt = (port: number) =>
   `http://127.0.0.1:${port}/v1/projects/demo-laesel/databases/(default)/documents/trial/book`
 const asOwner = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }
 
+const titled = (title: string) => JSON.stringify({ fields: { title: { stringValue: title } } })
 const saveTitle = (port: number, title: string) =>
   fetch(documentAt(port), {
     method: 'PATCH',
     headers: asOwner,
-    body: JSON.stringify({ fields: { title: { stringValue: title } } }),
+    body: titled(title),
   })
 
 async function readTitle(port: number) {
@@ -341,10 +345,8 @@ describe.concurrent('with-emulators', () => {
     killOwn(copy, 'keeper.mjs')
     expect(await ended).toBe(1)
     await expectNothingLeft(copy)
-  })
 
-  it('explains that a command does not exist', async () => {
-    const copy = await createCopy()
+    // The next start works, and explains that a command does not exist.
     const { status, stderr } = await run(copy.root, [program, '--only=auth', '--', 'no-such-command'])
     expect([status, stderr]).toEqual([1, expect.stringContaining('Kommandoen no-such-command kunne ikke køre')])
   })
@@ -398,8 +400,51 @@ describe.concurrent('with-emulators', () => {
 })
 
 describe.concurrent('the dev server', () => {
+  /** A test for the copy that picks its database as the app does, and leaves a title in it. */
+  function writeTrialTests({ root, dev, test }: Copy) {
+    cpSync(join(repo, 'vitest.config.ts'), join(root, 'vitest.config.ts'))
+    write(
+      root,
+      'src/data/database.ts',
+      `export const port = import.meta.env.MODE === 'e2e' ? ${test.firestore} : ${dev.firestore}`,
+    )
+    const check = (mode: string, body = '') =>
+      `import { expect, it } from 'vitest'
+      import { port } from '../../src/data/database'
+      it('has its mode', async () => { expect(import.meta.env.MODE).toBe('${mode}'); ${body} })`
+    write(root, 'tests/data/mode.test.ts', check('development'))
+    const save = `expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:${test.firestore}')
+      const address = '${documentAt(0)}'.replace(':0/', ':' + port + '/')
+      const options = { method: 'PATCH', headers: ${JSON.stringify(asOwner)}, body: '${titled('Persuasion')}' }
+      expect((await fetch(address, options)).status).toBe(200)`
+    write(root, 'tests/emulator/database.test.ts', check('e2e', save))
+    return [
+      process.execPath,
+      join('node_modules', 'vitest', 'vitest.mjs'),
+      'run',
+      '--project=unit',
+      '--project=emulator',
+    ]
+  }
+
+  function startKeeper({ root }: Copy, args: string[]) {
+    // Without execArgv it would get Vitest's own options, and then nobody can see that it is a keeper.
+    const keeper = fork(join(root, 'scripts', 'lib', 'keeper.mjs'), args, { cwd: root, silent: true, execArgv: [] })
+    running.push(keeper)
+    return keeper
+  }
+
+  /** Another one that starts beside the first. Gives what it said. */
+  async function startSecondKeeper(copy: Copy) {
+    const keeper = startKeeper(copy, ['dev', 'auth,firestore'])
+    const messages: unknown[] = []
+    keeper.on('message', (message) => messages.push(message))
+    await waitFor(() => keeper.exitCode !== null)
+    return messages
+  }
+
   it(
-    'keeps the data over a normal stop, also while the checks run',
+    'keeps the data over a normal stop, also when the checks run and when the database ends by itself',
     async () => {
       const copy = await createCopy()
       const first = await startDev(copy)
@@ -409,18 +454,29 @@ describe.concurrent('the dev server', () => {
       expect((await fetch(`http://127.0.0.1:${copy.web}/`)).status).toBe(200)
       expect(await signIn(copy.dev.auth)).toBe('Anna')
       await saveTitle(copy.dev.firestore, 'Emma')
-      const checks = [process.execPath, '-e', '']
-      const command = ['scripts/with-emulators.mjs', '--only=auth,firestore', '--', ...checks]
-      expect((await run(copy.root, command)).status).toBe(0)
+      const trial = ['scripts/with-emulators.mjs', '--only=auth,firestore', '--', ...writeTrialTests(copy)]
+      const [checks, messages] = await Promise.all([run(copy.root, trial), startSecondKeeper(copy)])
+      expect(checks.status, `${checks.stdout}${checks.stderr}`).toBe(0)
+      expect(await readTitle(copy.dev.firestore)).toBe('Emma')
+      expect(messages).toEqual([{ notice: expect.stringContaining('i brug') as string }])
       // Anyone may empty a cache, also while the app is open.
       rmSync(join(copy.root, '.cache'), { recursive: true })
       expect(await stopDev(first)).toBe(0)
+      expect(first.output()).not.toContain('ikke gemt')
       await expectNothingLeft(copy)
 
       const second = await startDev(copy)
       expect(await readTitle(copy.dev.firestore)).toBe('Emma')
       expect(await signIn(copy.dev.auth)).toBe('Anna')
-      expect(await stopDev(second)).toBe(0)
+      killOwn(copy, 'cloud-firestore-emulator')
+      expect(await second.ended).toBe(1)
+      expect(second.output()).toContain('Databasen stoppede uventet')
+      expect(second.output()).toContain('Testdata blev ikke gemt')
+      expect(second.output().match(/Vis Claude:/g)).toHaveLength(1)
+      expect(second.output()).not.toMatch(/[{}]|message/)
+      expect(readFileSync(pathIn(second.output(), 'emulators.log'), 'utf8')).toContain('"message"')
+      expect(existsSync(join(copy.root, '.emulator-data', 'current', 'firebase-export-metadata.json'))).toBe(true)
+      await expectNothingLeft(copy)
     },
     PATIENCE,
   )
@@ -449,58 +505,52 @@ describe.concurrent('the dev server', () => {
     PATIENCE,
   )
 
-  it(
-    'keeps the old data and says so when the new cannot be saved',
-    async () => {
-      const copy = await createCopy()
-      await stopDev(await startDev(copy))
-      const saved = join(copy.root, '.emulator-data', 'current', 'firebase-export-metadata.json')
-      expect(existsSync(saved)).toBe(true)
-      const dev = await startDev(copy)
-      killOwn(copy, 'cloud-firestore-emulator')
-      expect(await stopDev(dev)).toBe(1)
-      expect(dev.output()).toContain('Testdata blev ikke gemt')
-      expect(dev.output()).not.toMatch(/[{}]|message/)
-      expect(readFileSync(pathIn(dev.output(), 'emulators.log'), 'utf8')).toContain('"message"')
-      expect(existsSync(saved)).toBe(true)
-      await expectNothingLeft(copy)
-    },
-    PATIENCE,
-  )
+  it('goes to exactly one of two that start at the same moment', async () => {
+    const copy = await createCopy()
+    const both = [1, 2].map(() => startKeeper(copy, ['test', 'auth', process.execPath, '-e', '']))
+    await waitFor(() => both.every(({ exitCode }) => exitCode !== null))
+    expect(new Set(both.map(({ exitCode }) => exitCode))).toEqual(new Set([0, 1]))
+  })
 
-  it(
-    'stops and says so when the database ends by itself',
-    async () => {
-      const copy = await createCopy()
-      const dev = await startDev(copy)
-      killOwn(copy, 'cloud-firestore-emulator')
-      await waitFor(() => dev.child.exitCode !== null)
-      expect(dev.child.exitCode).toBe(1)
-      expect(dev.output()).toContain('Databasen stoppede uventet')
-      await expectNothingLeft(copy)
-    },
-    PATIENCE,
-  )
+  /** Stands in for the keeper, and has already been started by another "npm run dev". */
+  function startStandIn({ root }: Copy, whenStopped: string) {
+    const keeper = join(root, 'scripts', 'lib', 'keeper.mjs')
+    const code = `import { spawn } from 'node:child_process'
+      const [, file, name, only, whenStopped] = process.argv
+      setInterval(() => {}, 1000)
+      process.on('SIGTERM', () => {
+        if (whenStopped === 'another starts') spawn(process.execPath, [file, name, only, ''], { detached: true, stdio: 'ignore' })
+        if (whenStopped !== 'busy') process.exit()
+      })
+      if (process.connected) process.send({ group: process.pid }, () => process.exit())
+      console.log('started')`
+    writeFileSync(keeper, code)
+    return start(root, [keeper, 'dev', 'auth,firestore', whenStopped])
+  }
 
-  it(
-    'is not disturbed by a second keeper',
-    async () => {
-      const copy = await createCopy()
-      const dev = await startDev(copy)
-      await saveTitle(copy.dev.firestore, 'Emma')
-      const keeper = join(copy.root, 'scripts', 'lib', 'keeper.mjs')
-      const second = fork(keeper, ['dev', 'auth,firestore'], { cwd: copy.root, silent: true })
-      running.push(second)
-      const messages: unknown[] = []
-      second.on('message', (message) => messages.push(message))
-      await waitFor(() => second.exitCode !== null)
-      expect(messages).toEqual([{ notice: expect.stringContaining('i brug') as string }])
-      expect(await stopDev(dev)).toBe(0)
-      await stopDev(await startDev(copy))
-      expect(dev.output()).not.toContain('ikke gemt')
-    },
-    PATIENCE,
-  )
+  it('also takes over from one that starts while it waits', async () => {
+    const copy = await createCopy()
+    const other = startStandIn(copy, 'another starts')
+    await waitFor(() => other.output().includes('started'))
+    const dev = start(copy.root, ['scripts/dev.mjs'])
+    expect(await dev.ended).toBe(0)
+    await waitFor(() => isReady(dev))
+    expect(dev.output().match(/Læsel kører allerede/g)).toHaveLength(1)
+    await expectNothingLeft(copy)
+  })
+
+  it('can be stopped while it waits for the one before', async () => {
+    const copy = await createCopy()
+    const other = startStandIn(copy, 'busy')
+    await waitFor(() => other.output().includes('started'))
+    const dev = start(copy.root, ['scripts/dev.mjs'])
+    await waitFor(() => dev.output().includes('Læsel kører allerede'))
+    const asked = Date.now()
+    expect(await stopDev(dev)).toBe(0)
+    expect(Date.now() - asked).toBeLessThan(10_000)
+    expect(other.child.exitCode).toBeNull()
+    other.child.kill('SIGKILL')
+  })
 
   it(
     'can be stopped while it starts',
@@ -509,7 +559,7 @@ describe.concurrent('the dev server', () => {
       const dev = start(copy.root, ['scripts/dev.mjs'])
       await waitFor(() => leftovers(copy).some((line) => line.includes('firebase.js')))
       expect(await stopDev(dev)).toBe(0)
-      expect(dev.output()).not.toContain('Klar:')
+      expect(isReady(dev)).toBe(false)
       await expectNothingLeft(copy)
     },
     PATIENCE,

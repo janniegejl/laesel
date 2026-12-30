@@ -30,7 +30,7 @@ async function start() {
   const { only, command } = readArguments(process.argv.slice(2))
   const set = getSet('test')
   requireTools()
-  await clearEarlierRun(set)
+  if (!(await clearEarlierRun(set, { isStopped: () => stopping }))) return 1
   await requireFreePorts(set)
   if (stopping) return 1
   keeper = startKeeper(set, only, command)

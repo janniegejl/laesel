@@ -46,13 +46,8 @@ const tell = (message) =>
     else done()
   })
 
-/** For the end of a message. The files get their new place before it is shown. */
-function showLogs(detail = '') {
-  if (!existsSync(set.folder)) return ''
-  appendFileSync(log, `\n${detail}\n`)
-  const files = readdirSync(set.folder).filter((file) => file.endsWith('.log'))
-  return ['Vis Claude:', ...files].join(`\n  ${failedFolder}/`)
-}
+/** A problem that the logs say more about. The user is told once where they are, after all problems. */
+class LoggedProblem extends Error {}
 
 /** Starts a program in a group of its own. `ended` never fails, also when the program could not start. */
 function launch(file, args, options) {
@@ -67,9 +62,9 @@ function launch(file, args, options) {
   return program
 }
 
-async function waitForStart(program, isReady, problem) {
+async function waitForStart(program, isReady, createProblem) {
   const isStarted = await waitUntil(async () => stopping || program.hasEnded || (await isReady()), { timeout: 60_000 })
-  if (!stopping && (!isStarted || program.hasEnded)) throw new Error(problem())
+  if (!stopping && (!isStarted || program.hasEnded)) throw createProblem()
 }
 
 let isAlone = false
@@ -80,7 +75,11 @@ let app
 let isDataLoaded = false
 
 async function startEmulators() {
-  const other = (await ownProcesses(set)).keepers.find(({ pid }) => pid !== process.pid)
+  const { keepers, helpers } = await ownProcesses(set)
+  // Of two that start at the same moment the first, with the lowest number, goes on. Numbers start over
+  // now and then, so one that has its emulators running already is never disturbed.
+  const isFirst = ({ pid }) => pid < process.pid || helpers.some(({ parent }) => parent === pid)
+  const other = keepers.find((keeper) => keeper.pid !== process.pid && isFirst(keeper))
   if (other) throw new Error(`Emulatorerne er i brug af en anden kørsel (proces ${other.pid}). Prøv igen bagefter.`)
   if (stopping) return
   isAlone = true
@@ -96,7 +95,7 @@ async function startEmulators() {
   firebase = launch(process.execPath, args, { cwd: set.folder, env, stdio: ['ignore', output, output] })
   // The ports answer before saved logins are read, so this line is the only safe sign.
   const isReady = () => readFileSync(log, 'utf8').includes('All emulators ready!')
-  await waitForStart(firebase, isReady, () => `Emulatorerne kunne ikke starte. ${showLogs()}`)
+  await waitForStart(firebase, isReady, () => new LoggedProblem('Emulatorerne kunne ikke starte.'))
   if (stopping) return
   if (set.data && !saved) await seed(set.ports.auth)
   isDataLoaded = true
@@ -106,7 +105,7 @@ async function startVite() {
   const args = [VITE_PROGRAM, '--port', String(set.web), '--strictPort', '--host', '127.0.0.1', '--logLevel', 'warn']
   app = launch(process.execPath, args, { cwd: projectRoot, stdio: ['ignore', 'inherit', 'inherit'] })
   const isReady = () => isPortTaken(set.web)
-  await waitForStart(app, isReady, () => 'Appen kunne ikke starte. Se fejlen ovenfor.')
+  await waitForStart(app, isReady, () => new Error('Appen kunne ikke starte. Se fejlen ovenfor.'))
 }
 
 /** Java can end alone without Firebase stopping. Three times in a row, as a busy machine can be slow once. */
@@ -133,7 +132,7 @@ async function run() {
     ...(only.includes('firestore') ? [waitForDatabaseEnd().then(() => 'Databasen stoppede uventet.')] : []),
   ])
   if (app.error) throw new Error(`Kommandoen ${file} kunne ikke køre: ${app.error.message}`)
-  if (problem && !stopping) throw new Error(`${problem} ${showLogs()}`)
+  if (problem && !stopping) throw new LoggedProblem(problem)
 }
 
 async function save() {
@@ -149,34 +148,44 @@ async function save() {
   await promoteData(set.data)
 }
 
+async function saveOrExplain() {
+  try {
+    await save()
+  } catch (error) {
+    if (existsSync(set.folder)) appendFileSync(log, `\n${error.stack}\n`)
+    throw new LoggedProblem('Testdata blev ikke gemt. Det, der var gemt før, er der stadig.')
+  }
+}
+
 /** Every step runs, also when one before it failed. */
 const problems = []
-async function attempt(step, explain = (error) => error.message) {
+async function attempt(step) {
   try {
     await step()
   } catch (error) {
-    problems.push(explain(error))
+    problems.push(error)
   }
 }
 
 await attempt(() => Promise.race([run(), stopAsked]))
 stopping = true
 if (app?.child.pid) await attempt(() => stopGroup(app.child.pid))
-if (set.data && isDataLoaded) {
-  const problem = 'Testdata blev ikke gemt. Det, der var gemt før, er der stadig.'
-  await attempt(save, (error) => `${problem} ${showLogs(error.stack)}`)
-}
+if (set.data && isDataLoaded) await attempt(saveOrExplain)
 // Everything worth keeping is saved, and Firebase has no other state, so it is stopped at once.
 if (firebase) {
   firebase.child.kill('SIGKILL')
   await firebase.ended
 }
 await attempt(() => stopOrphans(set))
+const notices = problems.map(({ message }) => message)
 if (problems.length > 0 && isAlone && existsSync(set.folder)) {
   await rm(failedFolder, { recursive: true, force: true })
   await rename(set.folder, failedFolder)
+  const logs = readdirSync(failedFolder).filter((file) => file.endsWith('.log'))
+  const isLogged = problems.some((problem) => problem instanceof LoggedProblem)
+  if (isLogged) notices.push(['Vis Claude:', ...logs].join(`\n  ${failedFolder}/`))
 }
-for (const problem of problems) await tell({ notice: problem })
+for (const notice of notices) await tell({ notice })
 // How Vite ended says nothing about the data.
 const code = set.web ? 0 : (app?.code ?? 1)
 process.exit(problems.length > 0 ? 1 : code)

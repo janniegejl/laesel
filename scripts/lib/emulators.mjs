@@ -146,18 +146,28 @@ export async function stopOrphans(set) {
   if (!isClean) throw new Stop('Emulatorerne fra en tidligere kørsel kunne ikke stoppes. Genstart computeren.')
 }
 
-/** After a sudden stop the keeper is still saving and cleaning up. It is given time to finish. */
-export async function clearEarlierRun(set) {
-  let keeper
+/**
+ * After a sudden stop the keeper is still saving and cleaning up. It is given time to finish.
+ * `onKeepers` gets the keepers each time some are found, as a new one can start meanwhile.
+ * False when `isStopped` ended the wait.
+ */
+export async function clearEarlierRun(set, { isStopped, onKeepers = () => {} }) {
+  let keepers = []
   const isOver = await waitUntil(
     async () => {
-      keeper = (await ownProcesses(set)).keepers[0]
-      return keeper === undefined
+      if (isStopped()) return true
+      keepers = (await ownProcesses(set)).keepers
+      if (keepers.length > 0) onKeepers(keepers)
+      return keepers.length === 0
     },
     { timeout: 60_000 },
   )
-  if (!isOver) throw new Stop(`Emulatorerne er i brug af en anden kørsel (proces ${keeper.pid}). Prøv igen bagefter.`)
+  if (isStopped()) return false
+  if (!isOver) {
+    throw new Stop(`Emulatorerne er i brug af en anden kørsel (proces ${keepers[0].pid}). Prøv igen bagefter.`)
+  }
   await stopOrphans(set)
+  return true
 }
 
 /** Starts keeper.mjs, also with a command. `ended` gives the command's exit code, or 1 after a failure. */
