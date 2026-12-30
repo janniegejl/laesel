@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "sonnet",
+  "env": { "RTK_TELEMETRY_DISABLED": "1" },
+  "enabledMcpjsonServers": ["context7"],
+  "permissions": {
+    "allow": [
+      "Edit(/src/**)",
+      "Edit(/tests/**)",
+      "Edit(/docs/**)",
+      "Edit(/public/**)",
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "Bash(npm ci)",
+      "Bash(npx vitest run *)",
+      "Bash(npx prettier --write *)",
+      "Bash(node scripts/check.mjs *)",
+      "Bash(node scripts/with-emulators.mjs *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git diff-tree *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git switch *)",
+      "Bash(git restore *)",
+      "Bash(git stash *)",
+      "Bash(git fetch)",
+      "Bash(git fetch origin)",
+      "Bash(git fetch origin main)",
+      "Bash(git pull)",
+      "Bash(git pull --ff-only)",
+      "Bash(git pull --ff-only origin main)",
+      "Bash(git merge main)",
+      "Bash(git merge origin/main)",
+      "Bash(git merge --abort)",
+      "Bash(git revert *)",
+      "Bash(git push)",
+      "Bash(git push -u origin HEAD)",
+      "Bash(git push origin HEAD)",
+      "Bash(git push -u origin work/*)",
+      "Bash(git push origin work/*)",
+      "Bash(gh auth status)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh release list *)",
+      "Bash(gh release view *)",
+      "Bash(gh repo view *)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(gh run watch *)",
+      "Bash(.tools/rtk/rtk git status *)",
+      "Bash(.tools/rtk/rtk git log *)",
+      "Bash(.tools/rtk/rtk gh pr list *)",
+      "Bash(.tools/rtk/rtk gh pr view *)",
+      "WebSearch",
+      "WebFetch(domain:vuejs.org)",
+      "WebFetch(domain:*.vuejs.org)",
+      "WebFetch(domain:vite.dev)",
+      "WebFetch(domain:vitest.dev)",
+      "WebFetch(domain:playwright.dev)",
+      "WebFetch(domain:firebase.google.com)",
+      "WebFetch(domain:developer.mozilla.org)",
+      "WebFetch(domain:docs.github.com)",
+      "WebFetch(domain:code.claude.com)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__query-docs"
+    ],
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh release create *)",
+      "Bash(gh release edit *)",
+      "Bash(gh release upload *)",
+      "Bash(gh release delete *)",
+      "Bash(gh workflow run *)",
+      "Bash(git branch -D *)",
+      "Bash(git push origin --delete *)"
+    ],
+    "deny": [
+      "Read(//**/.env*)",
+      "Read(//**/*service-account*.json)",
+      "Read(//**/*-firebase-adminsdk-*.json)",
+      "Read(//**/*.pem)",
+      "Read(//**/*.p12)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.netrc)",
+      "Read(~/.git-credentials)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.config/configstore/**)",
+      "Edit(/.git/**)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push origin main)",
+      "Bash(git push -u origin main)",
+      "Bash(git push --no-verify *)",
+      "Bash(git commit --no-verify *)",
+      "Bash(git config --global *)",
+      "Bash(firebase login *)",
+      "Bash(firebase deploy *)",
+      "Bash(npx firebase login *)",
+      "Bash(npx firebase deploy *)",
+      "Bash(gcloud auth *)",
+      "Bash(gh auth login *)",
+      "Bash(gh auth refresh *)",
+      "Bash(gh auth token *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh secret *)",
+      "Bash(gh variable *)",
+      "mcp__firebase__firebase_login",
+      "mcp__firebase__firebase_logout",
+      "mcp__firebase__firebase_init",
+      "mcp__firebase__firebase_deploy",
+      "mcp__firebase__firebase_create_*",
+      "mcp__firebase__firebase_update_*",
+      "mcp__firebase__firestore_add_*",
+      "mcp__firebase__firestore_create_*",
+      "mcp__firebase__firestore_update_*",
+      "mcp__firebase__firestore_delete_*"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|Monitor|PowerShell|Read|Grep|Glob|Edit|Write|NotebookEdit|mcp__.*firebase.*)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs"],
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/shorten-output.mjs"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/after-edit.mjs"],
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/before-stop.mjs"],
+            "timeout": 30,
+            "statusMessage": "Kontrollerer det seneste ..."
+          }
+        ]
+      }
+    ]
+  }
+}
