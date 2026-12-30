@@ -2,12 +2,14 @@
 defineProps<{
   /** What has happened, and what she can do about it. */
   message: string
+  /** Something went as she wanted, so it does not look like a problem. */
+  isGood?: boolean
 }>()
 </script>
 
 <!-- Stays until it is no longer true, unlike AppToast. The element around it says how it is read aloud. -->
 <template>
-  <div class="page-notice">
+  <div class="page-notice" :class="{ good: isGood }">
     <p>{{ message }}</p>
     <!-- At most one button. -->
     <slot />
@@ -24,6 +26,10 @@ defineProps<{
   border: 1.5px solid var(--error);
   border-radius: var(--radius-card);
   background: var(--card);
+}
+
+.good {
+  border-color: var(--line);
 }
 
 p {

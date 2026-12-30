@@ -10,6 +10,7 @@ import { useSortOrder } from '../../composables/useSortOrder'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { useLibrary } from '../../data/library'
+import { running } from '../../data/running'
 import { toDateText } from '../../logic/dates'
 import { afterSaving, chooseYear, leadOf, shelfView, START } from '../../logic/shelfView'
 import { HOME } from '../../logic/signInPath'
@@ -94,11 +95,10 @@ function keepAndShow(draft: KeptDraft) {
   keep(draft)
   if (router.currentRoute.value.path !== HOME) void router.push(HOME)
 }
-/** The form must know the stored book from the beginning, so it waits for it. */
+const canOpen = ({ bookId }: KeptDraft) => bookId === undefined || loaded.value || findBook(bookId) !== undefined
+/** The form must know the stored book from the beginning, so it waits for it. Nothing can be saved during a deletion. */
 const nextDraft = computed(() =>
-  drafts.value.find(
-    (kept) => kept.uid === uid && (kept.bookId === undefined || loaded.value || findBook(kept.bookId) !== undefined),
-  ),
+  running.value === 'deletion' ? undefined : drafts.value.find((kept) => kept.uid === uid && canOpen(kept)),
 )
 watch(
   nextDraft,

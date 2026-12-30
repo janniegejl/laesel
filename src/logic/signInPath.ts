@@ -1,6 +1,7 @@
 // Which page she comes to: the sign-in page when a page asks for it, and back to the page she wanted afterwards.
 export const HOME = '/'
 export const SIGN_IN = '/sign-in'
+export const ACCOUNT = '/account'
 
 /** Only for reading an address with. No page is ever loaded from it. */
 const HERE = 'https://app.invalid'

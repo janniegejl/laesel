@@ -1,9 +1,10 @@
 import { nextTick, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
+import AccountSettings from './components/pages/AccountSettings.vue'
 import MyBookshelf from './components/pages/MyBookshelf.vue'
 import SignIn from './components/pages/SignIn.vue'
 import { useAuth } from './data/auth'
-import { HOME, redirectFor, SIGN_IN } from './logic/signInPath'
+import { ACCOUNT, HOME, redirectFor, SIGN_IN } from './logic/signInPath'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -18,6 +19,8 @@ export const router = createRouter({
     { path: HOME, component: MyBookshelf },
     // Not loaded when it is needed, as the others can be: she can be signed out without a connection.
     { path: SIGN_IN, name: 'sign-in', component: SignIn, meta: { isPublic: true } },
+    // Not loaded on demand: a tab that was open since before a new release would ask for a file that is gone.
+    { path: ACCOUNT, component: AccountSettings },
     { path: '/:unknown(.*)*', redirect: HOME },
   ],
 })

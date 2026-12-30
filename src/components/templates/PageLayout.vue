@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watchEffect } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, nextTick, useTemplateRef, watch, watchEffect } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { useAccountEnding } from '../../composables/useAccountEnding'
 import { useDelayed } from '../../composables/useDelayed'
 import { useKeptDrafts } from '../../composables/useKeptDrafts'
 import { useSafeExit } from '../../composables/useSafeExit'
 import { useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
+import { running } from '../../data/running'
 import { appVersion, environment } from '../../data/environment'
 import { useLibrary } from '../../data/library'
-import { HOME } from '../../logic/signInPath'
+import { ACCOUNT, HOME } from '../../logic/signInPath'
+import { account } from '../../texts/account'
 import { auth } from '../../texts/auth'
 import { bookshelf } from '../../texts/bookshelf'
 import { errorText } from '../../texts/errorText'
@@ -30,6 +33,8 @@ const props = defineProps<{
   lead?: string
   /** A dialog is open and shows the message itself. */
   hasDialog?: boolean
+  /** What is waited for. Nothing on the page can be used meanwhile. */
+  waiting?: string
 }>()
 /** She has followed a link to the page that is open already, so it starts afresh. */
 const emit = defineEmits<{ restart: [] }>()
@@ -45,6 +50,7 @@ const { drafts } = useKeptDrafts()
 const toast = useToast()
 const exit = useSafeExit({ clearMessage: toast.clear, hasDraft: () => drafts.value.length > 0 })
 const { isWaiting, question } = exit
+const { ending } = useAccountEnding()
 
 const isNotSaved = useDelayed(() => hasUnsavedChanges.value, MS_BEFORE_NOT_SAVED)
 const notices = computed(() => noticesOf(error.value, (id) => books.value.find((book) => book.id === id)?.title))
@@ -69,6 +75,22 @@ function followLink(to: string) {
 }
 const content = useTemplateRef('content')
 
+/** Nothing can be changed on any page while the account is being deleted. */
+const waitingFor = computed(() => (running.value === 'deletion' ? account.deletion.running : props.waiting))
+
+/** The browser takes the keyboard from a page that cannot be used, and does not give it back. */
+let hadFocus: Element | null = null
+watch(
+  () => Boolean(waitingFor.value),
+  async (isLocked) => {
+    if (isLocked) hadFocus = document.activeElement
+    else {
+      await nextTick()
+      if (document.activeElement === document.body && hadFocus instanceof HTMLElement) hadFocus.focus()
+    }
+  },
+)
+
 const footer = useTemplateRef('footer')
 const tell = (problem: unknown) => toast.show(errorText(problem))
 async function stay() {
@@ -82,7 +104,7 @@ async function stay() {
 <template>
   <div class="page-layout">
     <!-- Nothing can be changed after she has asked to leave. -->
-    <div class="page" :inert="isWaiting">
+    <div class="page" :inert="isWaiting || Boolean(waitingFor)">
       <a class="skip" href="#content" @click.prevent="content?.focus()">{{ texts.skipToContent }}</a>
       <p v-if="environment === 'qa'" class="qa">{{ texts.qa(appVersion) }}</p>
       <TopMenu :items="user ? PAGES : []" :lead="lead ?? bookshelf.lead.start" @navigate="followLink">
@@ -95,6 +117,7 @@ async function stay() {
           <span v-if="user && isNotSaved">{{ texts.notSaved }}</span>
         </div>
         <div class="notices" role="status">
+          <PageNotice v-if="!user && ending" :is-good="ending.isCertain" :message="ending.message" />
           <PageNotice v-if="hasOtherDraft" :message="texts.draftWaiting" />
           <PageNotice v-for="{ kind, text } in notices" :key="kind" :message="text">
             <AppButton v-if="kind === 'not-loaded'" variant="ghost" @click="exit.loadAgain().catch(tell)">
@@ -115,8 +138,10 @@ async function stay() {
 
       <footer v-if="user" ref="footer">
         <span>{{ texts.signedInAs(user.email) }}</span>
-        <!-- The link to AccountSettings goes here, and in PAGES above if it is to stand in the menu. -->
-        <AppButton variant="ghost" @click="exit.signOut().catch(tell)">{{ auth.signOut }}</AppButton>
+        <div class="own">
+          <RouterLink :to="ACCOUNT" @click="followLink(ACCOUNT)">{{ account.link }}</RouterLink>
+          <AppButton variant="ghost" @click="exit.signOut().catch(tell)">{{ auth.signOut }}</AppButton>
+        </div>
       </footer>
 
       <AppToast
@@ -128,7 +153,7 @@ async function stay() {
       />
     </div>
     <div class="waiting" role="status">
-      <span v-if="isWaiting">{{ texts.waiting }}</span>
+      <span v-if="isWaiting || waitingFor">{{ waitingFor || texts.waiting }}</span>
     </div>
     <ConfirmDialog
       v-if="question"
@@ -136,6 +161,7 @@ async function stay() {
       :message="isKeeping ? texts.leaving.draftMessage : texts.leaving.message[question]"
       :confirm-label="texts.leaving.confirm[question]"
       :cancel-label="texts.leaving.stay"
+      prominent="cancel"
       @confirm="exit.leave().catch(tell)"
       @cancel="stay"
     />
@@ -241,6 +267,25 @@ footer {
   color: var(--muted);
   font: var(--text-small);
   overflow-wrap: anywhere;
+}
+
+.own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-10) var(--space-20);
+}
+
+.own a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+.own a:hover {
+  color: var(--hover);
 }
 
 .waiting {

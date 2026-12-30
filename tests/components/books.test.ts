@@ -198,6 +198,29 @@ describe('ConfirmDialog', () => {
     expect(dialog.emitted('cancel')).toBeUndefined()
   })
 
+  it('confirms before the click is over, as a browser only opens a window from a click', () => {
+    const { dialog, confirm } = buttons()
+    // A browser tells later that the dialog is closed.
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementationOnce(() => {})
+    confirm.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(dialog.emitted('confirm')).toHaveLength(1)
+  })
+
+  it('makes the cautious choice the prominent one when it is asked to, and starts the keyboard there', () => {
+    const variants = (prominent?: 'confirm' | 'cancel') =>
+      mount(ConfirmDialog, { props: { ...props, ...(prominent && { prominent }) } })
+        .findAll('button')
+        .map((button) => [button.classes('primary'), button.attributes('autofocus') !== undefined])
+    expect(variants()).toEqual([
+      [false, true],
+      [true, false],
+    ])
+    expect(variants('cancel')).toEqual([
+      [true, true],
+      [false, false],
+    ])
+  })
+
   it('cancels with the other button', async () => {
     const { dialog, cancel } = buttons()
     await cancel.trigger('click')

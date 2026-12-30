@@ -26,10 +26,16 @@ const drop = (draft: KeptDraft) => {
   drafts.value = drafts.value.filter((other) => other !== draft)
 }
 
+/** The account is gone, so nobody can come back for them. */
+const dropAllOf = (uid: string) => {
+  drafts.value = drafts.value.filter((draft) => draft.uid !== uid)
+}
+
 export interface KeptDrafts {
   drafts: Readonly<ShallowRef<readonly KeptDraft[]>>
   keep: (draft: KeptDraft) => void
   drop: (draft: KeptDraft) => void
+  dropAllOf: (uid: string) => void
 }
 
-export const useKeptDrafts = (): KeptDrafts => ({ drafts, keep, drop })
+export const useKeptDrafts = (): KeptDrafts => ({ drafts, keep, drop, dropAllOf })

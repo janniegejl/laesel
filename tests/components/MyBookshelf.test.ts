@@ -62,6 +62,7 @@ const { user } = useAuth() as unknown as { user: { value: { uid: string; email: 
 const library = useLibrary() as unknown as {
   all: { value: StoredBook[] }
   loaded: { value: boolean }
+  hasUnsavedChanges: { value: boolean }
   error: { value: LibraryProblem[] | null }
 } & Record<'addBook' | 'updateBook' | 'finishDeleting', ReturnType<typeof vi.fn>>
 const toast = useToast()
@@ -263,5 +264,22 @@ describe('pages', () => {
     await settle()
     expect(router.currentRoute.value.fullPath).toBe('/?fra=mail')
     expect(document.activeElement?.id).toBe('page-title')
+  })
+})
+
+describe('signing out with something that is not saved', () => {
+  it('makes staying the prominent choice, as the other one loses something', async () => {
+    vi.useFakeTimers()
+    try {
+      library.hasUnsavedChanges.value = true
+      await button('Log ud')?.trigger('click')
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(button('Bliv her')?.classes()).toContain('primary')
+      expect(button('Log ud alligevel')?.classes()).toContain('ghost')
+      await button('Bliv her')?.trigger('click')
+    } finally {
+      library.hasUnsavedChanges.value = false
+      vi.useRealTimers()
+    }
   })
 })

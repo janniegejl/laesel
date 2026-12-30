@@ -3,15 +3,23 @@ import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue'
 import AppButton from '../atoms/AppButton.vue'
 
 // Open as long as it is on the page, so show it with v-if and take it away on both events.
-defineProps<{
-  title: string
-  /** One line about what happens. */
-  message: string
-  confirmLabel: string
-  /** The cautious choice, which the keyboard starts on. */
-  cancelLabel: string
-}>()
-/** One of them, once. Escape and a click beside the box cancel. */
+withDefaults(
+  defineProps<{
+    title: string
+    /** One line about what happens. */
+    message: string
+    confirmLabel: string
+    /** The cautious choice, which the keyboard starts on. */
+    cancelLabel: string
+    /** The one that stands out. The cautious one, when the other loses something for good. */
+    prominent?: 'confirm' | 'cancel'
+  }>(),
+  { prominent: 'confirm' },
+)
+/**
+ * One of them, once. Escape and a click beside the box cancel. `confirm` comes while she clicks, so a window can be
+ * opened from it, and the keyboard is then back where it came from.
+ */
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 
 const id = useId()
@@ -22,12 +30,12 @@ const close = () => dialog.value?.close()
 function confirm() {
   isConfirmed = true
   close()
+  emit('confirm')
 }
 
 /** The browser says so afterwards, however it was closed, and has then given the keyboard back to where it came from. */
 function answer() {
-  if (isConfirmed) emit('confirm')
-  else emit('cancel')
+  if (!isConfirmed) emit('cancel')
 }
 
 onMounted(() => dialog.value?.showModal())
@@ -49,8 +57,12 @@ onBeforeUnmount(close)
       <h2 :id="`${id}-title`">{{ title }}</h2>
       <p :id="`${id}-message`">{{ message }}</p>
       <div class="choices">
-        <AppButton variant="ghost" autofocus @click="close">{{ cancelLabel }}</AppButton>
-        <AppButton variant="primary" @click="confirm">{{ confirmLabel }}</AppButton>
+        <AppButton :variant="prominent === 'cancel' ? 'primary' : 'ghost'" autofocus @click="close">{{
+          cancelLabel
+        }}</AppButton>
+        <AppButton :variant="prominent === 'confirm' ? 'primary' : 'ghost'" @click="confirm">{{
+          confirmLabel
+        }}</AppButton>
       </div>
     </div>
   </dialog>
