@@ -243,7 +243,7 @@ describe.concurrent('the pinned tools', () => {
     },
   )
 
-  /** Stands in for osv-scanner and gives a fixed answer. */
+  /** Stands in for osv-scanner and gives a fixed answer, where ROOT is the folder of the project. */
   function createWithAnswer(exitCode: number, answer: unknown) {
     const root = createCheckedProject()
     const { version, platforms } = (
@@ -256,7 +256,7 @@ describe.concurrent('the pinned tools', () => {
     if (!version || !tool) throw new Error('osv-scanner is not in tools.json for this machine')
     rmSync(join(root, '.tools'))
     write(root, '.tools/osv-scanner/.sha256', tool.sha256)
-    write(root, 'answer.json', JSON.stringify(answer))
+    write(root, 'answer.json', JSON.stringify(answer).replaceAll('ROOT', root))
     write(root, `.tools/osv-scanner/${tool.bin}`, `#!/bin/sh\ncat answer.json\nexit ${exitCode}\n`)
     chmodSync(join(root, '.tools', 'osv-scanner', tool.bin), 0o755)
     return root
@@ -265,6 +265,7 @@ describe.concurrent('the pinned tools', () => {
   const hole = (score: string, severity?: string) => ({
     results: [
       {
+        source: { path: 'ROOT/scripts/firebase-tools/package-lock.json', type: 'lockfile' },
         packages: [
           {
             package: { name: 'left', version: '1.0.0' },
@@ -283,9 +284,10 @@ describe.concurrent('the pinned tools', () => {
     ['high by its score only', '7.0', undefined],
     ['of unknown severity', '', undefined],
   ])('is red for a security hole that is %s', async (_, score, severity) => {
-    const { status, messages } = await runSteps(createWithAnswer(1, hole(score, severity)), 'osv-scanner')
+    const { status, messages, step } = await runSteps(createWithAnswer(1, hole(score, severity)), 'osv-scanner')
     expect(status).toBe(1)
     expect(messages).toContain('left 1.0.0: kendt sikkerhedshul GHSA-1')
+    expect(step.findings.map(({ file }) => file)).toEqual(['scripts/firebase-tools/package-lock.json'])
   })
 
   it('tells about a serious hole without stopping a rollback', async () => {
