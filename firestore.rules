@@ -142,7 +142,12 @@ service cloud.firestore {
         && goals.get('currentGoal', 1) >= 1
         && goals.get('currentGoal', 1) <= 10000
         && goals.get('goalsByYear', {}) is map
-        && goals.get('goalsByYear', {}).keys().join(',').matches('([1-9][0-9]{3}(,[1-9][0-9]{3})*)?');
+        && areYears(goals.get('goalsByYear', {}).keys().join(','), goals.get('goalsByYear', {}).size());
+    }
+
+    // Each year takes up four digits and at most one comma, so "2025,2026" as one name is too long.
+    function areYears(joined, count) {
+      return joined.matches('([1-9][0-9]{3}(,[1-9][0-9]{3})*)?') && joined.size() <= count * 5;
     }
 
     // What a copy held that Læsel does not know, as one text.
@@ -174,11 +179,12 @@ service cloud.firestore {
 
     // Rules cannot go through a list either, so the ids are looked at as one text.
     function isListOfIds(ids) {
-      return ids is list && ids.size() <= 500 && (ids.size() == 0 || areIds(ids.join(',')));
+      return ids is list && ids.size() <= 500 && (ids.size() == 0 || areIds(ids.join(','), ids.size()));
     }
 
-    function areIds(joined) {
-      return joined.matches('[A-Za-z0-9_-]{1,80}(,[A-Za-z0-9_-]{1,80})*')
+    function areIds(joined, count) {
+      return joined.split(',').size() == count
+        && joined.matches('[A-Za-z0-9_-]{1,80}(,[A-Za-z0-9_-]{1,80})*')
         && !joined.matches('(.*,)?(lists|__[^,]*__)(,.*)?');
     }
   }

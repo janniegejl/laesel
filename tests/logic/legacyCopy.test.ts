@@ -427,6 +427,39 @@ describe('data that must not be lost', () => {
     })
   })
 
+  it('counts an emoji as two letters, as the database does', () => {
+    const smileys = (length: number) => '😀'.repeat(length / 2)
+    const limits = { title: 500, author: 500, country: 500, publisher: 500, published: 500, isbn: 500, img: 500 }
+    const longLimits = { genre: 500, note: 20_000, review: 20_000, blurb: 20_000, fellows: 20_000 }
+    const fields = Object.entries({ ...limits, ...longLimits })
+    const booksWith = (extra: string) =>
+      fields.map(([name, limit]) => ({ ...plain, id: name, [name]: smileys(limit) + extra }))
+    expect(roundTrip({ books: booksWith('') }).books).toStrictEqual(booksWith(''))
+
+    const unknownField = { ...plain, id: 'extra', extra: smileys(50_000) }
+    const over = read({ books: [...booksWith('x'), unknownField] })
+    expect(over.library.books).toStrictEqual([])
+    expect(over.rejected.map(({ id, reason, field }) => [id, reason, field])).toStrictEqual([
+      ...['title', 'author', 'country', 'publisher', 'published', 'isbn'].map((name) => [name, 'too-large', name]),
+      ['img', 'too-large', 'coverImage'],
+      ['genre', 'too-large', 'genre'],
+      ['note', 'too-large', 'summary'],
+      ...['review', 'blurb'].map((name) => [name, 'too-large', name]),
+      ['fellows', 'too-large', 'companionNotes'],
+      ['extra', 'too-large', 'legacy'],
+    ])
+
+    const ears = [
+      { id: 'e1', book: 'b1', kind: 'note', text: `${smileys(20_000)}x` },
+      { id: 'e2', book: 'b1', kind: 'person', who: `${smileys(500)}x` },
+    ]
+    expect(read({ books: [plain], ears, other: smileys(50_000) }).rejected).toMatchObject([
+      { id: 'e1', reason: 'too-large', field: 'text' },
+      { id: 'e2', reason: 'too-large', field: 'characterName' },
+      { kind: 'extra', reason: 'too-large' },
+    ])
+  })
+
   it('reports records without a usable id, also those that are not records at all', () => {
     const ids = ['', 'a b', 'bøg', '__name__', 'x'.repeat(81), 'lists', undefined, 7]
     const books = [...ids.map((id) => ({ ...plain, id })), null, 'text', []]

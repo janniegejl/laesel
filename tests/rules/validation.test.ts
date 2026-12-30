@@ -57,6 +57,8 @@ async function expectRefused(kind: Kind, changes: Changes) {
 }
 
 const text = (length: number) => 'x'.repeat(length)
+/** One over the limit, though it is far under when each emoji counts as one. */
+const tooManyWithEmoji = (limit: number) => `${'😀'.repeat(limit / 2)}x`
 const ids = (count: number, length = 80) => Array.from({ length: count }, (_, n) => String(n).padStart(length, 'b'))
 const readings = (count: number) => Array.from({ length: count }, () => ({ started: '2019-01-01', finished: '2019' }))
 
@@ -130,7 +132,7 @@ const TEXT_LIMITS = {
   dogEar: { characterName: LIMITS.shortText, text: LIMITS.longText, legacy: LIMITS.legacy },
 }
 
-/** All texts of a book at their limit, made of one letter. Emoji count as two, both here and in the schema. */
+/** All texts of a book at their limit, made of one letter. An emoji counts as two, in the rules and the schemas. */
 const longestTexts = (letter: string) =>
   Object.fromEntries(
     Object.entries(TEXT_LIMITS.book).map(([field, limit]) => [field, letter.repeat(limit / letter.length)]),
@@ -181,6 +183,9 @@ describe('accepts', () => {
   it('a half-known date', () => expectAccepted('book', { started: '2024', finished: '2024-05-06' }))
   it('ids that look like the reserved ones', () => expectAccepted('book', { companionIds: unusualIds }))
   it.each(unusualIds)('a dog-ear for the book %s', (bookId) => expectAccepted('dogEar', { bookId }))
+  it.each(Object.values(LIMITS.goalYear))('a goal for the year %s', (year) =>
+    expectAccepted('goals', { goalsByYear: { [year]: 1 } }),
+  )
   it('the highest goal', () => expectAccepted('goals', { currentGoal: LIMITS.goal.max }))
   it('no goals at all', async () => {
     await expectAllowed(reader.doc('users/reader/settings/goals').set({}))
@@ -220,15 +225,19 @@ describe('refuses a book with', () => {
     ['too many companions', { companionIds: ids(LIMITS.ids + 1, 5) }],
     ['too many excluded companions', { excludedCompanionIds: ids(LIMITS.ids + 1, 5) }],
     ['a companion with a too long id', { companionIds: ['a', text(81)] }],
+    ['two companions in one id', { companionIds: ['a,b'] }],
     ['a companion with a reserved id', { companionIds: ['a', '__b__'] }],
     ['an excluded companion with an empty id', { excludedCompanionIds: [''] }],
     ['an excluded companion called lists', { excludedCompanionIds: ['lists', 'a'] }],
     ['a color by name', { color: 'red' }],
     ['a spine without a stripe', { spineColors: { text: '#ffffff' } }],
-    ['a spine color by name', { spineColors: { text: '#ffffff', stripe: 'red' } }],
+    ['a text on the spine with a color by name', { spineColors: { text: 'red', stripe: '#ffffff' } }],
+    ['a stripe with a color by name', { spineColors: { text: '#ffffff', stripe: 'red' } }],
     ['an unknown part of the spine', { spineColors: { text: '#ffffff', stripe: '#ffffff', x: 1 } }],
     ['a size without a depth', { size: { w: 1, h: 1 } }],
-    ['a negative size', { size: { w: 1, h: -1, d: 1 } }],
+    ['a negative width', { size: { w: -1, h: 1, d: 1 } }],
+    ['a negative height', { size: { w: 1, h: -1, d: 1 } }],
+    ['a negative depth', { size: { w: 1, h: 1, d: -1 } }],
     ['an endless size', { size: { w: 1, h: 1, d: Infinity } }],
     ['an unknown part of the size', { size: { w: 1, h: 1, d: 1, x: 1 } }],
     ['a time before 1970', { addedAt: -1 }],
@@ -237,6 +246,9 @@ describe('refuses a book with', () => {
 
   it.each(Object.entries(TEXT_LIMITS.book))('one letter too much in %s', (field, limit) =>
     expectRefused('book', { genre: 'other', customGenre: 'Krimi', [field]: text(limit + 1) }),
+  )
+  it.each(Object.entries(TEXT_LIMITS.book))('emoji up to the limit and one letter in %s', (field, limit) =>
+    expectRefused('book', { genre: 'other', customGenre: 'Krimi', [field]: tooManyWithEmoji(limit) }),
   )
 })
 
@@ -254,6 +266,9 @@ describe('refuses a dog-ear with', () => {
 
   it.each(Object.entries(TEXT_LIMITS.dogEar))('one letter too much in %s', (field, limit) =>
     expectRefused('dogEar', { [field]: text(limit + 1) }),
+  )
+  it.each(Object.entries(TEXT_LIMITS.dogEar))('emoji up to the limit and one letter in %s', (field, limit) =>
+    expectRefused('dogEar', { [field]: tooManyWithEmoji(limit) }),
   )
 })
 
@@ -275,8 +290,9 @@ describe('refuses settings with', () => {
     ['a goal of nothing', { currentGoal: LIMITS.goal.min - 1 }],
     ['a goal over the limit', { currentGoal: LIMITS.goal.max + 1 }],
     ['half a book as the goal', { currentGoal: 1.5 }],
-    ['a goal for a year before the first', { goalsByYear: { [`0${String(LIMITS.goalYear.min - 1)}`]: 1 } }],
+    ['a goal for a year before the first', { goalsByYear: { [String(LIMITS.goalYear.min - 1).padStart(4, '0')]: 1 } }],
     ['a goal for a year after the last', { goalsByYear: { [LIMITS.goalYear.max + 1]: 1 } }],
+    ['two years in one', { goalsByYear: { '2025,2026': 1 } }],
     ['a goal for something else than a year', { goalsByYear: { 2025: 1, next: 1 } }],
   ])('%s', (_, changes) => expectRefused('goals', changes))
 

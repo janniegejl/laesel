@@ -12,20 +12,29 @@ export const previousReadSchema = z.strictObject({
   started: z.exactOptional(dateSchema),
   finished: z.exactOptional(dateSchema),
 })
-const shortText = z.string().max(LIMITS.shortText)
-const longText = z.string().max(LIMITS.longText)
+/**
+ * Counts as firestore.rules does, where an emoji is two. Zod's own max() counts it as one, so the database
+ * would refuse a text that the app had accepted.
+ */
+const textUpTo = (maximum: number) =>
+  z.string().superRefine((text, context) => {
+    if (text.length > maximum)
+      context.addIssue({ code: 'too_big', origin: 'string', maximum, inclusive: true, input: text })
+  })
+const shortText = textUpTo(LIMITS.shortText)
+const longText = textUpTo(LIMITS.longText)
 const pageCount = z.number().min(0).max(LIMITS.pages)
 const millimetres = z.number().min(0)
 const timestamp = z.number().min(0)
 const ids = z.array(idSchema).max(LIMITS.ids)
 /** What the old app had that this one does not know, as JSON text with the old names. */
-const legacy = z.string().max(LIMITS.legacy)
+const legacy = textUpTo(LIMITS.legacy)
 
 const optional = z.exactOptional
 
 const bookFields = z.strictObject({
   id: idSchema,
-  title: z.string().min(1).max(LIMITS.title),
+  title: textUpTo(LIMITS.title).min(1),
   status: z.enum(['want', 'reading', 'read']),
   author: optional(shortText),
   authorGender: optional(z.enum(['woman', 'man', 'both', ''])),

@@ -17,8 +17,8 @@
 ## Adgangsreglerne til databasen
 
 - **`firestore.rules`** giver kun en bruger adgang til sine egne data og kontrollerer hvert felt, når noget gemmes. `tests/rules/` fejler, hvis felter, grænser eller faste valg ikke passer med `src/logic/`, eller hvis en samling mangler i `USER_COLLECTIONS`.
-- **Det kan reglerne ikke se:** hvad der står inde i `previousReads` (kun at det er en liste på højst 100), værdierne i `goalsByYear` (kun årstallene), og om noget i en liste med id'er er andet end tekst, f.eks. et tal. En bruger kan altså kun gemme mærkelige værdier i sine egne data.
-- **Plads til flere felter:** Firestore evaluerer højst 1.000 udtryk. En bog med alle felter bruger ca. 720 i emulatoren. I emulatoren tælles hver bog for sig, også når 200 gemmes på én gang. Firebases dokumentation siger ikke, om det også gælder i den rigtige database, så det skal prøves i QA.
+- **Det kan reglerne ikke se:** hvad der står inde i `previousReads` (kun at det er en liste på højst 100), værdierne i `goalsByYear` (kun årstallene), og om noget i en liste med id'er er andet end tekst, f.eks. et tal. De to første kan derfor rumme meget lang tekst, op til Firestores grænse på 1 MiB pr. dokument. Der er heller ikke noget loft over antallet af dokumenter. Det gælder kun brugerens egne data.
+- **Plads til flere felter:** Firestore evaluerer højst 1.000 udtryk. En bog med alle felter bruger ca. 730 i emulatoren. I emulatoren tælles hver bog for sig, også når 200 gemmes på én gang. Firebases dokumentation siger ikke, om det også gælder i den rigtige database, så det skal prøves i QA.
 
 ## Spærring ved commit og push
 
