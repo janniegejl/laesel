@@ -12,3 +12,12 @@ export function useSortOrder(): Ref<SortOrder> {
   watch(order, (chosen) => store(KEY, chosen))
   return order
 }
+
+const RAINBOW = 'shelf-rainbow'
+
+/** Whether the shelf is sorted by color, as she left it. The list below is sorted by itself. */
+export function useShelfRainbow(): Ref<boolean> {
+  const isRainbow = ref(readStored(RAINBOW) === '1')
+  watch(isRainbow, (chosen) => store(RAINBOW, chosen ? '1' : null))
+  return isRainbow
+}
