@@ -181,6 +181,30 @@ describe('Min bogreol', () => {
     expect(library.updateBook).toHaveBeenCalledWith('a', { review: 'En lang tanke' })
   })
 
+  it('gives the keyboard to the saved book when the form was opened by Fortryd', async () => {
+    await openBook('a')
+    await fieldOf('Anmeldelse').setValue('En lang tanke')
+    await press('Annullér')
+    ;(document.activeElement as HTMLElement).blur()
+    await press('Fortryd')
+    await press('Gem')
+    expect(document.activeElement?.getAttribute('data-book')).toBe('a')
+  })
+
+  it('does not read a message aloud once more when the dialog that showed it is closed', async () => {
+    const readAloud = () => app.findAll('.app-toast[role=status]').map((one) => one.text())
+    await openBook('a')
+    toast.show('Noget gik galt.')
+    await settle()
+    expect(readAloud()).toContain('Noget gik galt.')
+    await press('Annullér')
+    expect(messages()).toEqual(['Noget gik galt.'])
+    expect(readAloud()).toEqual([''])
+    toast.show('Bogen er opdateret.')
+    await settle()
+    expect(readAloud()).toEqual(['Bogen er opdateret.'])
+  })
+
   it('shows a message in one place only, also when a dialog is open', async () => {
     await openBook('a')
     await fieldOf('Titel').setValue('Noget andet')
@@ -413,6 +437,9 @@ describe('what she is writing', () => {
 })
 
 describe('pages', () => {
+  beforeEach(() => vi.stubGlobal('fetch', () => Promise.resolve(new Response())))
+  afterEach(() => vi.unstubAllGlobals())
+
   it('wait until it is known whether she is signed in', async () => {
     await router.push('/account')
     ready.value = false
@@ -438,6 +465,15 @@ describe('pages', () => {
     expect(isAsking()).toBe(false)
     await fieldOf('Anmeldelse').setValue('En lang tanke')
     expect(isAsking()).toBe(true)
+  })
+
+  it('have the place for problems before the problems, or a screen reader would not read them', async () => {
+    library.error.value = [{ kind: 'not-loaded', collection: 'books' }]
+    user.value = { uid: 'bo', email: 'bo@example.com' }
+    await nextTick()
+    expect(app.get('.notices').text()).toBe('')
+    await settle()
+    expect(app.get('.notices').text()).toContain('Genindlæs siden')
   })
 
   it('load again when she asks for it', async () => {

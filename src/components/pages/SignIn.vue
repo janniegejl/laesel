@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import { useAuth } from '../../data/auth'
+import { AppError } from '../../logic/appError'
 import { auth as authTexts } from '../../texts/auth'
 import { errorText } from '../../texts/errorText'
 import { signIn as texts } from '../../texts/signIn'
@@ -19,24 +20,43 @@ const error = ref('')
 const isResetSent = ref(false)
 const isBusy = ref(false)
 
+const emailField = useTemplateRef('emailField')
+const passcodeField = useTemplateRef('passcodeField')
+/** What a screen reader has to be told, as the page changes around the keyboard. */
+const told = ref('')
+
 function change(to: Mode) {
   mode.value = to
   error.value = ''
   isResetSent.value = false
+  told.value = texts.title[to]
+  // The button she used is gone.
+  emailField.value?.focus()
+}
+
+/** The buttons could not be used meanwhile, so the keyboard has lost its place. */
+async function giveBackKeyboard(before: Element | null, problem: unknown) {
+  await nextTick()
+  if (problem instanceof AppError && problem.code === 'wrong-credentials') passcodeField.value?.focus()
+  else if (before instanceof HTMLElement) before.focus()
 }
 
 /** Calls `work` at once: a browser only lets Google open its window straight from the click. */
 async function attempt(work: () => Promise<void>) {
   if (isBusy.value) return
+  const before = document.activeElement
   isBusy.value = true
   error.value = ''
   isResetSent.value = false
+  told.value = texts.busy[mode.value]
   try {
     await work()
   } catch (problem) {
     error.value = errorText(problem)
+    void giveBackKeyboard(before, problem)
   } finally {
     isBusy.value = false
+    told.value = ''
   }
 }
 
@@ -53,11 +73,20 @@ const WORK: Readonly<Record<Mode, () => Promise<void>>> = {
 <template>
   <PageLayout :title="texts.title[mode]">
     <div class="sign-in">
+      <p class="read-aloud" role="status">{{ told }}</p>
       <p v-if="mode === 'reset'" class="help">{{ texts.resetHelp }}</p>
       <form novalidate @submit.prevent="attempt(WORK[mode])">
-        <TextField v-model="email" :label="authTexts.email" type="email" name="email" autocomplete="username" />
+        <TextField
+          ref="emailField"
+          v-model="email"
+          :label="authTexts.email"
+          type="email"
+          name="email"
+          autocomplete="username"
+        />
         <TextField
           v-if="mode !== 'reset'"
+          ref="passcodeField"
           v-model="passcode"
           :label="authTexts.passcode"
           type="password"
@@ -72,7 +101,8 @@ const WORK: Readonly<Record<Mode, () => Promise<void>>> = {
           <p v-if="isResetSent">{{ authTexts.resetSent }}</p>
         </div>
         <AppButton variant="primary" type="submit" :disabled="isBusy">
-          {{ mode === 'reset' ? texts.sendReset : texts.title[mode] }}
+          <template v-if="isBusy">{{ texts.busy[mode] }}</template>
+          <template v-else>{{ mode === 'reset' ? texts.sendReset : texts.title[mode] }}</template>
         </AppButton>
       </form>
 
@@ -109,6 +139,15 @@ form {
 
 p {
   margin: 0;
+}
+
+.read-aloud {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .help,

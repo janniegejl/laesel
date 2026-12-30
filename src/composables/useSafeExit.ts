@@ -6,6 +6,7 @@
 import { computed, ref, watch, type ComputedRef } from 'vue'
 import { useAuth } from '../data/auth'
 import { useLibrary } from '../data/library'
+import { AppError } from '../logic/appError'
 import { HOME } from '../logic/signInPath'
 
 type Purpose = 'sign-out' | 'reload'
@@ -13,6 +14,7 @@ type Step = 'none' | 'waiting' | 'asking' | 'leaving'
 
 /** With a connection it takes a moment. */
 const MS_TO_SAVE = 5000
+const MS_TO_ANSWER = 3000
 
 const step = ref<Step>('none')
 const purpose = ref<Purpose>('sign-out')
@@ -39,10 +41,27 @@ function waitFor(isDone: () => boolean): Promise<boolean> {
   })
 }
 
+/** Without a connection the browser would show its own error page, and the app would be gone. */
+async function isReachable(): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const noAnswer = new Promise<boolean>((done) => {
+    timer = setTimeout(() => {
+      done(false)
+    }, MS_TO_ANSWER)
+  })
+  const answer = fetch(HOME, { method: 'HEAD', cache: 'no-store' }).then(
+    () => true,
+    () => false,
+  )
+  const isAnswered = await Promise.race([answer, noAnswer])
+  clearTimeout(timer)
+  return isAnswered
+}
+
 export interface SafeExit {
   /**
    * Waits for what is not saved, signs out and loads the page again, unless the page keeps something for another user.
-   * Throws an AppError if it cannot sign out.
+   * Without a connection the page is not loaded again either. Throws an AppError if it cannot sign out.
    */
   signOut: () => Promise<void>
   /** Waits in the same way. Also for AccountSettings, when an account has been deleted. */
@@ -83,15 +102,28 @@ export function useSafeExit(given: {
   }
 
   async function leave() {
-    if (purpose.value === 'sign-out' && !user.value) {
+    const uid = user.value?.uid
+    const isSignedOut = () => user.value?.uid !== uid || (purpose.value === 'sign-out' && !uid)
+    step.value = 'waiting'
+    const canLoad = isSignedOut() || (await isReachable())
+    if (isSignedOut()) {
       stay()
       return
     }
-    step.value = 'leaving'
     if (purpose.value === 'reload') {
+      if (!canLoad) {
+        stay()
+        throw new AppError('offline')
+      }
+      step.value = 'leaving'
       location.reload()
       return
     }
+    if (!canLoad) {
+      await signOutHere()
+      return
+    }
+    step.value = 'leaving'
     try {
       await signOut()
     } catch (error) {

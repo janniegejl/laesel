@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch, watchEffect } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAccountEnding } from '../../composables/useAccountEnding'
 import { useDelayed } from '../../composables/useDelayed'
@@ -103,6 +103,24 @@ watch(
   },
 )
 
+/** The message that the open dialog has shown. It is not to be read aloud again when the dialog is closed. */
+const toldId = ref(0)
+watch(
+  toast.messageId,
+  (id) => {
+    if (props.hasDialog) toldId.value = id
+  },
+  // When it is known whether the dialog is still open.
+  { flush: 'post' },
+)
+const isTold = computed(() => toast.messageId.value === toldId.value)
+/** A screen reader only reads what comes in a place it already knows. */
+const isReady = ref(false)
+onMounted(async () => {
+  await nextTick()
+  isReady.value = true
+})
+
 const footer = useTemplateRef('footer')
 const tell = (problem: unknown) => toast.show(errorText(problem))
 async function stay() {
@@ -129,15 +147,17 @@ async function stay() {
           <span v-if="user && isNotSaved">{{ texts.notSaved }}</span>
         </div>
         <div class="notices" role="status">
-          <PageNotice v-if="!user && ending" :is-good="ending.isCertain" :message="ending.message">
-            <AppButton variant="ghost" @click="closeEnding">{{ account.deletion.closeEnding }}</AppButton>
-          </PageNotice>
-          <PageNotice v-if="hasOtherDraft" :message="texts.draftWaiting" />
-          <PageNotice v-for="{ kind, text } in notices" :key="kind" :message="text">
-            <AppButton v-if="kind === 'not-loaded'" variant="ghost" @click="exit.loadAgain().catch(tell)">
-              {{ texts.loadAgain }}
-            </AppButton>
-          </PageNotice>
+          <template v-if="isReady">
+            <PageNotice v-if="!user && ending" :is-good="ending.isCertain" :message="ending.message">
+              <AppButton variant="ghost" @click="closeEnding">{{ account.deletion.closeEnding }}</AppButton>
+            </PageNotice>
+            <PageNotice v-if="hasOtherDraft" :message="texts.draftWaiting" />
+            <PageNotice v-for="{ kind, text } in notices" :key="kind" :message="text">
+              <AppButton v-if="kind === 'not-loaded'" variant="ghost" @click="exit.loadAgain().catch(tell)">
+                {{ texts.loadAgain }}
+              </AppButton>
+            </PageNotice>
+          </template>
         </div>
         <PageTitle
           id="page-title"
@@ -159,7 +179,16 @@ async function stay() {
       </footer>
 
       <AppToast
-        :message="hasDialog ? '' : toast.message.value"
+        :message="hasDialog || isTold ? '' : toast.message.value"
+        :message-id="toast.messageId.value"
+        :can-undo="toast.canUndo.value"
+        @undo="toast.undo"
+        @hold="toast.hold"
+      />
+      <AppToast
+        v-if="!hasDialog && isTold"
+        is-told
+        :message="toast.message.value"
         :message-id="toast.messageId.value"
         :can-undo="toast.canUndo.value"
         @undo="toast.undo"

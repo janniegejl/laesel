@@ -77,7 +77,12 @@ const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
   show: toast.show,
   keep,
   offer: offerBack,
-  onSaved: (book) => (choice.value = afterSaving(choice.value, book)),
+  onSaved: async (book) => {
+    choice.value = afterSaving(choice.value, book)
+    await nextTick()
+    // The form was opened by Fortryd, which is gone.
+    if (document.activeElement === document.body) await focusBook(book.id)
+  },
 })
 const openedBook = computed(() => findBook(openForm.value?.bookId))
 const dogEarCount = computed(() => dogEars.value.filter(({ bookId }) => bookId === openForm.value?.bookId).length)

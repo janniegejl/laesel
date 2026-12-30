@@ -38,10 +38,13 @@ const { user } = (await import('../../src/data/auth')) as unknown as { user: { v
 const { useSafeExit } = await import('../../src/composables/useSafeExit')
 
 let hasDraft = false
+let isOnline = true
 const exit = useSafeExit({ clearMessage: () => log.push('clear message'), hasDraft: () => hasDraft })
 
 beforeEach(() => {
   vi.useFakeTimers()
+  isOnline = true
+  vi.stubGlobal('fetch', () => (isOnline ? Promise.resolve(new Response()) : Promise.reject(new TypeError('offline'))))
   vi.stubGlobal('location', { assign: (to: string) => log.push(`load ${to}`), reload: () => log.push('reload') })
   log.length = 0
   state.finish = () => {}
@@ -90,6 +93,26 @@ describe('signing out', () => {
     expect(log.slice(-2)).toEqual(['sign out', 'load /'])
     // The browser must not ask her once more.
     expect(exit.isLeaving.value).toBe(true)
+  })
+
+  it('never goes to the error page of the browser without a connection, and stays in the app instead', async () => {
+    unsaved.value = true
+    isOnline = false
+    void exit.signOut()
+    await pass(60_000)
+    void exit.leave()
+    await pass(5000)
+    expect(log.slice(-1)).toEqual(['sign out'])
+    // App.vue shows the sign-in page.
+    expect(exit.isLeaving.value).toBe(false)
+    expect(exit.question.value).toBeNull()
+  })
+
+  it('does not wait for ever for an answer about the connection', async () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}))
+    void exit.signOut()
+    await pass(5000)
+    expect(log.slice(-1)).toEqual(['sign out'])
   })
 
   it('asks when a deletion could not be sent', async () => {
@@ -164,6 +187,13 @@ describe('signing out', () => {
 })
 
 describe('loading the page again', () => {
+  it('is not done without a connection, as nothing would come', async () => {
+    isOnline = false
+    await expect(exit.loadAgain()).rejects.toThrow('offline')
+    expect(log).not.toContain('reload')
+    expect(exit.isLeaving.value).toBe(false)
+  })
+
   it('is as careful, and she stays signed in', async () => {
     await exit.loadAgain()
     expect(log).toEqual(['clear message', 'finish deletes', 'reload'])

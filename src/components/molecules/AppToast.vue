@@ -11,6 +11,8 @@ const props = defineProps<{
   messageId?: number
   /** Shows the button that takes back what was done. */
   canUndo?: boolean
+  /** It has been read aloud in another place, so it is only shown here. */
+  isTold?: boolean
 }>()
 const emit = defineEmits<{
   undo: []
@@ -64,7 +66,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-toast" role="status">
+  <div class="app-toast" :role="isTold ? undefined : 'status'">
     <div
       v-if="message"
       ref="box"

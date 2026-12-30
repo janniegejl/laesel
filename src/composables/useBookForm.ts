@@ -58,7 +58,7 @@ export function useBookForm(given: {
   keep: (draft: Draft) => void
   /** Offers her to go on with it, after she has left the form. */
   offer: (draft: Draft) => void
-  onSaved: (book: StoredBook) => void
+  onSaved: (book: StoredBook) => unknown
 }): UseBookForm {
   const { books, addBook, updateBook } = useLibrary()
   const openForm = shallowRef<OpenForm>()

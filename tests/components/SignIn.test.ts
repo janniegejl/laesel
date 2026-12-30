@@ -2,8 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AppError } from '../../src/logic/appError'
 import { errors } from '../../src/texts/errors'
+import { signIn as texts } from '../../src/texts/signIn'
 
-const { auth } = vi.hoisted(() => ({ auth: { signUp: vi.fn(), signInWithGoogle: vi.fn() } }))
+const { auth } = vi.hoisted(() => ({ auth: { signIn: vi.fn(), signUp: vi.fn(), signInWithGoogle: vi.fn() } }))
 vi.mock('../../src/data/environment', () => ({ environment: 'qa', appVersion: '1.2.3' }))
 vi.mock('../../src/data/auth', async () => {
   const { ref } = await import('vue')
@@ -48,5 +49,36 @@ it('says when Læsel is not open for new users, and can be used again', async ()
 it('shows which copy of the app this is, when it is only for trying things out', () => {
   const page = show()
   expect(page.text()).toContain('QA · 1.2.3')
+  page.unmount()
+})
+
+const focused = () => document.activeElement?.getAttribute('name')
+
+it('goes on from the first field when she chooses to become a user, and tells where she is', async () => {
+  const page = mount(SignIn, { attachTo: document.body, global: { plugins: [router] } })
+  await buttonOf(page, 'Opret bruger').trigger('click')
+  expect(focused()).toBe('email')
+  const told = () => page.findAll('[role=status]').map((one) => one.text())
+  expect(told()).toContain('Opret bruger')
+  await buttonOf(page, 'Log ind').trigger('click')
+  expect(told()).toContain('Log ind')
+  page.unmount()
+})
+
+it('says that it is signing in, and goes back to the field when the password was wrong', async () => {
+  let refuse: (error: AppError) => void = () => {}
+  auth.signIn.mockReturnValue(
+    new Promise((_, reject) => {
+      refuse = reject
+    }),
+  )
+  const page = mount(SignIn, { attachTo: document.body, global: { plugins: [router] } })
+  await page.get('form').trigger('submit')
+  expect(page.get('[type=submit]').text()).toBe(texts.busy['sign-in'])
+  refuse(new AppError('wrong-credentials'))
+  await flushPromises()
+  expect(page.get('[role=alert]').text()).toBe(errors['wrong-credentials'])
+  expect(focused()).toBe('password')
+  expect(page.get('[type=submit]').text()).toBe('Log ind')
   page.unmount()
 })
