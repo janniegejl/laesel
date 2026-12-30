@@ -12,6 +12,9 @@ export default defineConfig({
   workers: 2,
   forbidOnly: true,
   retries: 0,
+  // The first question to a new database emulator takes 4 s on a busy Mac.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   use: { baseURL: `http://127.0.0.1:${hosting}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
 })

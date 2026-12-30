@@ -23,11 +23,23 @@ interface Settings {
 const { hosting } = JSON.parse(readFileSync('firebase.test.json', 'utf8')) as Settings
 const POLICY = hosting.headers[0]?.headers.find(({ key }) => key === 'Content-Security-Policy')?.value
 
+/**
+ * Firebase asks for this one image, with a new number each time, when it has lost its connection. The headers refuse
+ * it, as they should, and nobody needs the answer. Everything around the address must also be as expected.
+ */
+const LOST_CONNECTION = String.raw`https://www\.google\.com/images/cleardot\.gif(\?zx=[a-z0-9]+)?`
+const REFUSED_IMAGE = new RegExp(`^img-src refused ${LOST_CONNECTION} \\(`)
+const SAID_OF_IMAGE = new RegExp(
+  `^Loading the image '${LOST_CONNECTION}' violates the following Content Security Policy `,
+)
+
 const REPORT = 'reportRefusedByHeaders'
 
 /** The events also tell about code that hides the error, which may never reach the console. */
 async function listenForRefusals(context: BrowserContext, refused: string[]) {
-  await context.exposeBinding(REPORT, (_, refusal: string) => refused.push(refusal))
+  await context.exposeBinding(REPORT, (_, refusal: string) => {
+    if (!REFUSED_IMAGE.test(refusal)) refused.push(refusal)
+  })
   await context.addInitScript((name) => {
     const report = (window as unknown as Record<string, (refusal: string) => void>)[name]
     // Not on document: a new window gets another one when its page arrives.
@@ -65,7 +77,8 @@ export const test = base.extend<Fixtures>({
       await listenForRefusals(context, refused)
       listenForOpenPages(context, baseURL ?? '', open)
       context.on('console', (message) => {
-        if (message.type() === 'error') errors.push(`${message.text()} (${message.location().url})`)
+        if (message.type() === 'error' && !SAID_OF_IMAGE.test(message.text()))
+          errors.push(`${message.text()} (${message.location().url})`)
       })
       context.on('weberror', (error) => errors.push(String(error.error())))
 

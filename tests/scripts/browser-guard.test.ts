@@ -11,10 +11,19 @@ import { createProject, link, removeProjects, repo, run } from './project'
 const script = (code: string) => `<script src="/${encodeURIComponent(code)}.js"></script>`
 const HIDDEN_REFUSAL = "try { new Function('') } catch {}"
 
+const image = (address: string) => `<img src="${address}" />`
+/** What Firebase asks for when it has lost its connection, with a new number each time. */
+const LOST_CONNECTION = 'https://www.google.com/images/cleardot.gif'
+
 const PAGES: Record<string, string> = {
   '/calm': '',
   '/inline': '<script>window.x = 1</script>',
   '/hidden': script(HIDDEN_REFUSAL),
+  '/lost': image(`${LOST_CONNECTION}?zx=1a2b3c`) + image(LOST_CONNECTION),
+  '/other-image': image('https://www.google.com/images/other.gif'),
+  '/other-place': image('https://example.com/images/cleardot.gif'),
+  '/more-said': image(`${LOST_CONNECTION}?title=secret`),
+  '/not-image': `<script src="${LOST_CONNECTION}"></script>`,
   '/console': script("console.error('said aloud')"),
   '/rejection': script("Promise.reject(new Error('nobody caught it'))"),
 }
@@ -35,6 +44,10 @@ const TRIALS = {
   hidden: open('/hidden'),
   console: open('/console'),
   rejection: open('/rejection'),
+  'other image': open('/other-image'),
+  'other place': open('/other-place'),
+  'more said': open('/more-said'),
+  'not an image': open('/not-image'),
   popup: `${open('/calm')}\n${openPopup('/hidden')}`,
   // The tab is busy for a moment, so its error only counts when that very tab is waited for.
   'second tab': `${open('/calm')}
@@ -53,6 +66,7 @@ const TRIALS = {
   empty: `expectConsoleError('')\n${open('/console')}`,
   short: `expectConsoleError(' aloud  ')\n${open('/console')}`,
   'calm page': open('/calm'),
+  'calm lost connection': open('/lost'),
   'calm expected': `expectConsoleError('said aloud')\n${open('/console')}`,
   'calm leaving': `${open('/calm')}\nawait page.evaluate(() => { setTimeout(() => { location.href = '/calm?2' }) })`,
   'calm closing': `${open('/calm')}\n${openPopup('/calm')}\nawait popup.evaluate(() => { setTimeout(() => window.close()) })`,
@@ -127,6 +141,13 @@ it('fails when the headers refuse something, also when the code hides it or it i
   expect(because('inline')).toContain('script-src-elem refused inline')
   expect(because('hidden')).toContain('script-src refused eval')
   expect(because('popup')).toContain('script-src refused eval')
+})
+
+it('is only calm about the one image that Firebase asks for', () => {
+  expect(because('other image')).toContain('img-src refused https://www.google.com/images/other.gif')
+  expect(because('other place')).toContain('img-src refused https://example.com/images/cleardot.gif')
+  expect(because('more said')).toContain('cleardot.gif?title=secret')
+  expect(because('not an image')).toContain('script-src-elem refused https://www.google.com/images/cleardot.gif')
 })
 
 it('fails on an error in the console, and on one that nobody caught', () => {
