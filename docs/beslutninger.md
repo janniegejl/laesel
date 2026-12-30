@@ -106,7 +106,7 @@ Mere om kontrollerne og målingerne står i [kontroller.md](kontroller.md).
 - En anden åben fane eller enhed kan skrive i op til en time, efter at kontoen er slettet.
 - Der er intet loft over, hvor mange dokumenter én bruger kan have.
 - Får browseren aldrig hentet appens script, bliver startteksten stående uden en knap.
-- GitHub sletter kørsler efter 90 dage. En tilbagerulning til en ældre version kan derfor ikke se, om den har været i QA. Den får lov alligevel, og kørslen siger det. En ny release må højst være knap tre måneder gammel, når den udgives.
+- GitHub sletter kørsler efter 90 dage. En tilbagerulning til en ældre version kan derfor ikke se, om den har været i QA og ude hos brugerne. Den får lov alligevel, hvis den blev udgivet, mens kørslen i QA stadig kunne ses, og kørslen siger det. En gammel release, der blev afvist, kan altså også slippe igennem. Derfor ser den, der godkender, efter, at versionen har været ude. En ny release må højst være knap tre måneder gammel, når den udgives.
 - Efter en tilbagerulning kan en version med et kendt sikkerhedshul i en pakke være ude, til den næste release kommer. Kørslen fortæller om hullet, men stopper ikke, for ellers kunne man ikke komme væk fra en version, der er værre.
 - En release, der venter på godkendelse, kan holde på pladsen, så en tilbagerulning må vente. Afvis den først. Godkend aldrig en ældre release, der stadig venter, når en nyere er ude: så kommer den gamle tilbage.
 - Den, der må ændre workflows på en branch, kan få GitHub til at sætte et grønt mærke på et hvilket som helst commit. Det kan Lars og Jannie selv, men ikke Claudes nøgle. Vi har ikke fundet en lås mod det til en almindelig konto.

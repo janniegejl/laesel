@@ -122,13 +122,74 @@ describe('verify-version', () => {
     await expect(verify({}, inQa(run, job))).rejects.toThrow('ikke været i QA')
   })
 
-  // GitHub deletes its runs after 90 days, and an older release may be the last one that worked.
-  it('lets a rollback through when the run in QA is so old that GitHub has deleted it', async () => {
-    const later = (days: number) => ({ isRollback: true, now: Date.now() + days * 86_400_000 })
-    await expect(verify(later(100), published)).resolves.toBeUndefined()
-    await expect(verify(later(10), published)).rejects.toThrow('ikke været i QA')
-    await expect(verify(later(100), inQa({}, { conclusion: 'failure' }))).rejects.toThrow('ikke været i QA')
-    await expect(verify({ ...later(100), isRollback: false }, published)).rejects.toThrow('ikke været i QA')
+  describe('a rollback in production', () => {
+    const day = 86_400_000
+    const now = Date.now()
+    /** The release came so many days after the commit, which is from now. */
+    const releasedAfter = (days: number): Answers => ({
+      'GET /releases/tags/v2026.1': { published_at: new Date(now + days * day).toISOString() },
+    })
+    /** GitHub where the release has reached the users, with something changed. */
+    const wasOut = (run: object = {}, step: object = {}): Answers => ({
+      'GET /actions/workflows/production.yml/runs': {
+        workflow_runs: [{ id: 6, head_sha: onMain, head_branch: 'v2026.1', event: 'release', ...run }],
+      },
+      'GET /actions/runs/6/jobs': {
+        jobs: [
+          {
+            name: 'Produktion / Udgiv',
+            conclusion: 'success',
+            steps: [{ name: 'Se efter på adressen', conclusion: 'success', ...step }],
+          },
+        ],
+      },
+    })
+    const rollBack = (daysLater: number, ...answers: Answers[]) =>
+      verify({ isRollback: true, now: now + daysLater * day }, Object.assign({}, ...answers) as Answers)
+
+    it('accepts a version that has been in QA and with the users', async () => {
+      await expect(rollBack(10, inQa(), wasOut(), releasedAfter(1))).resolves.toBeUndefined()
+    })
+
+    it.each<[string, object, object]>([
+      ['was rejected or failed', {}, { conclusion: 'failure' }],
+      ['published nothing, since Firebase was not set up', {}, { conclusion: 'skipped' }],
+      ['was of another version', { head_branch: 'v2026.2' }, {}],
+      ['was of another commit', { head_sha: 'b'.repeat(40) }, {}],
+    ])('refuses a version whose run %s', async (_, run, step) => {
+      await expect(rollBack(10, inQa(), wasOut(run, step), releasedAfter(1))).rejects.toThrow('ikke været ude')
+    })
+
+    // GitHub deletes its runs after 90 days, and an older release may be the last one that worked.
+    it('accepts missing runs only when they are so old that GitHub has deleted them', async () => {
+      await expect(rollBack(100, releasedAfter(1))).resolves.toBeUndefined()
+      await expect(rollBack(10, wasOut(), releasedAfter(1))).rejects.toThrow('ikke været i QA')
+      await expect(rollBack(10, inQa(), releasedAfter(1))).rejects.toThrow('ikke været ude')
+      await expect(rollBack(100, inQa({}, { conclusion: 'failure' }), releasedAfter(1))).rejects.toThrow('i QA')
+      await expect(rollBack(100, wasOut({}, { conclusion: 'failure' }), releasedAfter(1))).rejects.toThrow('ude')
+    })
+
+    it('counts the age of the run in production from the release, not from the commit', async () => {
+      await expect(rollBack(100, releasedAfter(80))).rejects.toThrow('ikke været ude')
+      await expect(rollBack(100, wasOut(), releasedAfter(80))).resolves.toBeUndefined()
+    })
+
+    // It was released when nobody could see any longer whether it had been in QA.
+    it('refuses a release that came long after its commit', async () => {
+      await expect(rollBack(200, releasedAfter(90))).rejects.toThrow('ikke været i QA')
+      await expect(rollBack(200, published)).rejects.toThrow('ikke været i QA')
+    })
+  })
+
+  it('makes no exception for age when the version is not put back', async () => {
+    const old = { now: Date.now() + 100 * 86_400_000 }
+    await expect(verify(old, published)).rejects.toThrow('ikke været i QA')
+  })
+
+  it('knows the names of the job and the step that see the version with the users', () => {
+    expect([jobOf('production', 'deploy').name, jobOf('deploy', 'deploy').name]).toEqual(['Produktion', 'Udgiv'])
+    const last = jobOf('deploy', 'deploy').steps?.at(-1)
+    expect(last).toMatchObject({ name: 'Se efter på adressen', run: 'node scripts/deploy/verify-live.mjs' })
   })
 
   it('refuses production when QA has never run', async () => {
