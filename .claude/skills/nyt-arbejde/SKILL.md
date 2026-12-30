@@ -22,10 +22,14 @@ A page, a section, a new look, or more than one good way: the skill `designer`. 
 ## Build it in
 
 1. **Find the pieces:** `npm run map`, and then only the files that matter. Is it planned in `docs/flytteplan.md`? Use the names and components from there.
-2. **Tell her before the first edit** if it needs AI, a new service, a new package or a protected file. A new field that is saved always touches `firestore.rules`: Lars must say yes before QA, and she will be asked whether you may edit the file, so tell her to press allow. Ask one question if the answer changes the result.
+2. **Write her a message before the first edit** if it needs AI, a new service, a new package or a protected file. She works on while you build, so the end is too late. A new field that is saved always touches `firestore.rules`:
+
+   > Det kan vi godt. Lars skal sige ja, før det kan komme i QA, for det ændrer, hvad databasen tager imod. Bliver du spurgt om `firestore.rules`, så tryk tillad.
+
+   Ask one question if the answer changes the result.
 3. **Show it before the rest is built.**
    - A chosen sketch: build it from real components so that it looks like the sketch, and put the texts in `src/texts/`. Say what had to differ.
-   - One field or button: put it on the page, without tests. A new field goes in the form first, and you go on with saving it while she looks. Say so, or she thinks that it is broken: "Du kan se feltet nu, men det, du skriver, bliver ikke gemt endnu. Det laver jeg imens." Tell her when it does.
+   - One field or button: put it on the page, without tests. A new field goes in the form first. **Then stop editing for a moment, and write to her,** or she thinks that it is broken: "Du kan se feltet nu, men det, du skriver, bliver ikke gemt endnu. Det laver jeg imens." Tell her when it does.
    - A new kind of thing to save: look into it as in the skill `arkitekt` first, but ask her only if the ways differ for her.
 4. **Build the rest.** Now come the tests: for logic, data and forms, written first and seen to fail. Save the sketches of this subject one last time, and then remove them. They can still be found in Git.
 5. **See that it works,** as in verification, and save it.

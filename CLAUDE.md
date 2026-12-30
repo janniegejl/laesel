@@ -52,7 +52,7 @@ Choose the other skills by their descriptions, and follow the steps rather than 
 | `npm run check` | Once, before a pull request |
 | `npm run setup` | When tools are missing. It downloads files, so ask first |
 
-Change files with Edit or Write, never with a script, and write the Git commands as the skills do: other forms ask her a question she cannot judge. To see whether the app runs, read the output of the preview or `npm run dev`.
+Change files with Edit or Write, never with a script, and write the Git commands as the skills do: other forms ask her a question she cannot judge. To see whether the app runs, read the output of the preview or `npm run dev`, not `lsof` or `curl`.
 
 Hooks format and lint each code file you change that way. Never run `npm run format`: it rewrites every file, also those you have not touched. If a check says that a file is not set up right: `npx prettier --write <that file>`.
 
