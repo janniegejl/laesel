@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import type { BookIcon } from '../../logic/bookIcons'
 import { formatDate, yearOf } from '../../logic/dates'
 import type { Reading } from '../../logic/years'
 import { bookshelf as texts } from '../../texts/bookshelf'
 import BookCover from '../molecules/BookCover.vue'
+import BookIcons from '../molecules/BookIcons.vue'
 
 const props = defineProps<{
   title: string
@@ -13,6 +15,8 @@ const props = defineProps<{
   groupByYear?: boolean
   /** On the page of the book club, where every book has the ribbon. */
   hideClubRibbon?: boolean
+  /** The icons under each book, by its id. */
+  icons?: ReadonlyMap<string, readonly BookIcon[]>
 }>()
 /** Only the id: the books here are display copies of readings, so look the stored one up before saving. */
 const emit = defineEmits<{
@@ -20,6 +24,7 @@ const emit = defineEmits<{
   toggleFavorite: [id: string]
   showAuthor: [name: string]
   showClub: []
+  showIcon: [id: string, kind: BookIcon['kind']]
 }>()
 
 const id = useId()
@@ -79,6 +84,11 @@ const readOn = ({ status, finished, rereadNumber }: Reading) =>
               {{ book.author }}
             </button>
             <div v-if="readOn(book)">{{ readOn(book) }}</div>
+            <BookIcons
+              :title="book.title"
+              :icons="icons?.get(book.id) ?? []"
+              @choose="emit('showIcon', book.id, $event)"
+            />
           </div>
         </li>
       </ul>

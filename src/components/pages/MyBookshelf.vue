@@ -12,12 +12,14 @@ import { useShelfRainbow, useSortOrder } from '../../composables/useSortOrder'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { useLibrary } from '../../data/library'
+import { isFeatureOn } from '../../data/environment'
 import { running } from '../../data/running'
 import { toDateText } from '../../logic/dates'
 import { afterSaving, chooseYear, leadOf, shelfView, START } from '../../logic/shelfView'
 import { readAgain } from '../../logic/reread'
+import { bookIcons, type BookIcon, type BookText } from '../../logic/bookIcons'
 import { sortBooks } from '../../logic/shelf'
-import { HOME } from '../../logic/signInPath'
+import { DOG_EARS, HOME } from '../../logic/signInPath'
 import { bookForm as formTexts, genreNames } from '../../texts/bookForm'
 import { bookshelf as texts } from '../../texts/bookshelf'
 import { errorText } from '../../texts/errorText'
@@ -64,6 +66,18 @@ watch(
 const order = useSortOrder()
 const { filter, matching, title: filterTitle, others, show, choose, showAll, back } = useShelfFilter()
 const filtered = computed(() => sortBooks(matching.value, order.value))
+/** Dog-ears are only shown where their page is. */
+const icons = computed(() => {
+  const ears = isFeatureOn('dogEars') ? dogEars.value : []
+  return new Map(books.value.map((book) => [book.id, bookIcons(book, ears)]))
+})
+/** A text is read in a small window of its own, and dog-ears on their page. */
+const reading = ref<{ id: string; kind: BookText }>()
+const readingBook = computed(() => findBook(reading.value?.id))
+function showIcon(id: string, kind: BookIcon['kind']) {
+  if (kind === 'summary' || kind === 'review' || kind === 'companionNotes') reading.value = { id, kind }
+  else void router.push({ path: DOG_EARS, query: { book: id } })
+}
 /** The logo leads to the whole shelf as it was first. */
 function restart() {
   choice.value = { ...START }
@@ -263,7 +277,9 @@ async function toggleFavorite(id: string) {
         <BookShelf
           :title="filterTitle"
           :books="filtered"
+          :icons="icons"
           :hide-club-ribbon="filter.by === 'club'"
+          @show-icon="showIcon"
           @open="edit"
           @toggle-favorite="toggleFavorite"
           @show-author="show('author', $event)"
@@ -288,7 +304,9 @@ async function toggleFavorite(id: string) {
         <BookShelf
           :title="readTitle"
           :books="view.read"
+          :icons="icons"
           :group-by-year="order === 'date'"
+          @show-icon="showIcon"
           @open="edit"
           @toggle-favorite="toggleFavorite"
           @show-author="show('author', $event)"
@@ -302,6 +320,8 @@ async function toggleFavorite(id: string) {
         <BookShelf
           :title="texts.status.want"
           :books="view.want"
+          :icons="icons"
+          @show-icon="showIcon"
           @open="edit"
           @toggle-favorite="toggleFavorite"
           @show-author="show('author', $event)"
@@ -335,6 +355,10 @@ async function toggleFavorite(id: string) {
         @cancel="leave"
       />
     </AppDialog>
+    <AppDialog v-if="reading && readingBook" :title="texts.icons[reading.kind]" @close="reading = undefined">
+      <h3>{{ readingBook.title }}</h3>
+      <p class="written">{{ readingBook[reading.kind] }}</p>
+    </AppDialog>
   </PageLayout>
 </template>
 
@@ -346,6 +370,11 @@ async function toggleFavorite(id: string) {
 }
 
 /* As high as the shelf that comes. */
+.written {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .above {
   display: flex;
   align-items: center;
