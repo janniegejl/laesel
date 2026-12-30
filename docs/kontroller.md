@@ -13,6 +13,8 @@
 - **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. De kører sammen med de andre tests i den fulde kontrol, så deres dækning tæller med. Alle tests kører i tilstanden `e2e` og rører aldrig øvedatabasen. Andre tests af appen, også af komponenter, får en fejl, hvis de prøver at bruge en emulator (`tests/no-emulators.ts`). Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
 - **Browsertests** bruger deres egen udgave af appen i `dist-e2e/`, bygget til emulatorerne. `dist/` er den, brugerne får.
 - **Browsertests** ligger i `tests/browser/` og henter `test` fra `tests/browser/fixtures.ts`. Så fejler de, hvis browseren afviser noget på grund af sikkerhedsheaderne, og ved enhver fejl i konsollen. En fejl, testen selv fremkalder (f.eks. et afvist login), skrives med `expectConsoleError`. Hver test opretter sin egen bruger, for de kører samtidig. Trinnet tager ca. 4 sekunder med én test.
+- **Vagten i `fixtures.ts`** prøves i `tests/scripts/browser-guard.test.ts` på små sider, der skal fejle. Kontrollen `tests-policy` afviser browsertests, der går uden om den: Playwright hentes kun dér, og `bypassCSP`, `newContext`, `browser` og lignende er forbudt.
+- **Det ser vagten ikke:** noget, browseren afviser inde i en worker, og fejl, der kommer efter testens sidste linje. Slut derfor med at vente på det, brugeren til sidst skal se.
 - **Den byggede app** (`build-output`) må ikke indeholde noget fra udvikling og tests. Kontrollen leder også efter siden med alle komponenter, på ruten `component-gallery` og titlen `Komponentsiden`.
 - **`src/composables/`** er til tilstand, som flere komponenter deler, uden Firebase. Kun organisms, templates og pages må bruge den, og den må kun hente fra `src/logic/`, `src/data/` og `src/texts/`.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
@@ -27,11 +29,12 @@
 
 ## Sikkerhedsheadere
 
-- **`firebase.json`** har to udgaver af appens hosting, `qa` og `production`. De er ens, bortset fra at QA beder søgemaskiner om at holde sig væk. En test fejler, hvis de bliver forskellige på andre måder.
-- **`firebase.test.json`** er lavet af den til `production` og tilføjer kun emulatorernes adresser. Er `firebase.json` ændret, så kør `node scripts/make-test-hosting.mjs`. Indtil da er browsertestene røde.
-- **Browseren gemmer kun filerne i `assets/`,** som får et nyt navn, når de ændres. Mangler en af dem, svarer hosting 404 og ikke med forsiden.
+- **`firebase.json`** har to udgaver af appens hosting, `qa` og `production`. De er ens, bortset fra at QA beder søgemaskiner om at holde sig væk. Alt står også i `tests/scripts/hosting.test.ts`, så en ændring skal laves begge steder med vilje. Bliver reglerne mere åbne, skal ejeren sige ja først.
+- **`firebase.test.json`** er lavet af den til `production` og tilføjer kun emulatorernes adresser. Er `firebase.json` ændret, så kør `node scripts/make-test-hosting.mjs`. Indtil da er browsertestene røde. Den kan ikke udgives ved en fejl.
+- **Browseren gemmer kun filerne i `assets/`,** som får et nyt navn, når de ændres. Mangler en af dem, svarer hosting 404 med siden `public/404.html` og ikke med forsiden. Dens tekst ligger i selve filen, for den virker uden appen.
 - **I koden:** Ingen `style="..."` eller `<script>` med indhold i `index.html`. Vues `:style` virker. Zod må ikke lave kode af tekst; det er slået fra i `src/logic/schemas.ts`.
-- **Ikke prøvet endnu:** headerne på den rigtige Firebase Hosting og login med Google dér. Det skal ske i QA.
+- **Kommer der nye tjenester til,** skal deres adresser med i reglerne. Det gælder f.eks. Firebase App Check.
+- **Ikke prøvet endnu:** headerne på den rigtige Firebase Hosting og login med Google dér. Det skal ske i QA. Se også dér, at en fil, der mangler i `assets/`, svarer med `Cache-Control: no-store`. I emulatoren gør den ikke, for dér vinder reglen for `assets/`.
 
 ## Spærring ved commit og push
 

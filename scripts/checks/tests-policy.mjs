@@ -1,11 +1,13 @@
 // No test may be skipped, repeated until it passes, or compared with a stored snapshot.
-// At most five browser tests. The files are parsed, so quotes and line breaks make no difference.
+// At most five browser tests, and none without the guard in tests/browser/fixtures.ts. The files are parsed, so quotes and line breaks make no difference.
 import ts from 'typescript'
 import { listFiles, readText, lineOf } from '../lib/files.mjs'
 import { UNREADABLE, findUses, walk } from '../lib/test-code.mjs'
 
 const MAX_BROWSER_TESTS = 5
-const BROWSER_LIBRARY = '@playwright/test'
+const BROWSER_TESTS = 'tests/browser/'
+const GUARD = `${BROWSER_TESTS}fixtures.ts`
+const BROWSER_LIBRARY = /^(@playwright\/test|playwright(-core)?)(\/|$)/
 
 const SKIPPING = ['skip', 'only', 'skipIf', 'runIf', 'todo', 'fixme', 'fail', 'fails']
 const REPEATING = ['retry', 'retries', 'repeats', 'repeatEach']
@@ -13,6 +15,13 @@ const SNAPSHOT = /^(toMatch(Inline|File|Aria)?Snapshot|toThrowErrorMatching(Inli
 
 const TEST_FILE = /(^tests\/|\.(test|spec)\.)/
 const CONFIG_FILE = /^(vitest|vite|playwright)\.[\w.-]*$/
+const BROWSER_CONFIG = /^playwright\.[\w.-]*$/
+/** What a config file needs from the library. Neither can open a page. */
+const FOR_CONFIG = ['defineConfig', 'devices']
+/** Switches the security headers off, or opens a page the guard does not see. */
+const AROUND_GUARD = ['bypassCSP', 'newContext', 'newCDPSession']
+/** The ways to the same from inside a browser test: browser.newPage(), and playwright.chromium. */
+const AROUND_GUARD_IN_TESTS = [...AROUND_GUARD, 'browser', 'playwright']
 const CODE = /\.[cm]?[jt]sx?$/
 
 function complaint({ name }) {
@@ -29,18 +38,11 @@ function parse(file, text) {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
 }
 
-/** The names the file uses for Playwright's test function, which may be renamed or extended. */
+/** The names a browser test uses for the test function from fixtures.ts, which may be renamed or extended. */
 function testNames(source) {
-  const names = new Set()
-  for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || statement.moduleSpecifier.text !== BROWSER_LIBRARY) continue
-    const bindings = statement.importClause?.namedBindings
-    if (!bindings || !ts.isNamedImports(bindings)) continue
-    for (const { name, propertyName } of bindings.elements) {
-      if ((propertyName ?? name).text === 'test') names.add(name.text)
-    }
-  }
+  const names = new Set(['test', 'it'])
   walk(source, (node) => {
+    if (ts.isImportSpecifier(node) && node.propertyName?.text === 'test') names.add(node.name.text)
     if (!ts.isVariableDeclaration(node) || !node.initializer || !ts.isCallExpression(node.initializer)) return
     const callee = node.initializer.expression
     if (ts.isPropertyAccessExpression(callee) && names.has(callee.expression.getText())) names.add(node.name.getText())
@@ -62,8 +64,6 @@ function runsOnce(call) {
 
 function browserTests(source) {
   const names = testNames(source)
-  // Fixtures in another file can export their own test function, which is then called test or it.
-  if (names.size === 0) names.add('test').add('it')
   const calls = []
   walk(source, (node) => {
     if (ts.isCallExpression(node) && names.has(node.expression.getText())) calls.push(node)
@@ -86,6 +86,49 @@ function checkBrowserTests(sources) {
   return [...repeated, ...extra]
 }
 
+/** The text of import ... from 'x', export ... from 'x', import('x'), require('x') and the type import('x'). */
+function moduleOf(node) {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier?.text
+  if (ts.isExternalModuleReference(node)) return node.expression.text
+  if (ts.isImportTypeNode(node)) return node.argument.literal?.text
+  const isLoad =
+    ts.isCallExpression(node) &&
+    (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText() === 'require')
+  return isLoad ? node.arguments[0]?.text : undefined
+}
+
+function mayUseLibrary(source, node) {
+  if (source.fileName === GUARD) return ts.isImportDeclaration(node)
+  if (!BROWSER_CONFIG.test(source.fileName) || !ts.isImportDeclaration(node)) return false
+  const { name, namedBindings } = node.importClause ?? {}
+  if (name || !namedBindings || !ts.isNamedImports(namedBindings)) return false
+  return namedBindings.elements.every((element) => FOR_CONFIG.includes((element.propertyName ?? element.name).text))
+}
+
+function checkLibrary(source) {
+  const found = []
+  walk(source, (node) => {
+    if (!BROWSER_LIBRARY.test(moduleOf(node) ?? '') || mayUseLibrary(source, node)) return
+    const message = BROWSER_CONFIG.test(source.fileName)
+      ? `Hent kun ${FOR_CONFIG.join(' og ')} fra Playwright her.`
+      : `Hent "test" og "expect" fra ${GUARD}. Ellers opdages det ikke, hvis browseren afviser noget, eller der er fejl i konsollen.`
+    found.push({ source, node, message })
+  })
+  return found
+}
+
+function checkGuard(source) {
+  const isBrowserTest = source.fileName.startsWith(BROWSER_TESTS)
+  const forbidden = isBrowserTest ? AROUND_GUARD_IN_TESTS : AROUND_GUARD
+  const found = []
+  walk(source, (node) => {
+    if (!(ts.isIdentifier(node) || ts.isStringLiteralLike(node)) || !forbidden.includes(node.text)) return
+    const message = `"${node.text}" går uden om sikkerhedsheaderne eller om vagten i ${GUARD}. Brug page og page.context().newPage().`
+    found.push({ source, node, message })
+  })
+  return found
+}
+
 const asFinding = ({ source, node, message }) => ({
   file: source.fileName,
   line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
@@ -106,18 +149,17 @@ async function checkScripts(root, files) {
 
 export async function run({ root }) {
   const files = await listFiles(root)
-  const wanted = files.filter((file) => CODE.test(file) && (TEST_FILE.test(file) || CONFIG_FILE.test(file)))
-  const sources = await Promise.all(wanted.map(async (file) => parse(file, await readText(root, file))))
+  const all = await Promise.all(
+    files.filter((file) => CODE.test(file)).map(async (file) => parse(file, await readText(root, file))),
+  )
+  const sources = all.filter(({ fileName }) => TEST_FILE.test(fileName) || CONFIG_FILE.test(fileName))
   const forbidden = sources.flatMap((source) =>
     findUses(source, { isConfig: CONFIG_FILE.test(source.fileName) })
       .map((use) => ({ source, node: use.node, message: complaint(use) }))
       .filter(({ message }) => message),
   )
-  const browser = sources.filter(
-    (source) =>
-      source.fileName.startsWith('tests/browser/') ||
-      (!CONFIG_FILE.test(source.fileName) && testNames(source).size > 0),
-  )
+  const browser = sources.filter(({ fileName }) => fileName.startsWith(BROWSER_TESTS))
+  const unguarded = [...all.flatMap(checkLibrary), ...sources.flatMap(checkGuard)]
   const snapshots = files
     .filter((file) => /(^|\/)__snapshots__\/|\.snap$|-snapshots\//.test(file))
     .map((file) => ({
@@ -125,7 +167,7 @@ export async function run({ root }) {
       message: 'Gemte snapshots bruges ikke. Slet filen, og skriv i testen, hvad den forventer.',
     }))
   return [
-    ...[...forbidden, ...checkBrowserTests(browser)].map(asFinding),
+    ...[...forbidden, ...unguarded, ...checkBrowserTests(browser)].map(asFinding),
     ...snapshots,
     ...(await checkScripts(root, files)),
   ]

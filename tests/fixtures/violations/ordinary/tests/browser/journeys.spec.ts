@@ -1,4 +1,4 @@
-import { expect, test as journey } from '@playwright/test'
+import { expect, test as journey } from './fixtures'
 
 journey.describe('reading', () => {
   journey('opens every page', async ({ page }) => {

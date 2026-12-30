@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('journey 1', async ({ page }) => {
   await expect(page).toHaveTitle('Læsel')

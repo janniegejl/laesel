@@ -107,6 +107,18 @@ describeFixture('tests-policy', testsPolicy, {
 
 describeFixture('tests-policy-loop', testsPolicy, { 'tests/browser/loop.spec.ts': [4] })
 
+describeFixture('tests-policy-guard', testsPolicy, {
+  'tests/browser/library.spec.ts': [2],
+  'tests/browser/loaded.spec.ts': [3],
+  'tests/browser/helper.ts': [1],
+  'tests/browser/fixtures.ts': [4],
+  'tests/browser/bypass.spec.ts': [3, 4, 4],
+  'tests/browser/context.spec.ts': [3, 4, 7, 7, 8],
+  'tests/components/browser.test.ts': [1],
+  'src/reexport.ts': [1],
+  'playwright.config.ts': [1, 4],
+})
+
 describeFixture('public-content', publicContent, {
   'src/readsPrivate.ts': [1],
   'scripts/joinsPrivate.mjs': [3],

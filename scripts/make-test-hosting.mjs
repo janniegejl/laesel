@@ -14,13 +14,15 @@ const read = (root, file) => JSON.parse(readFileSync(join(root, file), 'utf8'))
 function allow(policy, name, addresses) {
   const rules = policy.split('; ')
   const index = rules.findIndex((rule) => rule.startsWith(`${name} `))
-  if (index < 0) throw new Error(`${CSP} in firebase.json has no ${name}.`)
+  if (index < 0) throw new Error(`${name} mangler i ${CSP} i firebase.json.`)
   return rules.with(index, [rules[index], ...addresses].join(' ')).join('; ')
 }
 
 /** `real` and `test` are the contents of firebase.json and firebase.test.json. */
 export function makeTestHosting(real, test) {
-  const { target, ...hosting } = real.hosting.find((site) => site.target === 'production')
+  const found = real.hosting.find((site) => site.target === 'production')
+  if (!found) throw new Error('Udgaven "production" mangler i firebase.json. Den skal hedde det under hosting.')
+  const { target, ...hosting } = found
   const [auth, firestore] = ['auth', 'firestore'].map((name) => `http://127.0.0.1:${test.emulators[name].port}`)
   // Signing in with Google shows a page from the login in a frame. For real users it is on firebaseapp.com.
   const allowEmulators = (policy) => allow(allow(policy, 'connect-src', [auth, firestore]), 'frame-src', [auth])
@@ -28,6 +30,8 @@ export function makeTestHosting(real, test) {
   return {
     ...hosting,
     public: 'dist-e2e',
+    // Firebase runs this before it publishes anything, so the version for the tests never can be.
+    predeploy: 'exit 1',
     headers: hosting.headers.map((rule) => ({ ...rule, headers: rule.headers.map(change) })),
   }
 }

@@ -23,8 +23,11 @@ async function ignoredInputs(root) {
 const APP =
   /^(src|public|docs)\/|^tests\/(browser|components|data|design|emulator|logic|rules|security)\/|^[^/]*\.(md|html)$/
 
+/** The guard of the browser tests, which tests/scripts/browser-guard.test.ts tries. */
+const GUARD = 'tests/browser/fixtures.ts'
+
 /** The files that the tests of the check program, in tests/scripts/, depend on. */
-export const isCheckProgram = (file) => !APP.test(file)
+export const isCheckProgram = (file) => file === GUARD || !APP.test(file)
 
 /** For the checks as a whole. The history is searched for secrets, and the quick check compares with main. */
 export async function fingerprint(root = projectRoot) {
