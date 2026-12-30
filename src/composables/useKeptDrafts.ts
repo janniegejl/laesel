@@ -1,5 +1,27 @@
 import { computed, shallowRef, type ComputedRef, type ShallowRef } from 'vue'
 import type { BookDraft } from '../logic/bookForm'
+import type { DogEarDraft } from '../logic/dogEars'
+
+interface KeptDogEar {
+  /** The user who wrote it. Nobody else may see it. */
+  uid: string
+  /** The dog-ear it was written on, or an empty text for a new one. */
+  id: string
+  draft: DogEarDraft
+}
+
+/** Text from the form for a dog-ear, only in memory too. */
+const keptDogEars = shallowRef<readonly KeptDogEar[]>([])
+
+const dropDogEar = (uid: string, id: string) => {
+  keptDogEars.value = keptDogEars.value.filter((kept) => kept.uid !== uid || kept.id !== id)
+}
+const keepDogEar = (uid: string, id: string, draft: DogEarDraft) => {
+  dropDogEar(uid, id)
+  keptDogEars.value = [...keptDogEars.value, { uid, id, draft: { ...draft } }]
+}
+const keptDogEar = (uid: string, id: string): DogEarDraft | undefined =>
+  keptDogEars.value.find((kept) => kept.uid === uid && kept.id === id)?.draft
 
 /** What stood in a book form that was closed without being saved. */
 export interface KeptDraft {
@@ -39,7 +61,7 @@ const offers = shallowRef<readonly Offer[]>([])
 /** The message was taken away for her, and not because its time was over. */
 let isSecured = false
 
-const hasText = computed(() => drafts.value.length > 0 || offers.value.length > 0)
+const hasText = computed(() => drafts.value.length > 0 || offers.value.length > 0 || keptDogEars.value.length > 0)
 
 type OfferOptions = Partial<Pick<Offer, 'isBookDeleted' | 'onWithdrawn'>>
 const offer = (draft: KeptDraft, { isBookDeleted = false, onWithdrawn }: OfferOptions = {}) => {
@@ -77,9 +99,13 @@ const release = () => {
 const dropAllOf = (uid: string) => {
   drafts.value = drafts.value.filter((draft) => draft.uid !== uid)
   offers.value = offers.value.filter(({ draft }) => draft.uid !== uid)
+  keptDogEars.value = keptDogEars.value.filter((kept) => kept.uid !== uid)
 }
 
 export interface KeptDrafts {
+  keepDogEar: (uid: string, id: string, draft: DogEarDraft) => void
+  keptDogEar: (uid: string, id: string) => DogEarDraft | undefined
+  dropDogEar: (uid: string, id: string) => void
   /** The form opens with them as soon as it can. */
   drafts: Readonly<ShallowRef<readonly KeptDraft[]>>
   keep: (draft: KeptDraft) => void
@@ -114,4 +140,7 @@ export const useKeptDrafts = (): KeptDrafts => ({
   secure,
   release,
   keepOffered,
+  keepDogEar,
+  keptDogEar,
+  dropDogEar,
 })
