@@ -111,6 +111,7 @@ describe('the harness check', () => {
     ['a root pattern that only matches deeper', '.claude/rules/data.md', front('paths: "/*.ts"'), /\*\.ts/],
     ['CLAUDE.md of 200 lines', 'CLAUDE.md', lines(200), /200/],
     ['a file that does not exist', 'CLAUDE.md', 'See `docs/flytning.md`.\n', /docs\/flytning\.md/],
+    ['a file written in another case', 'CLAUDE.md', 'See `docs/Kontroller.md`.\n', /docs\/Kontroller\.md/],
     ['a bare name that no file has', 'CLAUDE.md', 'See `shelf.ts`.\n', /shelf\.ts/],
     ['an npm script that does not exist', 'CLAUDE.md', '```bash\nnpm run tjek\n```\n', /tjek/],
     ['an unknown setting', '.claude/settings.json', '{ "permisions": {} }', /permisions/],

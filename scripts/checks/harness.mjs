@@ -94,7 +94,7 @@ const SERVER_FIELDS = {
   sse: REMOTE_FIELDS,
   ws: words('type url headers headersHelper timeout alwaysLoad'),
 }
-const OAUTH_FIELDS = words('clientId callbackPort scopes authServerMetadataUrl xaa')
+const OAUTH_FIELDS = words('clientId callbackPort scopes authServerMetadataUrl')
 
 // Every agent only reads. Only the researcher goes on the net, and it does not see the project.
 const READING = /^(Read|Grep|Glob)$/
@@ -299,10 +299,11 @@ async function ignored(root, paths) {
 
 async function checkMentions(document, text, { root, files, scripts }) {
   const { paths, scripts: called } = mentions(text)
+  // Not by asking the file system: a Mac finds docs/Guide.md as docs/guide.md, and GitHub does not.
   const isThere = (path) => {
     // Beside the document, as a skill refers to its own files, or from the top of the project.
-    const places = [path, posix.join(posix.dirname(document), path)]
-    if (places.some((place) => !place.startsWith('..') && existsSync(join(root, place)))) return true
+    const places = [path, posix.join(posix.dirname(document), path)].map((place) => place.replace(/\/$/, ''))
+    if (files.some((file) => places.some((place) => isUnder(file, place)))) return true
     return !path.includes('/') && files.some((file) => posix.basename(file) === path)
   }
   const missing = paths.filter(({ path }) => !isThere(path) && !isNotCreatedYet(root, path.replace(/\/$/, '')))
