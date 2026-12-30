@@ -7,6 +7,8 @@ const withEmulators = ['tests/rules/**', 'tests/security/**', 'tests/emulator/**
 const checkProgram = 'tests/scripts/**'
 // These show components, which needs an imitation of a browser.
 const components = 'tests/components/**'
+// Refuses a connection to the emulators, for the tests that must do without them.
+const withoutEmulators = 'tests/no-emulators.ts'
 const allTests = '**/*.{test,spec}.?(c|m)[jt]s?(x)'
 
 export default defineConfig({
@@ -31,14 +33,15 @@ export default defineConfig({
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },
     // The mode must stand on each project: Vitest does not pass it on, and its own, "test", is unknown to
-    // src/data/environment.ts. A project that uses emulators must have e2e. With development the app would
-    // connect to the practice database that is open on this machine.
+    // src/data/environment.ts. It is e2e for all of them, never development: the app would connect to the
+    // practice database that may be open on this machine, and a test could overwrite it.
     projects: [
       {
         extends: true,
-        mode: 'development',
+        mode: 'e2e',
         test: {
           name: 'unit',
+          setupFiles: withoutEmulators,
           include: [allTests],
           exclude: [
             ...configDefaults.exclude,
@@ -52,8 +55,13 @@ export default defineConfig({
       },
       {
         extends: true,
-        mode: 'development',
-        test: { name: 'components', environment: 'happy-dom', include: [`${components}/${allTests}`] },
+        mode: 'e2e',
+        test: {
+          name: 'components',
+          environment: 'happy-dom',
+          setupFiles: withoutEmulators,
+          include: [`${components}/${allTests}`],
+        },
       },
       {
         extends: true,

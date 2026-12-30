@@ -20,7 +20,8 @@ async function ignoredInputs(root) {
 
 // The app, its own tests and documents. Everything else counts as the check program, also a kind of
 // file nobody has thought of: then its tests run once too often, and never once too little.
-const APP = /^(src|public|docs)\/|^tests\/(?!scripts\/|fixtures\/)|^[^/]*\.(md|html)$/
+const APP =
+  /^(src|public|docs)\/|^tests\/(browser|components|data|design|emulator|logic|rules|security)\/|^[^/]*\.(md|html)$/
 
 /** The files that the tests of the check program, in tests/scripts/, depend on. */
 export const isCheckProgram = (file) => !APP.test(file)

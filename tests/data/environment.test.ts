@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toEnvironment } from '../../src/data/environmentNames'
+import config from '../../vitest.config'
 
 async function load(mode = 'development') {
   vi.stubEnv('MODE', mode)
@@ -12,8 +13,10 @@ afterEach(() => {
 })
 
 describe('environment', () => {
-  it('runs these tests as the app on this machine', () => {
-    expect(import.meta.env.MODE).toBe('development')
+  it('is e2e in every test, so none can reach the practice database', () => {
+    expect(import.meta.env.MODE).toBe('e2e')
+    const modes = config.test?.projects?.map((project) => (project as { mode?: string }).mode)
+    expect(modes).toEqual(['e2e', 'e2e', 'e2e', 'e2e'])
   })
 
   it.each(['development', 'e2e', 'qa', 'production'])('follows the Vite mode %s', async (mode) => {

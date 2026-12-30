@@ -475,6 +475,8 @@ describe.concurrent('the tests of the check program', () => {
       'eslint/a.js',
       'tests/scripts/a.test.ts',
       'tests/fixtures/violations/docs/a.md',
+      'tests/no-emulators.ts',
+      'tests/unknown/a.test.ts',
       'vitest.config.ts',
       'tsconfig.json',
       'package.json',

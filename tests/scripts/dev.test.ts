@@ -400,9 +400,9 @@ describe.concurrent('with-emulators', () => {
 })
 
 describe.concurrent('the dev server', () => {
-  /** A test for the copy that picks its database as the app does, and leaves a title in it. */
+  /** Tests for the copy that pick their database as the app does, and leave a title in it. */
   function writeTrialTests({ root, dev, test }: Copy) {
-    cpSync(join(repo, 'vitest.config.ts'), join(root, 'vitest.config.ts'))
+    for (const file of ['vitest.config.ts', 'tests/no-emulators.ts']) write(root, file, read(repo, file))
     write(
       root,
       'src/data/database.ts',
@@ -412,18 +412,18 @@ describe.concurrent('the dev server', () => {
       `import { expect, it } from 'vitest'
       import { port } from '../../src/data/database'
       it('has its mode', async () => { expect(import.meta.env.MODE).toBe('${mode}'); ${body} })`
-    write(root, 'tests/data/mode.test.ts', check('development'))
-    const save = `expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:${test.firestore}')
-      const address = '${documentAt(0)}'.replace(':0/', ':' + port + '/')
+    write(root, 'tests/data/mode.test.ts', check('e2e'))
+    const save = `const address = '${documentAt(0)}'.replace(':0/', ':' + port + '/')
       const options = { method: 'PATCH', headers: ${JSON.stringify(asOwner)}, body: '${titled('Persuasion')}' }
       expect((await fetch(address, options)).status).toBe(200)`
-    write(root, 'tests/emulator/database.test.ts', check('e2e', save))
-    return [
+    write(root, 'tests/components/database.test.ts', check('e2e', save))
+    const host = `expect(process.env.FIRESTORE_EMULATOR_HOST).toBe('127.0.0.1:${test.firestore}')`
+    write(root, 'tests/emulator/database.test.ts', check('e2e', `${host}\n${save}`))
+    return (...projects: string[]) => [
       process.execPath,
       join('node_modules', 'vitest', 'vitest.mjs'),
       'run',
-      '--project=unit',
-      '--project=emulator',
+      ...projects.map((name) => `--project=${name}`),
     ]
   }
 
@@ -454,9 +454,15 @@ describe.concurrent('the dev server', () => {
       expect((await fetch(`http://127.0.0.1:${copy.web}/`)).status).toBe(200)
       expect(await signIn(copy.dev.auth)).toBe('Anna')
       await saveTitle(copy.dev.firestore, 'Emma')
-      const trial = ['scripts/with-emulators.mjs', '--only=auth,firestore', '--', ...writeTrialTests(copy)]
-      const [checks, messages] = await Promise.all([run(copy.root, trial), startSecondKeeper(copy)])
+      const testIn = writeTrialTests(copy)
+      const trial = (...projects: string[]) =>
+        run(copy.root, ['scripts/with-emulators.mjs', '--only=auth,firestore', '--', ...testIn(...projects)])
+      const [checks, messages] = await Promise.all([trial('unit', 'emulator'), startSecondKeeper(copy)])
       expect(checks.status, `${checks.stdout}${checks.stderr}`).toBe(0)
+      expect(await readTitle(copy.dev.firestore)).toBe('Emma')
+      // A component test may use neither database, not even when both are running.
+      const refused = await trial('components')
+      expect([refused.status, refused.stderr]).toEqual([1, expect.stringContaining('belongs in tests/emulator/')])
       expect(await readTitle(copy.dev.firestore)).toBe('Emma')
       expect(messages).toEqual([{ notice: expect.stringContaining('i brug') as string }])
       // Anyone may empty a cache, also while the app is open.
