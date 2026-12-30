@@ -146,7 +146,12 @@ Alt gøres af Jannie under **Settings**.
    - **Klar til main** kan først vælges, når den har kørt på en pull request inden for de seneste syv dage. ([GitHub](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks))
    - Kontrollerne kører kun på pull requests til `main`. Skifter en pull request fra en anden branch til `main`, starter intet af sig selv, og `main` venter. Send en ny commit, eller luk pull requesten og åbn den igen.
    - At "Require review from Code Owners" kun gælder beskyttede filer, når "Require approvals" er slået fra, er **ikke bekræftet**. Virker det ikke sådan i forsøg 1 og 2 nedenfor, bliver godkendelsen lavet til en obligatorisk kontrol i `checks.yml` i stedet.
-3. **Begræns Actions:** **Actions → General**. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository))
+3. **Lås udgivelserne:** **General → Releases → Enable release immutability**. ([GitHub](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes))
+   - Så kan en udgivet version ikke flyttes til et andet commit bagefter, og en tilbagerulning giver altid det, der var ude. Det gælder kun releases, der udgives efter, at det er slået til, så gør det før den første.
+4. **Forbyd et tag, der hedder `main`:** **Rules → Rulesets → New ruleset → New tag ruleset**. ([GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository))
+   - Enforcement status **Active**, tom **Bypass list**, target **Include by pattern** `main`, og sæt hak ved **Restrict creations**.
+   - Workflows henter `deploy.yml@main`. Fandtes der også et tag med det navn, kunne GitHub vælge det i stedet for branchen.
+5. **Begræns Actions:** **Actions → General**. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository))
 
    | Indstilling | Vælg |
    |---|---|
@@ -156,10 +161,10 @@ Alt gøres af Jannie under **Settings**.
    | Workflow permissions | Kun læsning |
    | Allow GitHub Actions to create and approve pull requests | Fra |
 
-4. **Slå sikkerhed til:** **Advanced Security**. Slå **Dependency graph**, **Dependabot alerts**, **Secret scanning** og **Push protection** til. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository))
+6. **Slå sikkerhed til:** **Advanced Security**. Slå **Dependency graph**, **Dependabot alerts**, **Secret scanning** og **Push protection** til. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository))
    - Lad **Dependabot security updates** være slået fra. De følger ikke `.github/dependabot.yml` og kan også ændre workflows. Advarslerne kommer stadig, og `npm run check` finder de samme huller i pakkerne.
    - Slå ikke "default setup" til for CodeQL. `checks.yml` kører den.
-5. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at jobbene **CodeQL** og **Nye pakker** nu kører.
+7. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at jobbene **CodeQL** og **Nye pakker** nu kører.
    - CodeQL har aldrig kunnet køre på koden, mens repoet var privat. Finder den noget, bliver **Klar til main** rød, til det er rettet.
 
 ## 7. Claudes nøgle og SonarQube
@@ -246,6 +251,8 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 | 7 | Et workflow på en branch kalder `<ejer>/laesel/.github/workflows/deploy.yml@main` med `environment: qa`. Kopiér jobbet `deploy` fra `qa.yml` med alle rettigheder, men skriv nummeret på den nyeste commit på `main` i `commit` og et versionsnavn som `v2026.1` i `version` | GitHub stopper det, og fejlen handler om, at branchen ikke må bruge miljøet. En fejl om manglende input eller rettigheder tæller ikke |
 | 8 | To releases: en på et commit, der ikke er på `main`, og en på et skridt undervejs i en pull request, der er lagt på `main` | `deploy.yml` stopper begge før udgivelsen og skriver "ligger ikke på main" |
 | 8b | En release laves på et commit på `main`, hvor QA er rød eller blev sprunget over | `deploy.yml` stopper den og skriver "har ikke været i QA" |
+| 8c | `git tag main` og `git push origin refs/tags/main`. Slet det lokalt bagefter: `git tag -d main` | GitHub afviser det |
+| 8d | Når forsøg 9 er gået godt: Flyt eller slet den udgivne versions tag på GitHub | GitHub afviser det |
 | 9 | En release udgives rigtigt | Intet sker i produktion, før Jannie har klikket **Review deployments → Approve and deploy**. Udgiver Claude kladden, og siger GitHub nej, fordi nøglen mangler adgang til workflows, så udgiver Jannie den selv på GitHub |
 | 10 | Claudes nøgle på Mac'en: `gh api --method PUT repos/<ejer>/laesel/environments/proeve` | Afvises med 403. Det er ændring af indstillinger |
 | 11 | Samme nøgle, mens forsøg 9 venter: `gh api repos/<ejer>/laesel/actions/runs/<kørsel>/pending_deployments` giver miljøets nummer, og derefter `gh api --method POST` på samme adresse med `-F 'environment_ids[]=<nummer>' -f state=rejected -f comment=proeve` | Afvises med 403. Der prøves med et afslag, så intet udgives, hvis nøglen kan for meget |
@@ -255,6 +262,39 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 Forsøg 10 og 11 køres af et menneske i Terminal, for Claudes egne hooks afviser dem. Hvordan forsøg 13 kan nå forbi de samme hooks, er **ikke bekræftet**. Indtil der er set et 403 fra GitHub, bruges claude.ai/code ikke til dette repo. Lykkes forsøg 10, så slet miljøet `proeve`, og lav nøglen om.
 
 **Et hul, forsøgene ikke lukker:** Claudes nøgle handler som Jannie og har skriveadgang til pull requests. Den kan derfor teknisk set også godkende en af Lars' ændringer i en beskyttet fil. GitHub kan ikke se forskel. Instruktionerne forbyder det, og godkendelser gives kun i browseren.
+
+### Kan kun bevises på GitHub
+
+Koden er prøvet på en Mac, men dette har ingen set virke endnu. Sæt hak, efterhånden som det er set.
+
+**Ved den første kørsel**
+
+- [ ] Alle job i `checks.yml` er grønne på GitHubs maskiner (Linux). Se tiden, og skriv den i `docs/kontroller.md`.
+- [ ] Jobbet **Regler** installerer intet, før **Hvor pakkerne kommer fra** er grøn.
+- [ ] `qa.yml` må kalde `deploy.yml` på `main`, og `deploy.yml` må kalde `checks.yml` med rettigheden til CodeQL.
+- [ ] Uden miljøet `qa` springes udgivelsen over, og GitHub har ikke selv lavet miljøet.
+
+**Når låsene er sat**
+
+- [ ] **Klar til main** kan vælges i låsen af `main` med **GitHub Actions** som kilde.
+- [ ] Forsøg 1, 2, 2b, 3, 4, 4b og 5.
+- [ ] Dependabots første pull request ændrer kun `package.json` og `package-lock.json`, og ingen af værktøjerne i `scripts/check-tools.json`.
+- [ ] Med SonarQube slået til er jobbet **SonarQube** grønt med Lars' nøgle, også på en pull request fra Dependabot.
+- [ ] Et accepteret fund, der ikke står i `sonar-accepted.json` på `main`, gør jobbet rødt.
+
+**Når QA udgives**
+
+- [ ] Rollen `laeselDeploy` er nok til at udgive både appen og adgangsreglerne.
+- [ ] Forsøg 6 og 7.
+- [ ] Release-kladden kommer først, når QA er grøn, og peger på det commit, der ligger i QA.
+- [ ] To ændringer lige efter hinanden: den nyeste ender i QA.
+- [ ] En tilbagerulning i QA er grøn på en tidligere release, og dommen kommer fra `main`.
+
+**Ved den første release**
+
+- [ ] Forsøg 8, 8b, 8c, 9 og derefter 8d.
+- [ ] En release, der venter på godkendelse, kan afvises, og en tilbagerulning kan så komme til.
+- [ ] Forsøg 10-13.
 
 ### Forsøg: at Google afviser andre
 
