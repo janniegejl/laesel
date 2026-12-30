@@ -50,6 +50,8 @@ const emit = defineEmits<{
   save: [changes: Partial<StoredBook>]
   /** She has said yes to deleting the book. */
   remove: []
+  /** Read it again. Only when nothing waits to be saved. */
+  readAgain: []
   /** Dirty when there is something that would be lost. */
   cancel: [isDirty: boolean, draft: BookDraft]
 }>()
@@ -138,6 +140,9 @@ async function changeYear() {
   lookAtDates()
   inputOf('finished')?.focus()
 }
+const canReadAgain = computed(
+  () => stored.value?.status === 'read' && !isDraftDirty(draftToKeep(current.value, unfinished.value)),
+)
 const startedId = useId()
 const startedYear = computed(() => (isOnlyYear(values.value.started) ? values.value.started : ''))
 
@@ -249,7 +254,13 @@ const look = computed(() => coverLook(preview.value))
       <OptionToggle v-model="values.isBookClub" :label="texts.bookClub">
         <template #icon><AppIcon name="bookClub" /></template>
       </OptionToggle>
+      <OptionToggle v-model="values.readBefore" :label="texts.readBefore">
+        <template #icon><AppIcon name="restart" /></template>
+      </OptionToggle>
     </div>
+
+    <!-- Only when nothing waits to be saved, since the form is left. -->
+    <AppButton v-if="canReadAgain" variant="ghost" @click="emit('readAgain')">{{ texts.readAgain }}</AppButton>
 
     <!-- Not type="number": there the browser gives "312,5" and "abc" as empty, and the number would be deleted. -->
     <div class="two">

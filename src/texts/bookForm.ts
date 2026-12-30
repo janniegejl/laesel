@@ -104,6 +104,9 @@ export const bookForm = {
     }
   },
 
+  readBefore: 'Genlæst',
+  readAgain: 'Læs den igen',
+  readingAgain: (title: string) => `“${title}” ligger på Læser nu igen.`,
   delete: {
     button: 'Slet bogen',
     tooltip: 'Slet',

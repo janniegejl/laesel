@@ -14,6 +14,7 @@ import { useLibrary } from '../../data/library'
 import { running } from '../../data/running'
 import { toDateText } from '../../logic/dates'
 import { afterSaving, chooseYear, leadOf, shelfView, START } from '../../logic/shelfView'
+import { readAgain } from '../../logic/reread'
 import { HOME } from '../../logic/signInPath'
 import { bookForm as formTexts, genreNames } from '../../texts/bookForm'
 import { bookshelf as texts } from '../../texts/bookshelf'
@@ -153,6 +154,21 @@ async function focusBook(id: string) {
   const cover = page.value?.querySelector<HTMLElement>(`[data-book="${CSS.escape(id)}"]`)
   ;(cover ?? document.getElementById('page-title'))?.focus()
 }
+async function readOpenedAgain() {
+  const { value: book } = openedBook
+  if (!book) return
+  const { changes, before } = readAgain(book, today.value)
+  try {
+    await updateBook(book.id, changes)
+    close()
+    toast.show(formTexts.readingAgain(book.title), {
+      undo: () => void updateBook(book.id, before).catch((problem: unknown) => toast.show(errorText(problem))),
+    })
+  } catch (problem) {
+    toast.show(errorText(problem))
+  }
+}
+
 async function removeOpened() {
   const { value: book } = openedBook
   if (!book) return
@@ -252,6 +268,7 @@ async function toggleFavorite(id: string) {
         :dog-ear-count="dogEarCount"
         @save="save"
         @remove="removeOpened"
+        @read-again="readOpenedAgain"
         @cancel="leave"
       />
     </AppDialog>
