@@ -60,7 +60,9 @@ const stored = shallowRef(props.book)
 watch(
   () => props.book,
   (book) => {
-    if (book && book.id === stored.value?.id) stored.value = book
+    // Missing when the form was opened again with a draft, and now back.
+    const isBack = !stored.value && !current.value.isNew
+    if (book && (isBack || book.id === stored.value?.id)) stored.value = book
   },
 )
 const start = props.draft ?? newDraft(props.book, props.today)
@@ -130,7 +132,7 @@ function choose(status: string) {
 }
 async function changeYear() {
   lookAtDates()
-  current.value = switchYear(current.value)
+  current.value = switchYear(current.value, unfinished.value)
   checked.value.delete('finished')
   await nextTick()
   lookAtDates()
@@ -299,7 +301,8 @@ const look = computed(() => coverLook(preview.value))
           @blur="checkDates"
         />
       </div>
-      <button type="button" class="switch" @click="changeYear">
+      <!-- As with the buttons at the bottom, an error must not move it away while it is pressed. -->
+      <button type="button" class="switch" @mousedown.prevent @click="changeYear">
         {{ values.knowsOnlyYear ? texts.wholeDate : texts.onlyYear }}
       </button>
     </div>

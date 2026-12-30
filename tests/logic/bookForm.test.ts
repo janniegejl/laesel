@@ -180,6 +180,13 @@ describe('the draft', () => {
     expect(choose('reading')(year).values).toMatchObject({ started: today, finished: '', knowsOnlyYear: false })
   })
 
+  it('does not put today back in an empty start by itself, nor over a date that is being written', () => {
+    const year = switchYear(choose('read')(newDraft(undefined, today)))
+    const again = switchYear(choose('read')(choose('want')(year)))
+    expect(again.values).toMatchObject({ started: '', finished: '2026', knowsOnlyYear: true })
+    expect(switchYear(year, ['started']).values).toMatchObject({ started: '', finished: today })
+  })
+
   it('keeps a year in the start until a whole date is written', () => {
     const draft = newDraft(years, today)
     expect(write('started', '')(draft).values.started).toBe('2024')

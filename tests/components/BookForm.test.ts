@@ -189,6 +189,22 @@ describe('dates', () => {
     expect(valueOf(form, 'Færdig')).toBe('')
   })
 
+  it('are not disturbed by the button for the year', async () => {
+    const form = open()
+    await field(form, 'Status').setValue('read')
+    const button = form.findAll('button').find(isLabelled('Jeg kender kun årstallet'))?.element
+    // Otherwise the field is left first, and an error that shows up moves the button away from the pointer.
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    button?.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(true)
+
+    await press(form, 'Jeg kender kun årstallet')
+    await writeHalf(form, 'Startet')
+    await press(form, 'Skriv hele datoen')
+    expect(valueOf(form, 'Startet')).toBe('')
+    expect(await save(form)).toEqual([])
+  })
+
   it('come back when only the year was chosen by mistake', async () => {
     const form = open(garden)
     await press(form, 'Jeg kender kun årstallet')
@@ -443,6 +459,23 @@ describe('another device', () => {
     await form.setProps({ book: undefined })
     expect(form.find('[aria-label="Slet bogen"]').exists()).toBe(true)
     expect(await save(form)).toStrictEqual([{ author: undefined, review: 'Endnu bedre.' }])
+  })
+})
+
+describe('a book that is missing for a while', () => {
+  it('is picked up again when it comes back, so what she empties is removed', async () => {
+    const first = open(garden)
+    await field(first, 'Forfatter').setValue('Ida')
+    const form = open(undefined, leave(first)[1])
+    await field(form, 'Forfatter').setValue('')
+    await form.setProps({ book: garden })
+    expect(await save(form)).toStrictEqual([{ author: undefined }])
+  })
+
+  it('never takes the place of a new one', async () => {
+    const form = open()
+    await form.setProps({ book: garden })
+    expect(form.find('[aria-label="Slet bogen"]').exists()).toBe(false)
   })
 })
 

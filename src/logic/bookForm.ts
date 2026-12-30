@@ -159,7 +159,7 @@ export function chooseStatus(
 }
 
 /** From the finish date to only its year, or back again. */
-export function switchYear(draft: BookDraft): BookDraft {
+export function switchYear(draft: BookDraft, unfinished: readonly DateField[] = []): BookDraft {
   const { values, before, lastWhole, switchedAway, isNew } = draft
   const knowsOnlyYear = !values.knowsOnlyYear
   const year = lastWhole.finished.trim().slice(0, 4)
@@ -170,7 +170,8 @@ export function switchYear(draft: BookDraft): BookDraft {
   // Someone who only knows the year did not begin a new book today.
   const losesStart = knowsOnlyYear && isNew && values.started === before.started
   const next = setDate({ ...draft, values: { ...values, knowsOnlyYear } }, 'finished', finished)
-  const started = losesStart ? '' : values.started || switchedAway.started
+  const startToBringBack = knowsOnlyYear || unfinished.includes('started') ? '' : switchedAway.started
+  const started = losesStart ? '' : values.started || startToBringBack
   return {
     ...(started === values.started ? next : setDate(next, 'started', started)),
     switchedAway: { started: losesStart ? values.started : '', finished: lastWhole.finished },
