@@ -36,7 +36,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   min-height: 44px;
   padding: var(--space-8) var(--space-16);
   border: 1.5px solid var(--line);
-  border-radius: var(--radius-button);
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink);
   font: var(--text-button);

@@ -177,7 +177,7 @@ h1 {
   align-items: center;
   min-height: 44px;
   padding: var(--space-10) var(--space-16);
-  border-radius: var(--radius-button);
+  border-radius: var(--radius-control);
   color: var(--on-plum);
   font: var(--text-menu);
   text-decoration: none;

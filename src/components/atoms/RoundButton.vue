@@ -67,9 +67,9 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   width: 52px;
   height: 52px;
   border: 0;
-  background: light-dark(var(--plum-fixed), var(--accent));
+  background: light-dark(var(--plum-fixed), var(--button));
   box-shadow: var(--shadow-round);
-  color: light-dark(var(--on-ribbon), var(--on-accent));
+  color: light-dark(var(--on-ribbon), var(--on-button));
   transition: background 0.15s;
 }
 

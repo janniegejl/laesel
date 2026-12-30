@@ -33,6 +33,7 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 - **Blomme:** `--plum` er toppen og målkortet. Teksten på den er `--on-plum`.
 - **Orange har tre roller:** `--accent` er fyld, `--hover` er orange tekst og det, man peger på, og `--selected` er hjertet og kanten om noget, der er slået til.
 - **Tekst på `--accent` er altid `--on-accent`,** aldrig hvid.
+- **Udfyldte knapper har deres egne farver:** `--button` med `--on-button` som tekst. De peger på `--accent`, til knapperne skal se anderledes ud.
 - **Lille tekst er aldrig `--accent` på en lys flade.** Brug `--hover`, men ikke til lille tekst på `--surface-pink`.
 - **Et valgt filter er `--ink`,** ikke orange. Orange er til handlinger.
 - **Bøger har ni farvesæt** i `src/design/bookColors.ts`. Farve, motiv og tekst kommer altid fra samme sæt: `--book-teal` med `--book-teal-motif` og `--book-teal-text`.
@@ -49,7 +50,8 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 
 ## Form og afstand
 
-- **Piller** (`--radius-pill`) er til knapper med tekst, faner, chips, søgefelt og sortering. Skrivefelter har små hjørner (`--radius-field`).
+- **Piller** (`--radius-pill`) er til faner, søgefelt og sortering. Skrivefelter har små hjørner (`--radius-field`).
+- **Hjørnerne på knapper** er `--radius-button`, og kun knapper bruger den. Valg, links og filtre, der kan fylde flere linjer, bruger `--radius-control`.
 - **Jo større flade, jo rundere:** `--radius-card`, `--radius-panel`, `--radius-dialog`, `--radius-surface`.
 - **Bøger** er næsten kantede ved ryggen og let runde yderst: `3px 7px 7px 3px`.
 - **Alt, man kan trykke på, er mindst 44 px højt** (`--space-44`), også når ikonet er mindre.

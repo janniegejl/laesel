@@ -73,7 +73,7 @@ legend {
   min-height: 44px;
   padding: 0 var(--space-16);
   border: 2px solid var(--bg);
-  border-radius: var(--radius-button);
+  border-radius: var(--radius-control);
   background: var(--card);
   box-shadow: 0 0 0 1.5px var(--line);
   color: var(--ink);

@@ -15,6 +15,9 @@
   --on-plum-muted: #f0d9e3;
   --accent: #ff7a3d;
   --on-accent: #1d1520;
+  /* Only the filled buttons, so they can change without anything else. */
+  --button: var(--accent);
+  --on-button: var(--on-accent);
   /* The only two colours Apple allows for its button. */
   --apple: light-dark(#000000, #ffffff);
   --on-apple: light-dark(#ffffff, #000000);
@@ -113,8 +116,10 @@
   --space-48: 48px;
 
   --radius-pill: 999px;
-  /* Looks like a pill on one line, and leaves room for the text in the corners on several. */
+  /* Both look like a pill on one line, and leave room for the text in the corners on several. */
   --radius-button: 24px;
+  /* What is not a button: choices, links and filters. */
+  --radius-control: 24px;
   --radius-surface: 22px;
   --radius-dialog: 20px;
   --radius-empty: 18px;

@@ -48,7 +48,7 @@ const checked = defineModel<boolean>({ required: true })
   --icon-stroke: 2.2;
 
   padding: var(--space-8) var(--space-18);
-  border-radius: var(--radius-button);
+  border-radius: var(--radius-control);
   font: var(--text-button);
 }
 

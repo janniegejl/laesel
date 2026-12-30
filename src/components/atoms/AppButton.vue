@@ -35,8 +35,8 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
 .primary {
   padding: var(--space-10) 22px;
   border: 0;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--button);
+  color: var(--on-button);
   font: var(--text-button-primary);
 }
 

@@ -330,7 +330,7 @@ main:focus,
   height: fit-content;
   padding: var(--space-4) var(--space-14);
   border: 1.5px solid var(--line);
-  border-radius: var(--radius-button);
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--muted);
   font: var(--text-small);

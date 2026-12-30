@@ -123,8 +123,8 @@ button {
   padding: var(--space-6) var(--space-14);
   border: 0;
   border-radius: var(--radius-field);
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--button);
+  color: var(--on-button);
   font-weight: 600;
 }
 
