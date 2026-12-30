@@ -11,6 +11,7 @@ const Layout = defineComponent(
   () => () =>
     h(AppToast, {
       message: toast.message.value,
+      messageId: toast.messageId.value,
       canUndo: toast.canUndo.value,
       onUndo: toast.undo,
       onHold: toast.hold,
@@ -24,14 +25,24 @@ async function wait(seconds: number) {
   await nextTick()
 }
 
+/** Happy DOM does not know who used the mouse, so the test says it. */
+const usesKeyboard = (value: boolean) => {
+  const matches = (element: HTMLElement, selector: string) => [...document.querySelectorAll(selector)].includes(element)
+  vi.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (this: HTMLElement, selector) {
+    return selector === ':focus-visible' ? value && document.activeElement === this : matches(this, selector)
+  })
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
+  usesKeyboard(false)
   layout = showLayout()
 })
 afterEach(() => {
   layout.unmount()
   vi.runAllTimers()
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 describe('the message', () => {
@@ -90,19 +101,15 @@ describe('the message', () => {
     expect(layout.text()).toBe('Bogen er tilbage.')
   })
 
-  it.each([
-    ['is pointed at', 'pointerenter', 'pointerleave'],
-    ['has the keyboard', 'focusin', 'focusout'],
-  ])('stays while it %s, and then has the rest of its time', async (_, begin, end) => {
-    toast.show('Bogen er slettet.', { undo: vi.fn() })
+  it('stays while it is pointed at, and then has the rest of its time', async () => {
+    toast.show('Bogen er slettet.')
     await wait(4)
-    const box = layout.get('.box')
-    await box.trigger(begin)
+    await layout.get('.box').trigger('pointerenter')
     await wait(60)
-    expect(layout.text()).toContain('Bogen er slettet.')
-    await box.trigger(end)
+    expect(layout.text()).toBe('Bogen er slettet.')
+    await layout.get('.box').trigger('pointerleave')
     await wait(1.9)
-    expect(layout.text()).toContain('Bogen er slettet.')
+    expect(layout.text()).toBe('Bogen er slettet.')
     await wait(0.1)
     expect(layout.text()).toBe('')
   })
@@ -122,5 +129,115 @@ describe('the message', () => {
     toast.show('Bogen er opdateret.')
     await nextTick()
     expect(place.textContent).toBe('Bogen er opdateret.')
+  })
+
+  it('is said again when the same is shown twice', async () => {
+    toast.show('Bogen er opdateret.')
+    await nextTick()
+    const first = layout.get('.message').element
+    toast.show('Bogen er opdateret.')
+    await nextTick()
+    expect(layout.get('.message').element).not.toBe(first)
+  })
+})
+
+describe('the keyboard', () => {
+  const undoButton = () => layout.get<HTMLButtonElement>('button').element
+
+  it('is put on the button when it had no place, and then the message stays until it leaves', async () => {
+    usesKeyboard(true)
+    toast.show('Bogen er slettet.', { undo: vi.fn() })
+    await nextTick()
+    expect(document.activeElement).toBe(undoButton())
+    await wait(60)
+    expect(layout.text()).toContain('Bogen er slettet.')
+    undoButton().blur()
+    await nextTick()
+    await wait(5.9)
+    expect(layout.text()).toContain('Bogen er slettet.')
+    await wait(0.1)
+    expect(layout.text()).toBe('')
+  })
+
+  it('does not keep the message for one who uses the mouse', async () => {
+    toast.show('Bogen er slettet.', { undo: vi.fn() })
+    await nextTick()
+    expect(document.activeElement).toBe(undoButton())
+    await wait(6)
+    expect(layout.text()).toBe('')
+  })
+
+  it('stays where it is when it has a place', async () => {
+    const field = document.body.appendChild(document.createElement('input'))
+    field.focus()
+    toast.show('Bogen er slettet.', { undo: vi.fn() })
+    await nextTick()
+    expect(document.activeElement).toBe(field)
+    field.remove()
+  })
+
+  it('does not go from the button of one message to that of the next, where Enter would undo the wrong thing', async () => {
+    usesKeyboard(true)
+    toast.show('Den første', { undo: vi.fn() })
+    await nextTick()
+    const old = undoButton()
+    old.focus()
+    toast.show('Den anden', { undo: vi.fn() })
+    await nextTick()
+    expect(undoButton()).not.toBe(old)
+    expect(document.activeElement).not.toBe(undoButton())
+    // Still in the message, so the button is the next stop.
+    expect(layout.get('.box').element.contains(document.activeElement)).toBe(true)
+  })
+})
+
+describe('whenGone', () => {
+  const whenGone = vi.fn()
+  beforeEach(() => {
+    whenGone.mockReset()
+    toast.show('Bogen er slettet.', { undo: vi.fn(), whenGone })
+  })
+
+  it('is called once when the time is over', async () => {
+    await wait(5.9)
+    expect(whenGone).not.toHaveBeenCalled()
+    await wait(0.1)
+    expect(whenGone).toHaveBeenCalledOnce()
+    toast.clear()
+    expect(whenGone).toHaveBeenCalledOnce()
+  })
+
+  it('is called once when another message takes the place', async () => {
+    toast.show('Bogen er opdateret.')
+    expect(whenGone).toHaveBeenCalledOnce()
+    expect(toast.message.value).toBe('Bogen er opdateret.')
+    await wait(60)
+    expect(whenGone).toHaveBeenCalledOnce()
+  })
+
+  it('is called once when the message is cleared, which takes it away at once', async () => {
+    toast.clear()
+    toast.clear()
+    await wait(60)
+    expect(whenGone).toHaveBeenCalledOnce()
+    expect(layout.text()).toBe('')
+  })
+
+  it('is never called after undo', async () => {
+    toast.undo()
+    toast.clear()
+    toast.show('Bogen er tilbage.')
+    await wait(60)
+    expect(whenGone).not.toHaveBeenCalled()
+  })
+
+  it('can show a message of its own, and every message still ends once', async () => {
+    const nextIsGone = vi.fn()
+    whenGone.mockImplementation(() => toast.show('Det gik galt.'))
+    toast.show('Bogen er opdateret.', { whenGone: nextIsGone })
+    expect(toast.message.value).toBe('Det gik galt.')
+    await wait(60)
+    expect(whenGone).toHaveBeenCalledOnce()
+    expect(nextIsGone).toHaveBeenCalledOnce()
   })
 })

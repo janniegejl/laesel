@@ -24,6 +24,7 @@ import ConfirmDialog from '../molecules/ConfirmDialog.vue'
 import EmptyState from '../molecules/EmptyState.vue'
 import PaperList from '../molecules/PaperList.vue'
 import SearchAndSort from '../molecules/SearchAndSort.vue'
+import SortMenu from '../molecules/SortMenu.vue'
 import YearPicker from '../molecules/YearPicker.vue'
 import BookShelf from '../organisms/BookShelf.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
@@ -88,6 +89,13 @@ const books = computed(() =>
     book({ id: 'house', title: titles.motif.house, motif: 'house' }),
     book({ id: 'none', title: titles.motif.none, motif: 'none', status: 'want' }),
   ]),
+)
+/** From two years, newest first, and one without a date. */
+const severalYears = computed(() =>
+  ['2026-03-14', '2026-01-02', '2025-08-20', '2025', ''].flatMap((finished, index) => {
+    const item = books.value[index]
+    return item ? { ...item, finished } : []
+  }),
 )
 const current = computed(() =>
   withHearts([
@@ -363,13 +371,7 @@ function remove() {
         <section>
           <h3>{{ texts.searchAndSort.name }}</h3>
           <p>{{ texts.searchAndSort.about }}</p>
-          <SearchAndSort
-            v-model:status="statusFilter"
-            v-model:query="query"
-            v-model:order="order"
-            :counts="counts"
-            sortable
-          >
+          <SearchAndSort v-model:status="statusFilter" v-model:query="query" :counts="counts">
             <AppButton variant="primary">{{ bookshelf.add }}</AppButton>
           </SearchAndSort>
         </section>
@@ -392,6 +394,12 @@ function remove() {
           <h3>{{ texts.bookShelf.name }}</h3>
           <p>{{ texts.bookShelf.about }}</p>
           <BookShelf :title="bookshelf.readIn(2026)" :books="books" @toggle-favorite="toggleHeart">
+            <template #actions><SortMenu v-model="order" /></template>
+            <YearPicker v-model="year" :years="[2026, 2025]" />
+          </BookShelf>
+          <p>{{ texts.bookShelf.allYears }}</p>
+          <BookShelf :title="bookshelf.status.read" :books="severalYears" group-by-year @toggle-favorite="toggleHeart">
+            <template #actions><SortMenu v-model="order" /></template>
             <YearPicker v-model="year" :years="[2026, 2025]" />
           </BookShelf>
         </section>
@@ -484,7 +492,13 @@ function remove() {
       @confirm="remove"
       @cancel="isAsking = false"
     />
-    <AppToast :message="toast.message.value" :can-undo="toast.canUndo.value" @undo="toast.undo" @hold="toast.hold" />
+    <AppToast
+      :message="toast.message.value"
+      :message-id="toast.messageId.value"
+      :can-undo="toast.canUndo.value"
+      @undo="toast.undo"
+      @hold="toast.hold"
+    />
   </main>
 </template>
 

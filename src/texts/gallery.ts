@@ -119,11 +119,15 @@ export const gallery = {
   },
   searchAndSort: {
     name: 'SearchAndSort',
-    about: 'Filtre, søgning og sortering. På telefon står filtrene på én linje.',
+    about: 'Filtre og søgning. På telefon står filtrene på én linje.',
   },
   yearPicker: { name: 'YearPicker', about: 'Vises først, når der er mere end ét år.' },
   currentlyReading: { name: 'CurrentlyReading', about: 'Bøger i gang. Uden sidetal vises der ingen procent.' },
-  bookShelf: { name: 'BookShelf', about: 'Bøger på hylden. Den samme bog kan stå her to gange, når den er genlæst.' },
+  bookShelf: {
+    name: 'BookShelf og SortMenu',
+    about: 'Bøger på hylden. Den samme bog kan stå her to gange, når den er genlæst.',
+    allYears: 'Alle år på én gang, med en overskrift for hvert.',
+  },
   emptyState: { name: 'EmptyState', about: 'Når der ikke er noget at vise endnu, eller en søgning intet finder.' },
   paperList: {
     name: 'PaperList',

@@ -1,14 +1,16 @@
-import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import BookCover from '../../src/components/molecules/BookCover.vue'
 import ConfirmDialog from '../../src/components/molecules/ConfirmDialog.vue'
 import YearPicker from '../../src/components/molecules/YearPicker.vue'
 import BookShelf from '../../src/components/organisms/BookShelf.vue'
 import CurrentlyReading from '../../src/components/organisms/CurrentlyReading.vue'
 import SpineShelf from '../../src/components/organisms/SpineShelf.vue'
+import { formatDate } from '../../src/logic/dates'
 import type { Book } from '../../src/logic/types'
 import { booksInYear, type Reading } from '../../src/logic/years'
 import { bookshelf as texts } from '../../src/texts/bookshelf'
+import { rating } from '../../src/texts/rating'
 
 const garden: Book = {
   id: 'garden',
@@ -44,7 +46,52 @@ describe('BookCover', () => {
   })
 })
 
+describe('what a cover shows', () => {
+  const ribbon = (book: Partial<Book>, showReading?: boolean) => {
+    const cover = mount(BookCover, { props: { book: { ...garden, ...book }, showReading } })
+    return Object.values(texts.ribbon).filter((label) => cover.text().includes(label))
+  }
+
+  it('has a ribbon for the book club, which says so when the club is reading the book now', () => {
+    expect(ribbon({ isBookClub: true })).toEqual([texts.ribbon.club])
+    expect(ribbon({ isBookClub: true, status: 'reading' })).toEqual([texts.ribbon.both])
+    expect(ribbon({})).toEqual([])
+  })
+
+  it('has a ribbon on a book that is being read only where that is asked for', () => {
+    expect(ribbon({ status: 'reading' }, true)).toEqual([texts.ribbon.reading])
+    expect(ribbon({ status: 'reading' })).toEqual([])
+    expect(ribbon({ status: 'read' }, true)).toEqual([])
+  })
+
+  it('has the stars, also read aloud, and none on a book without', async () => {
+    const cover = mount(BookCover, { props: { book: garden } })
+    expect(cover.get('.stars').text()).toBe('★★★★★')
+    expect(cover.get('.stars .missing').text()).toBe('★')
+    expect(cover.get('.cover').text()).toContain(rating.outOfFive(4))
+    await cover.setProps({ book: { ...garden, rating: 0 } })
+    expect(cover.text()).not.toContain('★')
+  })
+})
+
 describe('SpineShelf', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens the book that is clicked', async () => {
+    const shelf = mount(SpineShelf, { props: { books: [reading({}), reading({ id: 'other' })], year: 2026 } })
+    await shelf.findAll('.book-spine').at(1)?.trigger('click')
+    expect(shelf.emitted('open')).toEqual([['other']])
+  })
+
+  it('starts from the newest book again when the year changes', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const shelf = mount(SpineShelf, { props: { books: [reading({})], year: 2026 } })
+    const list = shelf.get('.shelf').element
+    list.scrollLeft = 400
+    await shelf.setProps({ year: 2025 })
+    expect(list.scrollLeft).toBe(0)
+  })
+
   const spines = (books: Reading[]) =>
     mount(SpineShelf, { props: { books, year: 2026 } })
       .findAll('button[title]')
@@ -71,7 +118,27 @@ describe('SpineShelf', () => {
   })
 })
 
+/** The heart is given, and the book stays closed. The cover opens it. */
+async function expectHeartAndCover(shelf: VueWrapper) {
+  await shelf.get('[aria-pressed]').trigger('click')
+  expect(shelf.emitted('toggleFavorite')).toEqual([['garden']])
+  expect(shelf.emitted('open')).toBeUndefined()
+  await shelf.get('.cover').trigger('click')
+  expect(shelf.emitted('open')).toEqual([['garden']])
+}
+
 describe('BookShelf', () => {
+  it('gives the heart without opening the book', async () => {
+    await expectHeartAndCover(mount(BookShelf, { props: { title: 'Læst', books: [reading({})] } }))
+  })
+
+  it('says when a book was read, and when it was read again', () => {
+    const books = [reading({ rereadNumber: 1 }), reading({ finished: '2025-01-05' })]
+    const text = mount(BookShelf, { props: { title: 'Bøger', books } }).text()
+    expect(text).toContain(`Genlæst ${formatDate('2026-02-10')}`)
+    expect(text).toContain(`Læst ${formatDate('2025-01-05')}`)
+  })
+
   it('counts one book as one', async () => {
     const shelf = mount(BookShelf, { props: { title: 'Læst', books: [reading({})] } })
     expect(shelf.get('h2').text()).toBe('Læst 1 bog')
@@ -88,6 +155,10 @@ describe('BookShelf', () => {
       `${texts.years.noDate} 1 bog`,
     ])
   })
+})
+
+it('CurrentlyReading gives the heart without opening the book', async () => {
+  await expectHeartAndCover(mount(CurrentlyReading, { props: { books: [reading({ status: 'reading' })] } }))
 })
 
 it('CurrentlyReading leaves out how far it is when the number of pages is unknown', async () => {

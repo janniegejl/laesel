@@ -7,29 +7,54 @@ import { bookshelf as texts } from '../../texts/bookshelf'
 const props = defineProps<{
   /** One sentence. Empty when there is nothing to say. */
   message: string
+  /** Another number for each message, so the same words are read aloud when they are shown again. */
+  messageId?: number
   /** Shows the button that takes back what was done. */
   canUndo?: boolean
 }>()
 const emit = defineEmits<{
   undo: []
-  /** True while the user points at the message or has the keyboard on it, so it must stay. */
+  /** True while the user points at the message or has come to it with the keyboard, so it must stay. */
   hold: [isHeld: boolean]
 }>()
 
 const box = useTemplateRef('box')
+const undoButton = useTemplateRef('undoButton')
 const hasPointer = ref(false)
-const hasFocus = ref(false)
-const isHeld = computed(() => hasPointer.value || hasFocus.value)
+const hasKeyboard = ref(false)
+const isHeld = computed(() => hasPointer.value || hasKeyboard.value)
 watch(isHeld, (value) => {
   emit('hold', value)
 })
 
+const hasFocus = () => box.value?.contains(document.activeElement) ?? false
+/** A click with the mouse also puts the focus on the button, but does not keep the message. */
+function updateKeyboard() {
+  hasKeyboard.value = hasFocus() && (document.activeElement?.matches(':focus-visible') ?? false)
+}
+
+/**
+ * The message is last on the page, so the keyboard is put on its button when it has no other place. When it was on the
+ * button of the message before, it goes to the box instead: there Enter does nothing, and the button comes next.
+ */
+function placeKeyboard(wasInMessage: boolean) {
+  if (!props.canUndo || document.activeElement !== document.body) return
+  const place = wasInMessage ? box.value : undoButton.value
+  place?.focus({ preventScroll: true })
+}
+
+const shown = () => [props.message, props.messageId, props.canUndo]
+let hadFocus = false
+watch(shown, () => {
+  hadFocus = hasFocus()
+})
 // What disappears under the pointer or the keyboard does not say that they have left it.
 watch(
-  () => [props.message, props.canUndo],
+  shown,
   () => {
+    placeKeyboard(hadFocus)
     hasPointer.value &&= box.value !== null
-    hasFocus.value = box.value?.contains(document.activeElement) ?? false
+    updateKeyboard()
   },
   { flush: 'post' },
 )
@@ -44,13 +69,16 @@ onBeforeUnmount(() => {
       v-if="message"
       ref="box"
       class="box"
+      tabindex="-1"
       @pointerenter="hasPointer = true"
       @pointerleave="hasPointer = false"
-      @focusin="hasFocus = true"
-      @focusout="hasFocus = false"
+      @focusin="updateKeyboard"
+      @focusout="hasKeyboard = false"
     >
-      <span class="message">{{ message }}</span>
-      <button v-if="canUndo" type="button" @click="emit('undo')">{{ texts.undo }}</button>
+      <span :key="`message-${messageId}`" class="message">{{ message }}</span>
+      <button v-if="canUndo" :key="`undo-${messageId}`" ref="undoButton" type="button" @click="emit('undo')">
+        {{ texts.undo }}
+      </button>
     </div>
   </div>
 </template>

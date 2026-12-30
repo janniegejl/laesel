@@ -39,7 +39,7 @@ const readOn = ({ status, finished, rereadNumber }: Reading) =>
       <h2 :id="`${id}-title`">
         {{ title }} <small>{{ texts.books(books.length) }}</small>
       </h2>
-      <!-- Beside the title. -->
+      <!-- Beside the title, for SortMenu. -->
       <slot name="actions" />
     </div>
     <!-- Between the title and the books, for the choice of year. -->
@@ -102,8 +102,8 @@ small {
   font-weight: 400;
 }
 
-/* The first one stands right under the title. */
-.top + .year {
+/* The first one stands right under the title, or under the choice of year. */
+.book-shelf > .year:not(.books ~ .year) {
   margin-top: 0;
   padding-top: 0;
   border: 0;

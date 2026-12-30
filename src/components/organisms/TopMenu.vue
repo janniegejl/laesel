@@ -12,7 +12,10 @@ defineProps<{
   lead?: string
 }>()
 const emit = defineEmits<{
-  /** A link was clicked, with the page it leads to. Also when that page is open already, so it can start afresh. */
+  /**
+   * A link was followed, with the page it leads to. Also when that page is open already, so it can start afresh, but
+   * not when the link is opened in a new tab or window.
+   */
   navigate: [to: string]
 }>()
 
@@ -24,7 +27,8 @@ const menuButton = useTemplateRef('menuButton')
 /** Only on a phone. On a wider screen the menu is always there. */
 const isOpen = ref(false)
 
-function follow(to: string) {
+function follow({ metaKey, ctrlKey, shiftKey, altKey }: MouseEvent, to: string) {
+  if (metaKey || ctrlKey || shiftKey || altKey) return
   isOpen.value = false
   emit('navigate', to)
 }
@@ -54,7 +58,7 @@ onBeforeUnmount(() => {
       <div ref="header" class="top">
         <div>
           <h1>
-            <RouterLink :to="HOME" class="name" :aria-label="texts.menu.home" @click="follow(HOME)">
+            <RouterLink :to="HOME" class="name" :aria-label="texts.menu.home" @click="follow($event, HOME)">
               <svg :viewBox="LOGO_VIEW_BOX" aria-hidden="true">
                 <path v-for="{ d, part } in LOGO" :key="d" :d="d" :class="part" />
               </svg>
@@ -75,7 +79,7 @@ onBeforeUnmount(() => {
         </button>
         <nav :id="`${id}-menu`" class="menu" :class="{ open: isOpen }" :aria-label="texts.menu.label">
           <div class="links">
-            <RouterLink v-for="{ label, to } in items" :key="to" :to="to" class="link" @click="follow(to)">{{
+            <RouterLink v-for="{ label, to } in items" :key="to" :to="to" class="link" @click="follow($event, to)">{{
               label
             }}</RouterLink>
           </div>

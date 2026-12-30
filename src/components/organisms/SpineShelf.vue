@@ -185,6 +185,11 @@ watch(
   scrollbar-width: none;
 }
 
+/* A book the keyboard has reached near an end must be seen, and so must its ring. */
+.shelf:has(:focus-visible) {
+  mask-image: none;
+}
+
 li {
   flex: none;
 }

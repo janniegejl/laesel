@@ -1,12 +1,20 @@
 // The message at the bottom of the page. There is one for the whole app: any page or organism can show it, and
-// the layout of the page gives `message`, `canUndo`, `undo` and `hold` to AppToast.
+// the layout of the page gives `message`, `messageId`, `canUndo`, `undo` and `hold` to AppToast.
 import { computed, shallowRef, type ComputedRef } from 'vue'
 
-type Undo = () => unknown
+type Action = () => void
 
 export interface ToastOptions {
-  /** Takes back what was done. Gives the message a button, and runs at most once. */
-  undo?: Undo
+  /**
+   * Takes back what was done. Gives the message a button, and runs at most once. Nobody waits for it here, so it
+   * must handle its own errors, also those that come later from a promise.
+   */
+  undo?: Action
+  /**
+   * What was done can no longer be undone: the time is over, another message has taken the place, or clear() was
+   * called. Runs exactly once, and never after undo. As with undo, it must handle its own errors.
+   */
+  whenGone?: Action
   /** How long the message stays: 6 seconds, unless something was deleted. */
   seconds?: number
 }
@@ -16,43 +24,56 @@ export const SECONDS_AFTER_DELETING = 15
 const SECONDS = 6
 
 interface Toast {
+  id: number
   message: string
-  undo: Undo | undefined
+  undo: Action | undefined
+  whenGone: Action | undefined
 }
 
 const current = shallowRef<Toast | null>(null)
 const message = computed(() => current.value?.message ?? '')
+const messageId = computed(() => current.value?.id ?? 0)
 const canUndo = computed(() => current.value?.undo !== undefined)
 
+let lastId = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 /** In milliseconds: what is left of the time, and when it last began to run. */
 let left = 0
 let runningSince = 0
 let isHeld = false
 
-function hide() {
+/** Takes the message away and stops its time. The caller decides what that means for what was done. */
+function takeAway() {
+  const toast = current.value
   clearTimeout(timer)
   current.value = null
+  return toast
+}
+
+/** For when nobody is to see or undo it any more, such as before the user is signed out. */
+function clear() {
+  takeAway()?.whenGone?.()
 }
 
 function run() {
   runningSince = Date.now()
-  timer = setTimeout(hide, left)
+  timer = setTimeout(clear, left)
 }
 
 /** Takes the place of the message before, which can then no longer be undone. */
-function show(text: string, { undo, seconds = SECONDS }: ToastOptions = {}) {
-  hide()
-  current.value = { message: text, undo }
+function show(text: string, { undo, whenGone, seconds = SECONDS }: ToastOptions = {}) {
+  const before = takeAway()
+  lastId += 1
+  current.value = { id: lastId, message: text, undo, whenGone }
   left = seconds * 1000
   if (!isHeld) run()
+  // Last, so a message that this shows is the newest.
+  before?.whenGone?.()
 }
 
-/** Hides the message first, so what is undone can show a new one. */
+/** Takes the message away first, so what is undone can show a new one. */
 function undo() {
-  const takeBack = current.value?.undo
-  hide()
-  takeBack?.()
+  takeAway()?.undo?.()
 }
 
 /** While it is held the time stands still. Afterwards the rest of it runs. */
@@ -68,11 +89,14 @@ function hold(value: boolean) {
 
 export interface UseToast {
   show: (message: string, options?: ToastOptions) => void
+  clear: () => void
   /** For the layout of the page only. */
   message: ComputedRef<string>
+  /** Another number for each message, so the same words are read aloud when they are shown again. */
+  messageId: ComputedRef<number>
   canUndo: ComputedRef<boolean>
   undo: () => void
   hold: (isHeld: boolean) => void
 }
 
-export const useToast = (): UseToast => ({ show, message, canUndo, undo, hold })
+export const useToast = (): UseToast => ({ show, clear, message, messageId, canUndo, undo, hold })
