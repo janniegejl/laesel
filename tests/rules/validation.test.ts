@@ -70,6 +70,9 @@ const choices: [Kind, string, readonly string[]][] = [
   ['dogEar', 'kind', dogEarSchema.shape.kind.options],
 ]
 
+/** Allowed, though some look like the reserved ones. */
+const unusualIds = ['___', 'a__b__', '__a', 'b__', 'mylists', 'listsa', 'A-z_9', text(80)]
+
 /** Every field, filled in. */
 const fullBook = {
   ...book,
@@ -136,6 +139,7 @@ const longestTexts = (letter: string) =>
 const largestBook = (letter: string) => ({
   ...fullBook,
   ...longestTexts(letter),
+  rating: LIMITS.rating,
   pages: LIMITS.pages,
   currentPage: LIMITS.pages,
   previousReads: readings(LIMITS.previousReads),
@@ -175,8 +179,9 @@ describe('accepts', () => {
     }
   })
   it('a half-known date', () => expectAccepted('book', { started: '2024', finished: '2024-05-06' }))
-  it('ids that look like the reserved ones', () =>
-    expectAccepted('book', { companionIds: ['___', 'a__b__', '__a', 'b__', 'mylists', 'listsa', 'A-z_9'] }))
+  it('ids that look like the reserved ones', () => expectAccepted('book', { companionIds: unusualIds }))
+  it.each(unusualIds)('a dog-ear for the book %s', (bookId) => expectAccepted('dogEar', { bookId }))
+  it('the highest goal', () => expectAccepted('goals', { currentGoal: LIMITS.goal.max }))
   it('no goals at all', async () => {
     await expectAllowed(reader.doc('users/reader/settings/goals').set({}))
     await expectAccepted('goals', { goalsByYear: {} })
