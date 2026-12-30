@@ -64,6 +64,28 @@ describe('checks.yml', () => {
   })
 })
 
+describe('the key to SonarQube', () => {
+  const { env = {}, steps = [] } = jobOf('checks', 'sonarqube')
+  const key = ['$', '{{ secrets.SONAR_TOKEN }}'].join('')
+
+  // The key can do whatever the person behind it can. A change that nobody has approved must not see it.
+  it('is only given to the scan and to a program from main', () => {
+    const withKey = steps.filter((step) => step.env?.SONAR_TOKEN === key)
+    expect(Object.values(env)).not.toContain(key)
+    expect(withKey.map(({ uses, run }) => run ?? uses?.split('@')[0])).toEqual([
+      'SonarSource/sonarqube-scan-action',
+      'node approved/scripts/checks/sonar-accepted.mjs',
+    ])
+    const approved = steps.find((step) => step.with?.path === 'approved')
+    expect(approved?.with).toMatchObject({ ref: 'refs/heads/main', 'persist-credentials': false })
+  })
+
+  it('is given to no other job', () => {
+    const others = [...allJobs()].filter(({ name }) => name !== 'SonarQube').flatMap(({ steps: all = [] }) => all)
+    expect(others.filter((step) => step.env?.SONAR_TOKEN)).toEqual([])
+  })
+})
+
 describe('every workflow', () => {
   const steps = allJobs().flatMap(({ steps: all = [] }) => all)
   const commands = allJobs().flatMap(commandsOf)

@@ -10,7 +10,8 @@ export interface Job {
   uses?: string
   with?: Record<string, unknown>
   permissions?: Record<string, string>
-  steps?: { run?: string; uses?: string; with?: Record<string, unknown> }[]
+  env?: Record<string, string>
+  steps?: { run?: string; uses?: string; with?: Record<string, unknown>; env?: Record<string, string> }[]
 }
 
 export const read = (file: string) => readFileSync(join(repo, file), 'utf8')

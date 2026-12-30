@@ -97,6 +97,7 @@ Mere om kontrollerne og målingerne står i [kontroller.md](kontroller.md).
 - **`main` kontrolleres som en del af QA-kørslen,** så kontrollerne ikke kører to gange. Alle kontroller køres igen før hver udgivelse, også ved en tilbagerulning.
 - **Kontroller, der ikke kører appens kode, har deres eget job på GitHub.** En test kunne ellers ændre deres svar.
 - **`package.json` er ikke beskyttet,** så en ny pakke ikke kræver Lars. Til gengæld er versionerne af værktøjerne til kontrollerne låst i `scripts/check-tools.json`. Det koster, at en ny version af dem altid kræver Lars.
+- **Nøglen til SonarQube kan mere, end den skal bruges til.** Gratisplanen har kun personlige nøgler. Den laves derfor af et medlem med få rettigheder, og kun selve analysen og et program fra `main` får den at se.
 - **Kun det, der har været i QA, kan komme i produktion.** `deploy.yml` ser efter kørslen af `qa.yml` for netop det commit. Skridt undervejs i en pull request kan ikke udgives, og derfor er squash og rebase slået fra.
 - **En udgivelse uden et beskyttet miljø stoppes.** GitHub ville ellers selv lave miljøet uden godkendelse.
 

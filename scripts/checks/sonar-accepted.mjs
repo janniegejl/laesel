@@ -1,5 +1,6 @@
 // Whoever can sign in to SonarQube can accept a finding there, and then it no longer counts. So every
 // finding that is accepted, rejected or put off must also be in sonar-accepted.json, which needs an approval.
+// The program and the list are taken from main, so a change cannot accept its own findings.
 // Runs on GitHub after SonarQube, and not in the check program: it needs SonarQube's answer.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -69,7 +70,7 @@ if (import.meta.main) {
     const lines = unknown.map(({ rule, file, message }) => `- ${file}: ${message} (${rule})`)
     throw new Stop(
       `Fund er accepteret eller afvist i SonarQube uden at stå i ${FILE}:\n\n${lines.join('\n')}\n\n` +
-        'Ret fundet i koden, eller åbn det igen i SonarQube. Skal det accepteres, så skriv det i filen med en grund.',
+        'Ret fundet i koden, eller åbn det igen i SonarQube. Skal det accepteres, så skriv det i filen med en grund, og læg den ændring på main først, i sin egen pull request.',
     )
   })
 }

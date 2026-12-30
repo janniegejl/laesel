@@ -161,10 +161,10 @@ jobs:
     timeout-minutes: 15
     env:
       SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      HAS_KEY: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
       - name: Er nøglen der?
-        if: env.SONAR_TOKEN == ''
+        if: env.HAS_KEY != 'true'
         run: |
           echo "Nøglen SONAR_TOKEN mangler. Dependabot har sin egen liste over hemmeligheder, og ændringer fra fremmede får den aldrig. Se docs/flytning.md." >> "$GITHUB_STEP_SUMMARY"
           exit 1
@@ -182,13 +182,23 @@ jobs:
         with:
           name: coverage
           path: coverage
+      # The key can do whatever the person behind it can, so only these two steps get it: the scan, and a program
+      # and a list that are on main already.
       - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
-      - run: node scripts/checks/sonar-accepted.mjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          path: approved
+          persist-credentials: false
+      - run: node approved/scripts/checks/sonar-accepted.mjs
         env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           PULL_REQUEST: ${{ github.event.pull_request.number }}
 
   # The only check that main requires. Its name is written in GitHub's settings, so do not change it. It was
