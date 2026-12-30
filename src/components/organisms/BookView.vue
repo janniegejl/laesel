@@ -1,0 +1,185 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { BookIcon } from '../../logic/bookIcons'
+import { readingLines } from '../../logic/bookView'
+import { formatDate } from '../../logic/dates'
+import type { StoredBook } from '../../logic/types'
+import { bookForm } from '../../texts/bookForm'
+import { bookshelf } from '../../texts/bookshelf'
+import { rating as ratingTexts } from '../../texts/rating'
+import AppButton from '../atoms/AppButton.vue'
+import AppIcon from '../atoms/AppIcon.vue'
+import IconButton from '../atoms/IconButton.vue'
+import BackCover from '../molecules/BackCover.vue'
+import BookCover from '../molecules/BookCover.vue'
+import BookIcons from '../molecules/BookIcons.vue'
+
+// One view is for one book. Give it a new key for another.
+const props = defineProps<{
+  book: StoredBook
+  icons: readonly BookIcon[]
+  /** Open it with the back first. */
+  isTurned?: boolean
+}>()
+const emit = defineEmits<{
+  toggleFavorite: []
+  showAuthor: [name: string]
+  showClub: []
+  showIcon: [kind: BookIcon['kind']]
+  writeSummary: []
+  readAgain: []
+}>()
+
+const texts = bookshelf.view
+const turned = ref(props.isTurned)
+const turn = () => (turned.value = !turned.value)
+const lines = computed(() => readingLines(props.book).map(({ kind, date }) => texts[kind](formatDate(date))))
+/** The back is turned to with a button of its own here. */
+const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
+</script>
+
+<template>
+  <div class="book-view">
+    <div class="object">
+      <div class="sides" :class="{ turned }">
+        <div class="front" :inert="turned || undefined" :aria-hidden="turned || undefined">
+          <!-- The stars stand beside the book here, so not on it too. -->
+          <BookCover
+            :book="book"
+            class="large"
+            @open="turn"
+            @toggle-favorite="emit('toggleFavorite')"
+            @show-club="emit('showClub')"
+          />
+        </div>
+        <div class="behind" :inert="!turned || undefined" :aria-hidden="!turned || undefined">
+          <BackCover :book="book" @turn="turn" @write-summary="emit('writeSummary')" />
+        </div>
+      </div>
+    </div>
+
+    <div class="about">
+      <p v-if="book.rating" class="stars" role="img" :aria-label="ratingTexts.outOfFive(book.rating)">
+        {{ '★'.repeat(book.rating) }}<span>{{ '★'.repeat(5 - book.rating) }}</span>
+      </p>
+      <h3>{{ book.title }}</h3>
+      <button
+        v-if="book.author"
+        type="button"
+        class="author"
+        :aria-label="bookshelf.filtered.author(book.author)"
+        @click="emit('showAuthor', book.author)"
+      >
+        {{ book.author }}
+      </button>
+      <div v-for="(line, index) in lines" :key="index" class="line">{{ line }}</div>
+      <div class="icons">
+        <BookIcons :title="book.title" :icons="others" @choose="emit('showIcon', $event)" />
+        <IconButton :label="texts.turn" :pressed="turned" @click="turn"><AppIcon name="backCover" /></IconButton>
+      </div>
+      <AppButton v-if="book.status === 'read'" variant="ghost" @click="emit('readAgain')">
+        <AppIcon name="restart" />{{ bookForm.readAgain }}
+      </AppButton>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.book-view {
+  display: grid;
+  gap: var(--space-24);
+  justify-items: center;
+}
+
+.object {
+  width: min(300px, 100%);
+  perspective: 1200px;
+}
+
+.sides {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.turned {
+  transform: rotateY(180deg);
+}
+
+.front,
+.behind {
+  backface-visibility: hidden;
+}
+
+.large :deep(.stars) {
+  display: none;
+}
+
+.behind {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+
+.about {
+  justify-self: stretch;
+  min-width: 0;
+}
+
+.stars {
+  margin: 0;
+  color: var(--selected);
+  font-size: 21px;
+  letter-spacing: 2px;
+}
+
+.stars span {
+  color: var(--line);
+}
+
+h3 {
+  margin: var(--space-4) 0;
+  font: var(--text-number-large);
+  overflow-wrap: anywhere;
+}
+
+.author {
+  display: block;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.author:hover {
+  color: var(--selected);
+}
+
+.line {
+  color: var(--muted);
+}
+
+.icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-10);
+  margin: var(--space-12) 0;
+}
+
+@media (min-width: 700px) {
+  .book-view {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: var(--space-24) 40px;
+    align-items: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sides {
+    transition: transform 0.5s;
+  }
+}
+</style>

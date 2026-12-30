@@ -7,7 +7,13 @@ import RoundButton from '../atoms/RoundButton.vue'
 import AppToast from '../molecules/AppToast.vue'
 
 // Open as long as it is on the page, so show it with v-if and take it away on `close`.
-defineProps<{ title: string }>()
+defineProps<{
+  title: string
+  /** The content shows the title itself. It is still read aloud. */
+  isTitleHidden?: boolean
+  /** Room for two things side by side. */
+  isWide?: boolean
+}>()
 /** By the back button or Escape. A click beside the dialog does nothing, so it cannot lose what is written. */
 const emit = defineEmits<{ close: [] }>()
 
@@ -46,10 +52,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="app-dialog" :aria-labelledby="id" @close="tell">
+  <dialog ref="dialog" class="app-dialog" :class="{ wide: isWide }" :aria-labelledby="id" @close="tell">
     <div class="top">
       <RoundButton :label="common.back" @click="close"><AppIcon name="back" /></RoundButton>
-      <h2 :id="id">{{ title }}</h2>
+      <h2 :id="id" :class="{ 'out-of-sight': isTitleHidden }">{{ title }}</h2>
       <!-- Stays in sight while the rest is scrolled, so the button that saves belongs here. -->
       <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
     </div>
@@ -61,6 +67,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.out-of-sight {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .app-dialog {
   width: min(560px, calc(100% - 24px));
   max-width: none;
@@ -73,6 +88,10 @@ onBeforeUnmount(() => {
   overscroll-behavior: contain;
   /* So a field that gets the keyboard is not left under the top. */
   scroll-padding: 90px 0 var(--space-24);
+}
+
+.wide {
+  width: min(820px, calc(100% - 24px));
 }
 
 .app-dialog::backdrop {
@@ -96,7 +115,10 @@ h2 {
 }
 
 .actions {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-4);
   margin-left: auto;
 }
 

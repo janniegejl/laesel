@@ -177,6 +177,10 @@ export const gallery = {
     name: 'BookIcons og OtherChoices',
     about: 'Ikonerne under en bog, og den stille linje under en overskrift.',
   },
+  bookView: {
+    name: 'BookView og BackCover',
+    about: 'En bog set for sig selv. Tryk på bogen for at vende den.',
+  },
   bookForm: {
     name: 'AppDialog og BookForm',
     about: 'Formularen til en ny bog og til en, der er på reolen. Knapperne åbner den i dialogen, som siden gør.',
