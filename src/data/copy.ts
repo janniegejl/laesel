@@ -2,6 +2,7 @@
 import { getDoc, runTransaction, type Transaction } from 'firebase/firestore/lite'
 import { AppError } from '../logic/appError'
 import { toBackup, type StoredDocument } from '../logic/backup'
+import { toDateText } from '../logic/dates'
 import {
   createPlan,
   hasSameContent,
@@ -225,7 +226,7 @@ function readClock(): { date: string; time: string } {
   const now = new Date()
   const twoDigits = (value: number) => String(value).padStart(2, '0')
   return {
-    date: `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`,
+    date: toDateText(now),
     time: `${twoDigits(now.getHours())}-${twoDigits(now.getMinutes())}`,
   }
 }

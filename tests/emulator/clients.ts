@@ -73,6 +73,31 @@ export function shortenWaits(...names: (keyof typeof WAITS)[]) {
   )
 }
 
+/**
+ * As shortenWaits, but only once `caught` is done. The waits that have begun by then are cut short too. Otherwise the
+ * app could give up on a slow machine before it has sent the work that the test wants to hold back.
+ */
+export function shortenWaitsAfter(caught: Promise<void>, ...names: (keyof typeof WAITS)[]) {
+  const clearRealTimeout = globalThis.clearTimeout
+  const begun = new Map<unknown, () => void>()
+  vi.stubGlobal('setTimeout', (work: (...args: unknown[]) => void, ms = 0, ...args: unknown[]) => {
+    const timer = setRealTimeout(work, ms, ...args)
+    if (names.some((name) => WAITS[name](ms))) begun.set(timer, () => work(...args))
+    return timer
+  })
+  vi.stubGlobal('clearTimeout', (timer?: NodeJS.Timeout) => {
+    begun.delete(timer)
+    clearRealTimeout(timer)
+  })
+  void caught.then(() => {
+    shortenWaits(...names)
+    begun.forEach((work, timer) => {
+      clearRealTimeout(timer as NodeJS.Timeout)
+      work()
+    })
+  })
+}
+
 export const eventually = (check: () => void | Promise<void>) => vi.waitFor(check, { timeout: 40_000, interval: 20 })
 
 /** For what must not happen: long enough for an answer that is on its way to arrive. */

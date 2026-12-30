@@ -32,6 +32,7 @@ import {
   outcomesOf,
   rejectsWith,
   shortenWaits,
+  shortenWaitsAfter,
   signUpNew,
   writeUnchecked,
 } from '../emulator/clients'
@@ -178,7 +179,7 @@ describe('deleteAccount', () => {
 
   it('is refused at once while an import is running, and the other way round', async () => {
     const plan = await planImport(copyOf(5))
-    const release = holdFirstSave()
+    const { release } = holdFirstSave()
     const running = runImport(plan, () => undefined)
     // Before the password is looked at.
     await rejectsWith(deleteAccount({ method: 'password', password: 'wrong-password' }), 'import-running')
@@ -199,8 +200,8 @@ describe('deleteAccount', () => {
 
   it('deletes nothing as long as a batch the import gave up on can still arrive', async () => {
     const plan = await planImport(copyOf(5))
-    shortenWaits('answers', 'saving')
-    const release = holdFirstSave()
+    const { release, caught } = holdFirstSave()
+    shortenWaitsAfter(caught, 'answers', 'saving')
     await rejectsWith(
       runImport(plan, () => undefined),
       'import-interrupted',

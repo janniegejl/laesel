@@ -109,7 +109,7 @@ it('takes no more changes when only the dog-ears have stopped', async () => {
   expect(await onServer(uid, 'books/garden')).toEqual(garden)
 })
 
-it('takes no more changes when Firestore Firestore no longer tells what the server has', async () => {
+it('takes no more changes when Firestore no longer tells what the server has', async () => {
   const { uid } = await signUpNew()
   await writeUnchecked(uid, 'books/garden', garden)
   await writeUnchecked(uid, 'books/other', { ...garden, id: 'other' })

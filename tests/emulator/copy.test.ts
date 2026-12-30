@@ -31,6 +31,7 @@ import {
   outcomesOf,
   rejectsWith,
   shortenWaits,
+  shortenWaitsAfter,
   signUpNew,
   writeUnchecked,
 } from './clients'
@@ -447,24 +448,24 @@ describe('one at a time', () => {
 
   it('does not begin while a batch that was given up can still arrive', async () => {
     const plan = await planImport(createCopy(5))
-    shortenWaits('answers', 'saving')
-    const importNow = holdFirstSave()
+    const theImport = holdFirstSave()
+    shortenWaitsAfter(theImport.caught, 'answers', 'saving')
     await rejectsWith(runImport(plan, ignore), 'import-interrupted')
     // It would be without the books that come a moment later.
     await rejectsWith(exportCopy(), 'unsaved-changes')
     vi.unstubAllGlobals()
-    importNow()
+    theImport.release()
     await exportCopy()
 
     const next = await planImport(createCopy(6))
-    shortenWaits('answers', 'saving')
-    const deleteNow = holdFirstSave()
+    const theDeletion = holdFirstSave()
+    shortenWaitsAfter(theDeletion.caught, 'answers', 'saving')
     await rejectsWith(deleteAccount(withPassword), 'deletion-interrupted')
     // These would lose their books when the deletion arrives.
     await rejectsWith(planImport(createCopy(6)), 'unsaved-changes')
     await rejectsWith(runImport(next, ignore), 'unsaved-changes')
     vi.unstubAllGlobals()
-    deleteNow()
+    theDeletion.release()
     await importCopy(createCopy(6))
     expect(await countOnServer()).toEqual([6, 12])
   })

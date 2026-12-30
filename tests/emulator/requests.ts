@@ -64,17 +64,20 @@ export function loseAnswer(isIt: (url: string) => boolean, { isGoneAfter = false
   }
 }
 
-/** Holds the first save back until the function it returns is called. */
-export function holdFirstSave(): () => void {
+/** Holds the first save back until `release` is called. `caught` is done when there is one to hold. */
+export function holdFirstSave(): { release: () => void; caught: Promise<void> } {
   let release: () => void = () => undefined
   const released = new Promise<void>((resolve) => {
     release = resolve
   })
   let isFirst = true
-  watchRequests(async (url) => {
-    if (!isSave(url) || !isFirst) return
-    isFirst = false
-    await released
+  const caught = new Promise<void>((resolve) => {
+    watchRequests(async (url) => {
+      if (!isSave(url) || !isFirst) return
+      isFirst = false
+      resolve()
+      await released
+    })
   })
-  return release
+  return { release, caught }
 }
