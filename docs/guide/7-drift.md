@@ -12,7 +12,7 @@ Siden gælder for alvor, når Lars har sat GitHub, QA og produktion op.
 
 - [ ] **Opdateringer.** Claude tager sig af dem og siger til, hvis Lars skal godkende noget.
 - [ ] **QA.** Er der noget, der er færdigt, men ikke udgivet?
-- [ ] **Claudes nøgle til GitHub.** Den udløber efter 90 dage. Lars viser dig første gang, hvordan du laver en ny. Du sætter den selv ind og sender den aldrig i en chat.
+- [ ] **Claudes nøgle til GitHub.** Den udløber efter 90 dage. Lars viser dig første gang, hvordan du laver en ny med den linje, der står i [flytning.md](../flytning.md#hvem-gør-hvad-og-hvor-lang-tid-tager-det). Du sætter den selv ind og sender den aldrig i en chat.
 - [ ] **Din egen kopi.** Bruger du Læsel til dine egne bøger, så gem en kopi under Din konto, og se efter, at filen kan åbnes.
 - [ ] **Mappen `privat`.** Er den med i din backup?
 - [ ] **Forbrug.** Se i mailen, om der er kommet en besked fra Google.

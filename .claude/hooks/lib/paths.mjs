@@ -23,7 +23,8 @@ const KEY_NAME = new RegExp(
   ].join('|'),
   'i',
 )
-const KEY_PLACE = /(^|\/)(\.config\/(gh\/hosts\.yml|gcloud\/|configstore\/firebase)|\.aws\/credentials|\.gnupg\/)/i
+const KEY_PLACE =
+  /(^|\/)(\.config\/(gh\/hosts\.yml|gcloud\/|configstore\/firebase)|\.aws\/credentials|\.gnupg\/|laesel-login-)/i
 
 /** Whether a word names a file with keys. Also @file, name=file and commit:file, as many programs write it. */
 export function namesKeyFile(word) {

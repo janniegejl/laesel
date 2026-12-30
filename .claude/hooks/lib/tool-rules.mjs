@@ -10,7 +10,9 @@ const APPROVAL_MUTATIONS = /mutation[\s\S]*(add|submit)PullRequestReview\b/i
 const WRITES = /\/(pulls\/[^/]+\/merge|merges|contents|git\/(refs|commits|trees|blobs|tags))(\/|$|\?)/i
 const WRITE_MUTATIONS =
   /mutation[\s\S]*(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch|createCommitOnBranch|(create|update|delete)Refs?)\b/i
-const SETTINGS = /(^|\/)(actions\/(secrets|variables|permissions)|collaborators|keys|hooks)(\/|$|\?)/i
+const SETTINGS = /(^|\/)(actions\/(secrets|variables|permissions)|collaborators|keys|hooks|transfer)(\/|$|\?)/i
+/** The repository itself: public or not, its name, its merges, and whether it is there. */
+const WHOLE_REPO = /(^|\/)repos\/[^/?]+\/[^/?]+\/?(\?|$)/i
 
 const API_VALUES = ['-X', '--method', '-f', '--raw-field', '-F', '--field', '--input', '-H', '--header', '-q', '--jq']
 const FIELDS = ['-f', '--raw-field', '-F', '--field', '--input']
@@ -32,7 +34,7 @@ function checkApi(args) {
   if (isReading) return undefined
   if (rest.some((path) => LOCKS.test(path) || APPROVALS.test(path))) return REFUSALS.githubLocks
   if (rest.some((path) => WRITES.test(path))) return REFUSALS.githubWrites
-  return rest.some((path) => SETTINGS.test(path)) ? REFUSALS.githubSettings : undefined
+  return rest.some((path) => SETTINGS.test(path) || WHOLE_REPO.test(path)) ? REFUSALS.githubSettings : undefined
 }
 
 const PR_VALUES = ['-b', '--body', '-F', '--body-file', '-t', '--subject', '-R', '--repo', '--match-head-commit', '-A']
@@ -67,7 +69,7 @@ export function checkGh(words) {
 
 /** The same request without gh. */
 export function checkCurl(words) {
-  const guarded = [LOCKS, SETTINGS, APPROVALS, WRITES]
+  const guarded = [LOCKS, SETTINGS, WHOLE_REPO, APPROVALS, WRITES]
   const isGitHub = words.some((word) => /api\.github\.com/i.test(word) && guarded.some((path) => path.test(word)))
   if (!isGitHub) return undefined
   const { flags } = readOptions(words.slice(1), { valued: ['-X', '--request', '-d', '--data', '-H', '--header'] })

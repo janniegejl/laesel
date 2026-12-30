@@ -99,6 +99,12 @@ export const REFUSALS = {
     'Name exactly what should be deleted, without these. To start over with empty practice data, ask first, stop the app, and move the folders `current` and `previous` in .emulator-data to a new folder beside them.',
     'Vil du begynde forfra med tomme øvedata? Så lægger jeg de gamle til side, så du kan få dem igen.',
   ),
+  forPeople: refusal(
+    'a setup script that only a person may run',
+    'It makes the repository public, moves it, sets the locks and handles keys, with the full login of whoever runs it.',
+    'Read it if you need to know what it does. tests/scripts/start.test.ts runs its parts with a fake GitHub.',
+    'Det script skal I selv køre i Terminal, når I sidder sammen. Jeg må ikke starte det, for det kan ændre låsene.',
+  ),
   unreadable: refusal(
     'a command that could not be read, and that mentions something forbidden',
     'It is safer to stop than to guess.',

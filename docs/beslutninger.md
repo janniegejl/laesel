@@ -104,6 +104,24 @@ Mere om kontrollerne og målingerne står i [kontroller.md](kontroller.md).
 - **Kun det, der har været i QA, kan komme i produktion.** `deploy.yml` ser efter kørslen af `qa.yml` for netop det commit. Skridt undervejs i en pull request kan ikke udgives, og derfor er squash og rebase slået fra.
 - **En udgivelse uden et beskyttet miljø stoppes.** GitHub ville ellers selv lave miljøet uden godkendelse.
 
+## Claudes hjælpemidler til Firebase
+
+Google har en [samlet pakke til Claude Code](https://firebase.google.com/docs/ai-assistance/agents/claude-code). Vi bruger to dele af den (30. december 2026):
+
+- **Googles tjekliste til adgangsregler** (`firebase-security-rules-auditor`) er kopieret ind i `.claude/skills/` og læses af `security-reviewer`. Den erstatter vores egen linje om felter.
+- **Firebases dokumentation som ren tekst** slås op direkte. Hvordan står i `.claude/rules/verification.md`.
+
+Resten er valgt fra:
+
+| Del | Hvorfor ikke |
+|---|---|
+| Hele pakken som plugin | Den kommer med over 15 færdigheder på én gang, også til AI i appen, mobilapps og udgivelse fra Mac'en. Det strider mod vores regler, og hver beskrivelse fylder i alle samtaler |
+| MCP-serveren | Alt, vi kunne bruge, også at prøve regler og søge i dokumentation, kræver login til Firebase på Mac'en. Emulatorerne prøver reglerne uden |
+| `firestore-rules-creation` og agenten `firestore-rules-author` | De kræver mange hjælpefunktioner, og vores regler er tæt på grænsen på 1.000 udtryk. `.claude/rules/data.md` og testene i `tests/rules/` dækker det samme |
+| Færdighederne til Firestore, login og hosting | De begynder med at logge ind, oprette en database og udgive. Vores er sat op, og eksemplerne findes i dokumentationen |
+
+Ændres, hvis Google gør det muligt at vælge enkelte dele af pakken, eller serveren kan bruges uden login.
+
 ## Kendte grænser
 
 - En anden åben fane eller enhed kan skrive i op til en time, efter at kontoen er slettet.

@@ -16,6 +16,19 @@ Tiderne er anslået.
 | 6. [Før andre lukkes ind](#6-før-andre-lukkes-ind) | Begge | Når det bliver aktuelt |
 | 7. [Login med Apple](#7-login-med-apple). **På pause** | Ejeren af medlemskabet hos Apple, Lars hos Firebase | Først, når der er en app i App Store |
 
+**Et script tager det meste.** Lars kører denne linje i Terminal i projektets mappe, når scriptet selv ligger på `main`, hans egen kopi er opdateret med `git switch main && git pull`, og ingen pull request er åben:
+
+```bash
+node scripts/start/setup-lars.mjs
+```
+
+- Det tager trin 2 og 4 her og Lars' del af [flytning.md](flytning.md). Når det er Jannies tur, skriver det den linje, hun skal køre på sin Mac. Lad begge være åbne: de venter på hinanden.
+- **Det kan stoppes og køres igen.** Det ser på GitHub, hvad der er gjort. Med `--show` fortæller det kun, hvad der mangler, og ændrer intet.
+- **Google-login sker stadig kun i browseren.** Scriptet lægger en færdig blok på udklipsholderen. Den sættes ind i Cloud Shell, og den linje, blokken slutter med, kopieres tilbage.
+- **Det gør I selv, når scriptet beder om det:** opretter de to projekter, trykker **Get started** og vælger login-måder, inviterer Jannie som ejer, læser loggene igennem og siger ja til at gøre repoet offentligt og flytte det.
+- **Claude må ikke køre det.** `guard` afviser det, og scriptet stopper uden et menneske ved terminalen.
+- **Ikke bekræftet:** Scriptet er prøvet mod et opdigtet GitHub og Google og aldrig på rigtige konti. Siger det stop, så tag trinnet i hånden. Resten af siden beskriver hvert trin.
+
 Trin 3 skal komme før trin 4. Google-adgangen er bundet til ejerens navn, og kun repoets ejer kan lave GitHubs miljøer. På en gratis konto kan [miljøer kun sættes op i et offentligt repo](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
 
 ## Tre regler
