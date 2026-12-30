@@ -21,14 +21,14 @@ De valg, der er svære at se i koden, med grunden og det, der kunne ændre dem. 
 | **Én gren, `main`, og GitHub Releases** (Lars) | Én sandhed, og en release viser præcis, hvad der går live | Flere, der arbejder samtidig på store ting |
 | **Fundament og én færdig side først** (Lars) | Jannie får et rigtigt eksempel at bygge videre fra. Resten ligger i GitHub Issues | |
 | **Opgaver ligger kun i GitHub Issues** (Lars). Fravalgt: planer og huskelister i Markdown-filer | Ét sted at se, hvad der mangler, og en pull request lukker selv sin opgave | |
-| **Ingen AI i appen** (Lars). Kontrollen `no-ai` afviser det | Det koster penge for hver brug og sender brugernes tekster til endnu et firma | Lars og Jannie sammen. Se [opgaven](https://github.com/larsbaunwall/laesel/issues/2) |
+| **Ingen AI i appen** (Lars). Kontrollen `no-ai` afviser det | Det koster penge for hver brug og sender brugernes tekster til endnu et firma | Lars og Jannie sammen. Se [opgaven](https://github.com/janniegejl/laesel/issues/2) |
 | **Offentligt repo uden åben licens** | Låse og kørsler er gratis. Koden kan læses, men andre må ikke genbruge kode, tegninger eller navn | Lars og Jannie kan vælge en licens senere |
 
 ## Login
 
 - **Tre måder at logge ind på: e-mail med adgangskode, Google og Apple** (Lars, 30. december 2026). Aldrig anonymt: en reol uden login kan ikke hentes frem igen på en anden enhed.
 - **En måde, der ikke er slået til i et miljø, vises ikke.** Appen kan udgives uden Google og Apple.
-- **Login med Apple er på pause** (Lars, 30. december 2026). Apple kræver en app i App Store, før et website må bruge det, og Læsel har ingen. Koden er bygget og slået fra. Tag det op igen, hvis der kommer en app, se [opgaven](https://github.com/larsbaunwall/laesel/issues/34) og [opsaetning.md](opsaetning.md#7-login-med-apple).
+- **Login med Apple er på pause** (Lars, 30. december 2026). Apple kræver en app i App Store, før et website må bruge det, og Læsel har ingen. Koden er bygget og slået fra. Tag det op igen, hvis der kommer en app, se [opgaven](https://github.com/janniegejl/laesel/issues/34) og [opsaetning.md](opsaetning.md#7-login-med-apple).
 
 ## Teknik
 
