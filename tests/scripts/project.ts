@@ -80,6 +80,9 @@ export function link(root: string, name: string) {
 }
 
 const NOT_CREATED = [
+  '.claude/agents',
+  '.claude/rules',
+  '.claude/skills',
   '.github/workflows',
   'src/logic',
   'tests/browser',

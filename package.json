@@ -15,7 +15,8 @@
     "check": "node scripts/check.mjs",
     "check:quick": "node scripts/check.mjs --quick",
     "lint": "eslint . --no-inline-config --max-warnings=0",
-    "typecheck": "node scripts/check.mjs --only=types"
+    "typecheck": "node scripts/check.mjs --only=types",
+    "map": "node scripts/map.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",

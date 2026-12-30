@@ -46,6 +46,13 @@ export const STEPS = [
   { name: 'build-output', label: 'Den byggede app', needs: ['build'], run: module('build-output') },
   // It waits for the tests, since they use the same emulators.
   { name: 'browser', label: 'Browsertests', weight: 2, needs: ['tests'], folders: ['tests/browser'], run: browser },
+  {
+    name: 'harness',
+    label: 'Claudes opsætning',
+    folders: ['.claude/rules', '.claude/skills', '.claude/agents'],
+    partly: true,
+    run: module('harness'),
+  },
   { name: 'colors', label: 'Farver', run: module('colors') },
   { name: 'suppressions', label: 'Kontroller slået fra', run: module('suppressions') },
   { name: 'tests-policy', label: 'Regler for tests', run: module('tests-policy') },
