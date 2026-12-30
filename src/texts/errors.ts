@@ -20,6 +20,7 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
   'signed-out': 'Du er ikke logget ind længere. Log ind, og prøv igen.',
   'invalid-book': 'Bogen blev ikke gemt, fordi noget i den ikke kan bruges. Tjek felterne, og prøv igen.',
   'invalid-dog-ear': 'Æseløret blev ikke gemt, fordi noget i det ikke kan bruges. Tjek felterne, og prøv igen.',
+  'invalid-goal': 'Målet skal være et helt tal over 0.',
   'book-not-found': 'Bogen er ikke på reolen længere. Den kan være slettet et andet sted.',
   'book-unreadable':
     'Bogen er her stadig, men den kan ikke vises lige nu, så ændringen blev ikke gemt. Genindlæs siden, og prøv igen.',
@@ -57,6 +58,7 @@ export const libraryProblems = {
       : `${count} ting på din reol kan ikke vises. De er ikke slettet.`,
   /** A deletion the server refused. What she wrote is told with the texts in refused.ts. */
   'not-saved': 'Noget, du slettede, blev ikke slettet alligevel. Det står på reolen igen.',
+  goalNotSaved: 'Dit mål blev ikke gemt alligevel. Gå til Bogholderi, og se efter.',
   dogEarNotSaved: 'Noget ved et æseløre blev ikke gemt alligevel. Gå til Æselører, og se efter.',
   unsent:
     'Der er rettelser i denne fane, som ikke nåede at blive gemt, før der blev logget ud. Log ind igen med samme bruger, så bliver de gemt. Luk eller genindlæs ikke siden først.',

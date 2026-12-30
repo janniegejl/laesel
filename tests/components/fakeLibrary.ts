@@ -3,12 +3,13 @@
 import { computed, ref, shallowRef } from 'vue'
 import { vi } from 'vitest'
 import type { LibraryProblem, RefusedChange, UseLibrary } from '../../src/data/library'
-import type { DogEar, StoredBook } from '../../src/logic/types'
+import type { DogEar, Goals, StoredBook } from '../../src/logic/types'
 import { user } from './fakeAuth'
 
 /** What the server has. A test changes it as another device would. */
 export const stored = shallowRef<StoredBook[]>([])
 export const ears = shallowRef<DogEar[]>([])
+export const goalsNow = shallowRef<Goals | null>(null)
 export const refusedEars = shallowRef<DogEar[]>([])
 /** Deleted here, and can still be brought back. */
 export const hidden = shallowRef<string[]>([])
@@ -50,6 +51,11 @@ export const useLibrary = (): UseLibrary => ({
   books: computed(() => stored.value.filter(({ id }) => !hidden.value.includes(id))),
   dogEars: computed(() => ears.value),
   refusedDogEars: computed(() => refusedEars.value),
+  goals: goalsNow,
+  saveGoal: (year, count) => {
+    goalsNow.value = { goalsByYear: { ...goalsNow.value?.goalsByYear, [String(year)]: count } }
+    return Promise.resolve()
+  },
   forgetRefusedDogEar: (id) => {
     refusedEars.value = refusedEars.value.filter((other) => other.id !== id)
   },
@@ -68,6 +74,7 @@ export const useLibrary = (): UseLibrary => ({
 export function startWith(books: StoredBook[]) {
   stored.value = books
   ears.value = []
+  goalsNow.value = null
   refusedEars.value = []
   hidden.value = []
   loaded.value = true

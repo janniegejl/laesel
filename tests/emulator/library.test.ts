@@ -543,3 +543,18 @@ describe('a dog-ear', () => {
     await eventually(async () => expect(await onServer(uid, 'dogEars/garden-note')).toBeUndefined())
   })
 })
+
+describe('the goal of a year', () => {
+  it('is saved without touching the other years', async () => {
+    const { uid } = await signUpNew()
+    await eventually(() => expect(loaded.value).toBe(true))
+    const { saveGoal } = useLibrary()
+
+    await saveGoal(2025, 12)
+    await saveGoal(2026, 30)
+
+    await eventually(async () =>
+      expect(await onServer(uid, 'settings/goals')).toStrictEqual({ goalsByYear: { '2025': 12, '2026': 30 } }),
+    )
+  })
+})

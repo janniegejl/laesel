@@ -32,6 +32,8 @@ export function noticesOf(
     if (kind !== 'not-saved') return [{ kind, text: libraryProblems[kind] }]
     const isOfDogEars = found.every((problem) => 'collection' in problem && problem.collection === 'dogEars')
     if (isOfDogEars) return [{ kind, text: libraryProblems.dogEarNotSaved }]
+    const isOfGoals = found.every((problem) => 'collection' in problem && problem.collection === 'settings')
+    if (isOfGoals) return [{ kind, text: libraryProblems.goalNotSaved }]
     const titles = found.map((problem) => ('id' in problem ? titleOf(problem.id) : undefined))
     return [{ kind, text: `${libraryProblems[kind]}${concerns(titles.filter((title) => title !== undefined))}` }]
   })

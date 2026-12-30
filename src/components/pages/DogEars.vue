@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useBackCloses } from '../../composables/useBackCloses'
+import { useChosenYear } from '../../composables/useChosenYear'
 import { useCloseWarning } from '../../composables/useCloseWarning'
 import { useKeptDrafts } from '../../composables/useKeptDrafts'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
@@ -90,7 +91,7 @@ const draw = createId()
 /** The one she has just folded. */
 const newId = ref('')
 const query = ref('')
-const chosenYear = ref<number | 'all' | null>(null)
+const chosenYear = useChosenYear()
 const today = new Date().toLocaleDateString('sv-SE')
 const year = computed({
   get: () => shownYear(books.value, chosenYear.value, today),

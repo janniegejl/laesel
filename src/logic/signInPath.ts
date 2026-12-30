@@ -3,6 +3,7 @@ export const HOME = '/'
 export const SIGN_IN = '/sign-in'
 export const ACCOUNT = '/account'
 export const DOG_EARS = '/dog-ears'
+export const BOOKKEEPING = '/bookkeeping'
 
 /** Only for reading an address with. No page is ever loaded from it. */
 const HERE = 'https://app.invalid'
