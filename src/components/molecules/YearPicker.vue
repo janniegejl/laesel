@@ -26,7 +26,7 @@ const chosen = defineModel<number | 'all'>({ required: true })
 .year-picker {
   display: flex;
   flex-wrap: wrap;
-  margin-inline: -10px;
+  margin: -6px -10px var(--space-12);
 }
 
 button {
