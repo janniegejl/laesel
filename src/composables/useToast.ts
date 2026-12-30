@@ -15,13 +15,15 @@ export interface ToastOptions {
    * called. Runs exactly once, and never after undo. As with undo, it must handle its own errors.
    */
   whenGone?: Action
-  /** How long the message stays: 6 seconds, unless something was deleted. */
+  /** How long the message stays: 6 seconds, unless something was deleted. Longer while it is held, see hold. */
   seconds?: number
 }
 
 /** For what has been deleted, where there should be time to think again. */
 export const SECONDS_AFTER_DELETING = 15
 const SECONDS = 6
+/** The pointer or the keyboard can keep a message this long in all. What waits for whenGone must not wait for ever. */
+const MOST_SECONDS_HELD = 60
 
 interface Toast {
   id: number
@@ -37,8 +39,9 @@ const canUndo = computed(() => current.value?.undo !== undefined)
 
 let lastId = 0
 let timer: ReturnType<typeof setTimeout> | undefined
-/** In milliseconds: what is left of the time, and when it last began to run. */
+/** In milliseconds: what is left of its own time and of the time it can be held, and when one of them began to run. */
 let left = 0
+let heldLeft = 0
 let runningSince = 0
 let isHeld = false
 
@@ -55,9 +58,10 @@ function clear() {
   takeAway()?.whenGone?.()
 }
 
+/** Only one of the two times runs. The message goes when either is over. */
 function run() {
   runningSince = Date.now()
-  timer = setTimeout(clear, left)
+  timer = setTimeout(clear, isHeld ? heldLeft : left)
 }
 
 /** Takes the place of the message before, which can then no longer be undone. */
@@ -66,7 +70,8 @@ function show(text: string, { undo, whenGone, seconds = SECONDS }: ToastOptions 
   lastId += 1
   current.value = { id: lastId, message: text, undo, whenGone }
   left = seconds * 1000
-  if (!isHeld) run()
+  heldLeft = MOST_SECONDS_HELD * 1000
+  run()
   // Last, so a message that this shows is the newest.
   before?.whenGone?.()
 }
@@ -76,15 +81,15 @@ function undo() {
   takeAway()?.undo?.()
 }
 
-/** While it is held the time stands still. Afterwards the rest of it runs. */
+/** While it is held its own time stands still, for a minute at most. Afterwards the rest of it runs. */
 function hold(value: boolean) {
   if (value === isHeld) return
+  clearTimeout(timer)
+  const passed = Date.now() - runningSince
+  if (isHeld) heldLeft -= passed
+  else left -= passed
   isHeld = value
-  if (!current.value) return
-  if (value) {
-    clearTimeout(timer)
-    left -= Date.now() - runningSince
-  } else run()
+  if (current.value) run()
 }
 
 export interface UseToast {

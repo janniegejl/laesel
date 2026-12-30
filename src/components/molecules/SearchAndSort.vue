@@ -61,7 +61,8 @@ const STATUSES = ['all', 'reading', 'read', 'want'] as const
 
 .search {
   position: relative;
-  flex: 1 1 200px;
+  /* Room for the whole placeholder and for the button that clears the field in Chromium. */
+  flex: 1 1 345px;
 }
 
 input {
@@ -100,9 +101,14 @@ input::placeholder {
 
   .filters :deep(.chip) {
     flex: 1 1 auto;
-    padding-inline: 2px;
+    padding-inline: 1px;
     font-size: clamp(14px, 3.8vw, 16px);
     white-space: nowrap;
+  }
+
+  /* Never room for the whole placeholder here, so the button that adds a book may stand beside the field. */
+  .search {
+    flex-basis: 200px;
   }
 }
 </style>

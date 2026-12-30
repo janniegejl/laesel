@@ -105,7 +105,7 @@ describe('the message', () => {
     toast.show('Bogen er slettet.')
     await wait(4)
     await layout.get('.box').trigger('pointerenter')
-    await wait(60)
+    await wait(50)
     expect(layout.text()).toBe('Bogen er slettet.')
     await layout.get('.box').trigger('pointerleave')
     await wait(1.9)
@@ -149,7 +149,7 @@ describe('the keyboard', () => {
     toast.show('Bogen er slettet.', { undo: vi.fn() })
     await nextTick()
     expect(document.activeElement).toBe(undoButton())
-    await wait(60)
+    await wait(50)
     expect(layout.text()).toContain('Bogen er slettet.')
     undoButton().blur()
     await nextTick()
@@ -221,6 +221,45 @@ describe('whenGone', () => {
     await wait(60)
     expect(whenGone).toHaveBeenCalledOnce()
     expect(layout.text()).toBe('')
+  })
+
+  it('is called once after a minute with the pointer on the message, which then goes', async () => {
+    await nextTick()
+    await layout.get('.box').trigger('pointerenter')
+    await wait(59.9)
+    expect(whenGone).not.toHaveBeenCalled()
+    expect(layout.text()).toContain('Bogen er slettet.')
+    await wait(0.1)
+    expect(whenGone).toHaveBeenCalledOnce()
+    expect(layout.text()).toBe('')
+  })
+
+  it('is called once after a minute with the keyboard on the button', async () => {
+    usesKeyboard(true)
+    toast.show('Bogen er slettet.', { undo: vi.fn(), whenGone })
+    whenGone.mockClear()
+    await nextTick()
+    await wait(59.9)
+    expect(whenGone).not.toHaveBeenCalled()
+    await wait(0.1)
+    expect(whenGone).toHaveBeenCalledOnce()
+  })
+
+  it('counts the minute over all the times the message is held, and gives the next one its own', async () => {
+    toast.hold(true)
+    await wait(40)
+    toast.hold(false)
+    await wait(3)
+    toast.hold(true)
+    await wait(19.9)
+    expect(whenGone).not.toHaveBeenCalled()
+    await wait(0.1)
+    expect(whenGone).toHaveBeenCalledOnce()
+
+    toast.show('Bogen er opdateret.')
+    await wait(59.9)
+    expect(toast.message.value).toBe('Bogen er opdateret.')
+    toast.hold(false)
   })
 
   it('is never called after undo', async () => {

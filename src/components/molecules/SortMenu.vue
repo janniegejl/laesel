@@ -97,6 +97,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeFromOutside))
 </template>
 
 <style scoped>
+/* Always to the right, also on a line of its own: the menu is wider than its button and reaches out to the left. */
 .sort {
   display: flex;
   flex: none;
@@ -104,6 +105,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeFromOutside))
   gap: var(--space-10);
   color: var(--muted);
   font: var(--text-small);
+  margin-left: auto;
 }
 
 .sorting {
@@ -170,21 +172,5 @@ onBeforeUnmount(() => document.removeEventListener('click', closeFromOutside))
 
 .menu button[aria-checked='true'] {
   font-weight: 600;
-}
-
-/* From the left on a phone, where the menu would otherwise reach out of the page. */
-@media (max-width: 700px) {
-  .sort {
-    position: relative;
-  }
-
-  .sorting {
-    position: static;
-  }
-
-  .menu {
-    right: auto;
-    left: 0;
-  }
 }
 </style>
