@@ -64,6 +64,7 @@ jobs:
           ENVIRONMENT: ${{ inputs.environment }}
           COMMIT: ${{ inputs.commit }}
           VERSION: ${{ inputs.version }}
+          ROLLBACK: ${{ inputs.rollback }}
           GITHUB_TOKEN: ${{ github.token }}
 
   # Again, on exactly this commit. An earlier green mark is not trusted.

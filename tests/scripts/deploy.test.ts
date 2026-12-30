@@ -122,6 +122,15 @@ describe('verify-version', () => {
     await expect(verify({}, inQa(run, job))).rejects.toThrow('ikke været i QA')
   })
 
+  // GitHub deletes its runs after 90 days, and an older release may be the last one that worked.
+  it('lets a rollback through when the run in QA is so old that GitHub has deleted it', async () => {
+    const later = (days: number) => ({ isRollback: true, now: Date.now() + days * 86_400_000 })
+    await expect(verify(later(100), published)).resolves.toBeUndefined()
+    await expect(verify(later(10), published)).rejects.toThrow('ikke været i QA')
+    await expect(verify(later(100), inQa({}, { conclusion: 'failure' }))).rejects.toThrow('ikke været i QA')
+    await expect(verify({ ...later(100), isRollback: false }, published)).rejects.toThrow('ikke været i QA')
+  })
+
   it('refuses production when QA has never run', async () => {
     await expect(verify({}, published)).rejects.toThrow('ikke været i QA')
   })

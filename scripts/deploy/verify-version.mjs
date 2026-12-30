@@ -21,8 +21,10 @@ async function isOnMain(root, commit) {
 /**
  * Asks for the run of qa.yml and not for GitHub's list of deployments: a rollback in QA is on that list as if the
  * newest commit on main had been published, and so is a run before Firebase was set up.
+ *
+ * The answer is 'green', 'not green' or 'no runs'.
  */
-async function hasBeenInQa(api, commit) {
+async function askQa(api, commit) {
   const found = await api(
     'GET',
     `/actions/workflows/qa.yml/runs?event=push&branch=main&head_sha=${commit}&per_page=100`,
@@ -33,13 +35,23 @@ async function hasBeenInQa(api, commit) {
   for (const { id } of runs) {
     // Every attempt counts, since one that is run again may not list the jobs that were green before it.
     const answer = await api('GET', `/actions/runs/${id}/jobs?filter=all&per_page=100`)
-    if (answer?.jobs.some(({ name, conclusion }) => name === LAST_JOB_IN_QA && conclusion === 'success')) return true
+    if (answer?.jobs.some(({ name, conclusion }) => name === LAST_JOB_IN_QA && conclusion === 'success')) return 'green'
   }
-  return false
+  return runs.length > 0 ? 'not green' : 'no runs'
+}
+
+// GitHub keeps its runs for 90 days in a public repository and cannot be asked to keep them longer.
+const DAYS_KEPT = 85
+const DAY = 86_400_000
+
+/** The date on a commit on main is set by GitHub when the pull request is merged, so nobody can choose it. */
+async function isOlderThanRuns(root, commit, now) {
+  const seconds = Number(await git(root, 'show', '--no-patch', '--format=%ct', commit))
+  return now - seconds * 1000 > DAYS_KEPT * DAY
 }
 
 /** Throws when the commit may not be published there. */
-export async function verifyVersion({ api, root, environment, commit, version }) {
+export async function verifyVersion({ api, root, environment, commit, version, isRollback = false, now = Date.now() }) {
   if (!ENVIRONMENTS.includes(environment)) throw new Stop(`Miljøet skal være ${ENVIRONMENTS.join(' eller ')}.`)
   if (!/^[\da-f]{40}$/.test(commit)) throw new Stop('commit skal være det fulde nummer på 40 tegn.')
   requireVersion(version)
@@ -53,10 +65,17 @@ export async function verifyVersion({ api, root, environment, commit, version })
   if ((await findReleaseCommit({ api, root, version })) !== commit) {
     throw new Stop(`Releasen ${version} peger på et andet commit end ${short}.`)
   }
-  if (!(await hasBeenInQa(api, commit))) {
+  const answer = await askQa(api, commit)
+  if (answer === 'no runs' && isRollback && (await isOlderThanRuns(root, commit, now))) {
+    writeSummary(
+      `GitHub har slettet kørslen fra dengang, ${version} var i QA. Se efter i version.json og på listen over releases, at det er den rigtige version, før du godkender.`,
+    )
+    return
+  }
+  if (answer !== 'green') {
     throw new Stop(
       `${version} (${short}) har ikke været i QA, så den bliver ikke udgivet til brugerne. ` +
-        'Se under Actions, om QA er rød eller stadig i gang for netop det commit. Er den rød, så ret fejlen, eller kør den igen, og prøv versionen i QA. Kør derefter denne kørsel igen.',
+        'Se under Actions, om QA er rød eller stadig i gang for netop det commit. Er den rød, så ret fejlen, eller kør den igen, og prøv versionen i QA. Kør derefter denne kørsel igen. Er versionen over tre måneder gammel, så læg en lille ændring på main, og udgiv den nye kladde.',
     )
   }
 }
@@ -85,7 +104,8 @@ if (import.meta.main) {
     const names = ['ENVIRONMENT', 'COMMIT', 'VERSION', 'GITHUB_REPOSITORY', 'GITHUB_TOKEN']
     const [environment, commit, version, repository, token] = readSettings(...names)
     const api = createApi({ repository, token })
-    await verifyVersion({ api, root: projectRoot, environment, commit, version })
+    const isRollback = process.env.ROLLBACK === 'true'
+    await verifyVersion({ api, root: projectRoot, environment, commit, version, isRollback })
     const ready = await isEnvironmentReady({ api, environment })
     setOutput('ready', String(ready))
     writeSummary(

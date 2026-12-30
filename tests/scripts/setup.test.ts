@@ -130,6 +130,15 @@ function useStandIns(emulator: string, download = 'data') {
   return write(join(project, '.tools', 'firebase-emulators', 'emulator.jar'), emulator)
 }
 
+// GitHub asks with the newest checks.yml, also for an old version that is put back.
+it('goes past a tool it does not know only when an earlier release is put back', async () => {
+  useTool(pathToFileURL(write(join(root, 'download'), 'a tool')).href, 'a tool')
+  const args = ['--yes', '--only=gitleaks,newer']
+  const { status, stdout } = await runSetup(args, { env: { ROLLBACK: 'true' } })
+  expect([status, stdout]).toEqual([0, expect.stringContaining('newer')])
+  expect(await runSetup(args)).toMatchObject({ status: 1, stderr: expect.stringContaining('Ukendt værktøj') as string })
+})
+
 it('setup with --only does not claim that more than the chosen tools is in place', async () => {
   useTool(pathToFileURL(write(join(root, 'download'), 'a tool')).href, 'a tool')
   const { status, stdout } = await runSetup(['--yes', '--only=gitleaks'])

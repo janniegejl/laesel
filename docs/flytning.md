@@ -158,6 +158,7 @@ Alt gøres af Jannie under **Settings**.
    | Actions permissions | **Allow `<ejer>`, and select non-`<ejer>`, actions and reusable workflows** med **Allow actions created by GitHub** og listen `google-github-actions/auth@*, SonarSource/sonarqube-scan-action@*` |
    | Require actions to be pinned to a full-length commit SHA | Til |
    | Approval for running fork pull request workflows from contributors | **Require approval for all external contributors** |
+   | Retention period for checks, workflow runs and logs | 90 dage, som er det højeste. Udgivelsen ser efter kørslen i QA |
    | Workflow permissions | Kun læsning |
    | Allow GitHub Actions to create and approve pull requests | Fra |
 
@@ -210,7 +211,7 @@ Gratis for offentlige projekter. ([planer](https://docs.sonarsource.com/sonarqub
 3. **Slå Automatic Analysis fra** under projektets **Administration → Analysis Method**. `checks.yml` kører analysen og sender testdækningen med. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis))
 4. **Lav en nøgle til GitHub, der kan så lidt som muligt.** På gratisplanen kan nøglen det samme som den person, der laver den. En nøgle, der kun kan sende analyser, [kræver planen Team](https://docs.sonarsource.com/sonarqube-cloud/managing-your-account/managing-tokens). Derfor laves den ikke af Jannie, som ejer det hele, men af Lars:
    - Jannie tilføjer Lars som medlem. Der er [plads til fem](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans) på gratisplanen.
-   - Under organisationens **Administration → Permissions** får Lars kun **Execute analysis**. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-organization/users-and-permissions/organization-permissions)) At det er nok både til at sende analysen og til at læse, hvad der er accepteret, er **ikke bekræftet**.
+   - Under organisationens **Administration → Permissions** får Lars selv kun **Execute analysis**. Oveni kommer det, gruppen **Members** kan, og den kan ikke ændres på gratisplanen. Hvad det er, er **ikke bekræftet**, så læs rækken for **Members** samme sted. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-organization/users-and-permissions/organization-permissions)) At det er nok både til at sende analysen og til at læse, hvad der er accepteret, er **ikke bekræftet**.
    - Lars logger ind med en konto, der ikke er med i andre organisationer hos SonarQube. Ellers gælder nøglen også dér.
    - Lars laver nøglen under **My account → Access Tokens**.
    - Lars lægger den i en fælles adgangskodeboks og aldrig i en chat eller mail. Jannie kopierer den til GitHub som secret med navnet `SONAR_TOKEN`, **to steder** under **Settings → Secrets and variables**: **Actions** og **Dependabot**. Dependabots pull requests [får kun hemmeligheder fra sin egen liste](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-on-actions).
@@ -258,6 +259,8 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 | 11 | Samme nøgle, mens forsøg 9 venter: `gh api repos/<ejer>/laesel/actions/runs/<kørsel>/pending_deployments` giver miljøets nummer, og derefter `gh api --method POST` på samme adresse med `-F 'environment_ids[]=<nummer>' -f state=rejected -f comment=proeve` | Afvises med 403. Der prøves med et afslag, så intet udgives, hvis nøglen kan for meget |
 | 12 | Bed Claude ændre status på et fund i SonarQube | Den kan ikke |
 | 13 | Gentag 10 og 11 fra claude.ai/code | Afvises med 403 **fra GitHub**. At en hook stopper kommandoen, tæller ikke |
+
+**Ryd op efter 8 og 8b:** Slet releasen og derefter dens tag på GitHub og lokalt (`git push origin --delete <tag>` og `git tag -d <tag>`). Bliver tagget liggende, regnes det for den nyeste release, og den næste liste over nyheder begynder det forkerte sted. Navnet kan ikke bruges igen, når releases er låst, så brug høje numre som `v2026.901` til forsøgene. Slettes de ikke, fortsætter tællingen derfra.
 
 Forsøg 10 og 11 køres af et menneske i Terminal, for Claudes egne hooks afviser dem. Hvordan forsøg 13 kan nå forbi de samme hooks, er **ikke bekræftet**. Indtil der er set et 403 fra GitHub, bruges claude.ai/code ikke til dette repo. Lykkes forsøg 10, så slet miljøet `proeve`, og lav nøglen om.
 

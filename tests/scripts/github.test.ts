@@ -9,7 +9,7 @@ import { byCode, listFiles } from '../../scripts/lib/files.mjs'
 import { PARTS } from '../../scripts/lib/parts.mjs'
 import { STEPS } from '../../scripts/lib/steps.mjs'
 import { parse } from 'yaml'
-import { repo } from './project'
+import { repo, run } from './project'
 import { allJobs, commandsOf, eventsOf, jobOf, jobsOf, read } from './workflow-files'
 
 describe('checks.yml', () => {
@@ -213,6 +213,17 @@ describe('codeql-findings', () => {
   it('finds a problem in any of the languages', () => {
     const reports = [{ runs: [{ results: [] }] }, { runs: [{ results: [finding] }] }]
     expect(find(reports)).toEqual(['src/a.ts:3: Bad (js/xss)'])
+  })
+
+  it('stops the job, except when an earlier release is put back', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'laesel-codeql-'))
+    writeFileSync(join(folder, 'a.sarif'), JSON.stringify({ runs: [{ results: [finding] }] }))
+    const runProgram = (ROLLBACK: string) =>
+      run(repo, ['scripts/github/codeql-findings.mjs'], { CODEQL_RESULTS: folder, ROLLBACK, GITHUB_STEP_SUMMARY: '' })
+    const [ordinary, rollback] = [await runProgram('false'), await runProgram('true')]
+    rmSync(folder, { recursive: true })
+    expect([ordinary.status, rollback.status]).toEqual([1, 0])
+    expect(rollback.stdout).toContain('js/xss')
   })
 
   it('is red without an answer', () => {

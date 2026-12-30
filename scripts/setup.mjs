@@ -22,6 +22,9 @@ const failures = {
 
 class Stop extends Error {}
 
+// GitHub asks with the newest checks.yml, which may name a tool that came after this version.
+const isRollback = process.env.ROLLBACK === 'true'
+
 function readArguments(args) {
   let yes = false
   let only
@@ -31,6 +34,10 @@ function readArguments(args) {
     else throw new Stop(`Ukendt valg: ${arg}. Brug --yes eller --only=navn,navn.`)
   }
   const unknown = only?.find((name) => !choices.includes(name))
+  if (unknown !== undefined && isRollback) {
+    console.log(`Springes over i en tilbagerulning, for denne version kender det ikke: ${unknown}`)
+    return { yes, only: only.filter((name) => choices.includes(name)) }
+  }
   if (unknown !== undefined) throw new Stop(`Ukendt værktøj: ${unknown}. Vælg mellem ${choices.join(', ')}.`)
   return { yes, only }
 }
