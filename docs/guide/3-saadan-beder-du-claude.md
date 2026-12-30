@@ -22,6 +22,12 @@ Når jeg står i en boghandel, vil jeg hurtigt kunne se, om jeg allerede har bog
 Se billedet. Afstanden mellem bøgerne er for stor på telefonen.
 ```
 
+Designer du i billeder først, så bliv ved med det. Træk billedet ind, og sig, om I skal tale om det, eller om det skal blive til noget, du kan trykke på.
+
+```text
+Her er en mockup af statistiksiden. Byg ikke noget endnu. Hvad synes du?
+```
+
 **3. Bed om to eller tre forslag.** Det er lettere at vælge end at beskrive, og det går hurtigt, når det kun er skitser.
 
 ```text
