@@ -172,6 +172,15 @@ async function startDev({ root }: Copy) {
   return dev
 }
 
+/**
+ * Anyone may do this, also while the app is open. Vite answers before it has written the last file in its cache,
+ * and a folder that something is written in cannot be removed.
+ */
+async function emptyCache({ root }: Copy) {
+  await waitFor(() => existsSync(join(root, '.cache', 'vite', 'deps', '_metadata.json')))
+  rmSync(join(root, '.cache'), { recursive: true })
+}
+
 async function stopDev({ child, ended }: Awaited<ReturnType<typeof startDev>>) {
   child.kill('SIGTERM')
   return ended
@@ -480,8 +489,7 @@ describe('the dev server', () => {
     expect([refused.status, refused.stderr]).toEqual([1, expect.stringContaining('belongs in tests/emulator/')])
     expect(await readTitle(copy.dev.firestore)).toBe('Emma')
     expect(messages).toEqual([{ notice: expect.stringContaining('i brug') as string }])
-    // Anyone may empty a cache, also while the app is open.
-    rmSync(join(copy.root, '.cache'), { recursive: true })
+    await emptyCache(copy)
     expect(await stopDev(first)).toBe(0)
     expect(first.output()).not.toContain('ikke gemt')
     await expectNothingLeft(copy)
@@ -504,7 +512,7 @@ describe('the dev server', () => {
     const copy = await createCopy()
     const first = await startDev(copy)
     await saveTitle(copy.dev.firestore, 'Emma')
-    rmSync(join(copy.root, '.cache'), { recursive: true, force: true })
+    await emptyCache(copy)
     const second = await startDev(copy)
     expect(await first.ended).toBe(0)
     expect(await readTitle(copy.dev.firestore)).toBe('Emma')
