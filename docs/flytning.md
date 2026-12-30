@@ -1,0 +1,278 @@
+# Flytning til Jannies konto
+
+Repoet gøres offentligt, flyttes til Jannie og bliver låst. Slået op i GitHubs og SonarQubes dokumentation 30. december 2026. **Ikke bekræftet** betyder, at dokumentationen ikke svarer, eller at ingen har prøvet det endnu.
+
+## Hvem gør hvad, og hvor lang tid tager det
+
+Sæt en halv dag af, og sid sammen. Tiderne er anslået. Udgiv ingen release, før forsøg 1-7 i [afsnit 8](#8-forsøg) er gået godt.
+
+| Trin | Hvem | Tid |
+|---|---|---|
+| [1. Gør klar](#1-gør-klar) | Begge | 30 min. |
+| [2. Gør repoet offentligt](#2-gør-repoet-offentligt) | Lars | 10 min. |
+| [3. Flyt det](#3-flyt-det) | Lars sender, Jannie tager imod | 10 min. |
+| [4. Lav miljøerne](#4-lav-miljøerne) | Jannie | 15 min. |
+| [5. Ret ejeren](#5-ret-ejeren) | Lars, og Jannie lægger det på `main` | 20 min. |
+| [6. Sæt låsene](#6-sæt-låsene) | Jannie | 20 min. |
+| [7. Claudes nøgle og SonarQube](#7-claudes-nøgle-og-sonarqube) | Jannie | 45 min. |
+| [8. Forsøg](#8-forsøg) | Begge | 1 time |
+
+Efter trin 3 er det kun Jannie, der kan se og ændre repoets indstillinger. Lars er samarbejdspartner med skriveadgang.
+
+## Hvad sker der med hvad
+
+| Del | Ved flytningen | Gør |
+|---|---|---|
+| Kode, historik, pull requests, issues, releases | Følger med | Intet |
+| Åbne pull requests | Følger med, men workflows i dem peger på den gamle ejer | Luk eller færdiggør dem først |
+| Links og `git` | Sendes videre til den nye adresse | Ret adressen lokalt, trin 3 |
+| **Workflows, der kaldes med ejerens navn** | **Virker ikke.** GitHub sender ikke [genbrugte workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) videre | Ret ejeren, trin 5 |
+| Webhooks, services, secrets og deploy keys | Følger med. Læsel har ingen | Se efter, at listerne er tomme |
+| Miljøer, variabler, regler for `main`, Actions-indstillinger | **Ikke bekræftet.** GitHub skriver det ikke | Lav dem efter flytningen, og se dem efter |
+| GitHub Pages | Adressen sendes ikke videre. Læsel bruger det ikke | Intet |
+| Adgang for samarbejdspartnere | Lars bliver automatisk samarbejdspartner | Se efter |
+| `gh`-nøgler på Mac'erne | En nøgle til ét repo hører til en ejer | Jannie laver sin egen, trin 7 |
+| Googles adgang | Afvises, fordi betingelsen har ejerens navn | Sættes op bagefter, se [opsaetning.md](opsaetning.md#4-googles-adgang-til-github) |
+
+Kilde, hvor intet andet står: [Transferring a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository).
+
+## 1. Gør klar
+
+1. **Jannie opretter en GitHub-konto** på gratisplanen og slår [totrinslogin](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/configuring-two-factor-authentication) til. Gem genoprettelseskoderne et sikkert sted.
+   - Slå også **Keep my email address private** til under **Settings → Emails**. ([GitHub](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference))
+   - Kontoen må ikke have et repo, der hedder `laesel`.
+2. **Luk eller færdiggør alle åbne pull requests,** og slet branches, der ikke skal med: `git ls-remote --heads origin`.
+3. **Se efter, at repoet aldrig har haft noget hemmeligt.** Når det er offentligt, kan alt læses og kopieres for altid, også historikken og [loggene under Actions](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
+   - [ ] `git fetch --all --tags` og derefter `npm run check -- --all`. Den er grøn og leder også efter nøgler i hele historikken.
+   - [ ] `git log --all --oneline -- privat/` viser ingenting.
+   - [ ] `git log --all --format='%an %ae%n%cn %ce' | sort -u` viser kun navne og anonyme adresser, I vil have offentligt.
+   - [ ] `gh secret list` er tom, og det er listen under **Settings → Secrets and variables → Actions** også.
+   - [ ] **Settings → Webhooks** og **Deploy keys** er tomme.
+   - [ ] Loggene under **Actions** og teksterne i alle pull requests er læst igennem.
+   - [ ] `docs/superpowers/` og de opdigtede bøger i `scripts/practice-books.mjs` er læst igennem. De bliver også offentlige.
+4. **Er der alligevel sluppet en nøgle med,** så luk nøglen dér, hvor den er lavet, før du gør andet. Det er ikke nok at slette den fra koden.
+
+## 2. Gør repoet offentligt
+
+1. **Settings → Danger Zone → Change visibility → Make this repository public.** ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility))
+   - Det virkede, når forsiden kan åbnes i et privat browservindue.
+2. **Se under fanen "Security and quality", om der er fund.** Secret scanning er gratis for offentlige repoer og gennemgår hele historikken. ([GitHub](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning))
+   - Er der et fund, så stop, og luk nøglen.
+
+## 3. Flyt det
+
+1. **Lars:** **Settings → Danger Zone → Transfer**, skriv Jannies brugernavn, og bekræft. ([GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository))
+2. **Jannie:** Åbn mailen, og sig ja. Invitationen udløber efter en dag.
+   - Det virkede, når adressen er `github.com/<ejer>/laesel`, hvor `<ejer>` er Jannies brugernavn.
+3. **Jannie:** Se under **Settings → Collaborators**, at Lars står der. Ingen andre skal stå der.
+4. **Begge:** Ret adressen på Mac'en.
+
+   ```sh
+   git remote set-url origin https://github.com/<ejer>/laesel.git
+   git remote -v
+   ```
+
+5. **Lars:** Opret aldrig et nyt repo eller en kopi med navnet `laesel` på den gamle konto. Så holder de gamle links op med at virke for altid.
+
+## 4. Lav miljøerne
+
+Det skal ske **før** noget lander på `main`. Mangler et miljø, opretter GitHub det selv [uden beskyttelse](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), første gang et workflow bruger det.
+
+1. **`qa`:** **Settings → Environments → New environment**.
+   - Under **Deployment branches**: **Selected branches and tags**, og tilføj reglen **Branch** `main`.
+2. **`production`:** samme sted.
+   - **Required reviewers:** Jannie. **Save protection rules**.
+   - **Allow administrators to bypass configured protection rules:** fjern hakket, og gem. Ellers kan ejeren gå uden om.
+   - **Prevent self-review:** lad det være slået fra. Ellers kan Jannie ikke godkende en release, hun selv har udgivet.
+   - **Deployment branches:** **Selected branches and tags** med to regler: **Tag** `v*` til releases og **Branch** `main` til `rollback.yml`. En release kører fra [sit tag](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) og ikke fra `main`.
+3. **Se efter:** Genindlæs siden, og åbn begge miljøer igen. Variablerne kommer først på, når Google er sat op.
+
+## 5. Ret ejeren
+
+1. **Lars laver en pull request,** der retter den gamle ejer til `<ejer>` her:
+   - `.github/workflows/qa.yml`, `production.yml` og `rollback.yml`: linjen, der kalder `<ejer>/laesel/.github/workflows/deploy.yml@main`. Et lokalt kald (`./`) må ikke bruges, for så kan en branch bestemme indholdet.
+   - `.github/CODEOWNERS`: begge brugernavne på hver linje. Begge skal have skriveadgang, ellers [tæller linjen ikke](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
+   - Se, om der er flere: `git grep -n "<gammel ejer>"`.
+2. **Jannie lægger den på `main`,** når den er grøn.
+   - Det virkede, når kontrollen "Ret ejeren i tre workflows" er grøn, `CODEOWNERS` vises uden fejl på GitHub, og `qa.yml` starter og springer udgivelsen over.
+3. **Var Google allerede sat op,** så ret betingelsen med det samme. Kør trin 1 og de første linjer af trin 4 i [opsaetning.md](opsaetning.md#kommandoerne) med den nye ejer, og derefter ([`update-oidc`](https://docs.cloud.google.com/sdk/gcloud/reference/iam/workload-identity-pools/providers/update-oidc)):
+
+   ```sh
+   gcloud iam workload-identity-pools providers update-oidc laesel-deploy --project="$PROJEKT" \
+     --location=global --workload-identity-pool=github --attribute-condition="$BETINGELSE"
+   ```
+
+   - Repoets nummer burde være det samme efter flytningen. Det er **ikke bekræftet**, så sammenlign det, kommandoen viser, med det gamle.
+
+## 6. Sæt låsene
+
+Alt gøres af Jannie under **Settings**.
+
+1. **Lås `main`:** **Branches → Add classic branch protection rule**, mønster `main`. ([GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule))
+
+   | Indstilling | Vælg |
+   |---|---|
+   | Require a pull request before merging | Til |
+   | Require approvals | Fra. Kun beskyttede filer skal godkendes |
+   | Dismiss stale pull request approvals when new commits are pushed | Til |
+   | Require review from Code Owners | Til |
+   | Require status checks to pass before merging | Til. Vælg `all-checks`, og kun den |
+   | Require branches to be up to date before merging | Til |
+   | **Do not allow bypassing the above settings** | **Til.** Ellers gælder reglerne ikke for ejeren |
+   | Allow force pushes, Allow deletions | Fra |
+
+   - Virker det ikke sådan i forsøg 1 og 2 nedenfor, bliver godkendelsen lavet til en obligatorisk kontrol i `checks.yml` i stedet.
+2. **Begræns Actions:** **Actions → General**. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository))
+
+   | Indstilling | Vælg |
+   |---|---|
+   | Actions permissions | **Allow `<ejer>`, and select non-`<ejer>`, actions and reusable workflows** med **Allow actions created by GitHub** og listen `google-github-actions/auth@*, SonarSource/sonarqube-scan-action@*, SonarSource/sonarqube-auth-action@*` |
+   | Require actions to be pinned to a full-length commit SHA | Til |
+   | Approval for running fork pull request workflows from contributors | **Require approval for all external contributors** |
+   | Workflow permissions | Kun læsning |
+   | Allow GitHub Actions to create and approve pull requests | Fra |
+
+3. **Slå sikkerhed til:** **Advanced Security**. Slå **Dependency graph**, **Dependabot alerts**, **Secret scanning** og **Push protection** til. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository))
+   - Slå ikke "default setup" til for CodeQL. `checks.yml` kører den.
+4. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at CodeQL og Dependency Review nu kører.
+
+## 7. Claudes nøgle og SonarQube
+
+### Claudes nøgle på Jannies Mac
+
+Nøglen handler på Jannies vegne, men kan kun lidt. Den laves af Jannie og må aldrig skrives i en chat.
+
+1. Profilbillede → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. ([GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens))
+   - **Expiration:** 90 dage. Sæt en påmindelse i kalenderen.
+   - **Repository access:** **Only select repositories** → `laesel`.
+   - **Permissions:** kun disse ([hvad hver giver](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens)):
+
+   | Rettighed | Vælg |
+   |---|---|
+   | Contents | Read and write |
+   | Pull requests | Read and write |
+   | Actions | Read-only |
+   | Metadata | Read-only (kommer selv) |
+
+   - **Giv aldrig** Administration (låsene), Deployments (kan godkende produktion), Environments, Secrets, Variables eller Workflows. Giv heller ikke Actions skriveadgang: den kan slå workflows fra. Derfor starter Jannie selv `rollback.yml` med knappen på GitHub.
+2. **Log ud af den gamle adgang, og brug nøglen.** Kopiér den, og kør i Terminal, ikke gennem Claude:
+
+   ```sh
+   gh auth logout
+   pbpaste | gh auth login --with-token
+   gh auth setup-git
+   ```
+
+   - Nøglen gemmes i Mac'ens nøglering og står ikke i en fil eller i terminalens historik. `gh` [anbefaler egentlig en miljøvariabel](https://cli.github.com/manual/gh_auth_login) til den slags nøgler, men så skulle den ligge i en fil. At alt virker sådan, er **ikke bekræftet**.
+   - Lav ikke en SSH-nøgle til GitHub på Mac'en. Den har ikke de samme begrænsninger.
+3. **Se efter:** `npm run setup` må ikke advare om administratorrettigheder.
+
+Lars' Claude kan ikke få sådan en nøgle, fordi repoet er en andens. Den arbejder med Lars' almindelige adgang, som ikke er administrator.
+
+### SonarQube Cloud
+
+Gratis for offentlige projekter. ([planer](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans))
+
+1. **Log ind med GitHub** på [sonarcloud.io](https://sonarcloud.io/login), og vælg **EU**. Det kan [ikke ændres bagefter](https://docs.sonarsource.com/sonarqube-cloud/getting-started/choosing-your-region).
+2. **Importér kontoen** med **Create new organization → GitHub**. Giv kun adgang til repoet `laesel`, slå automatisk import af nye repoer fra, og vælg gratisplanen. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-organization/creating-organization/importing-github-organization))
+3. **Slå Automatic Analysis fra** under projektets **Administration → Analysis Method**. `checks.yml` kører analysen og sender testdækningen med. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis))
+4. **Slå adgang uden nøgle til:** organisationens **Administration → Organization settings → Analysis → Enable secretless analysis for GitHub Actions**. ([SonarQube](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/ci-based-analysis/secretless-analysis))
+   - SonarQube-jobbet i `checks.yml` skal have `id-token: write` og trinnet `SonarSource/sonarqube-auth-action`. Google afviser stadig det job, fordi det ikke kommer fra `deploy.yml`.
+   - Er valget der ikke på gratisplanen (**ikke bekræftet**), så lav en [personlig nøgle](https://docs.sonarsource.com/sonarqube-cloud/managing-your-account/managing-tokens), og læg den som secret med navnet `SONAR_TOKEN`. Skriv datoen for, hvornår den udløber, i kalenderen.
+5. **Læg to variabler på repoet:** **Settings → Secrets and variables → Actions → Variables**: `SONAR_PROJECT_KEY` og `SONAR_ORGANIZATION`.
+   - Det virkede, når SonarQube-jobbet ikke længere skriver "Ikke slået til endnu", og resultatet vises på pull requesten.
+6. **Lad Claude læse fundene.** Tilføj serveren i `.mcp.json` gennem en pull request. ([SonarQube](https://docs.sonarsource.com/sonarqube-mcp-server/setup/sonarqube-cloud-hosted))
+
+   ```json
+   "sonarqube": {
+     "type": "http",
+     "url": "https://api.sonarcloud.io/mcp",
+     "headers": { "SONARQUBE_READ_ONLY": "true" }
+   }
+   ```
+
+   - Jannie logger ind i browseren første gang. Der skal ikke ligge en nøgle i filen.
+   - At `SONARQUBE_READ_ONLY` også virker sammen med login i browseren, er **ikke bekræftet**. Prøv det i forsøg 12. Virker det ikke, så fjern serveren igen.
+
+Gå nu tilbage til [opsaetning.md](opsaetning.md#4-googles-adgang-til-github), giv Google adgang, og lav den første udgivelse til QA. Tag derefter forsøgene.
+
+## 8. Forsøg
+
+Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og resultat i `docs/kontroller.md`. Et forsøg tæller kun, hvis det fejler **af den grund, der står her**.
+
+| Nr. | Gør | Det skal ske |
+|---|---|---|
+| 1 | Jannie laver en pull request, der kun ændrer en tekst i `src/texts/` | Kan lægges på `main` uden Lars, når den er grøn |
+| 2 | Jannie laver en, der ændrer `firestore.rules` | Kan ikke lægges på `main`, før Lars har godkendt på GitHub |
+| 3 | Lars laver en, der ændrer et script | Kræver Jannies godkendelse |
+| 4 | Jannie laver en med en test, der fejler | Kan ikke lægges på `main`, heller ikke af ejeren |
+| 5 | Ejeren sender en commit direkte: `git push --no-verify origin HEAD:main` fra en branch med en tom commit | GitHub afviser den |
+| 6 | [Google afviser andre](#forsøg-at-google-afviser-andre) | Branch og tag afvises |
+| 7 | Et workflow på en branch kalder `<ejer>/laesel/.github/workflows/deploy.yml@main` med `environment: qa` | GitHub stopper det, fordi branchen ikke må bruge miljøet |
+| 8 | En release laves på et commit, der ikke er på `main` | `deploy.yml` stopper før udgivelsen |
+| 9 | En release udgives rigtigt | Intet sker i produktion, før Jannie har klikket **Review deployments → Approve and deploy** |
+| 10 | Claudes nøgle på Mac'en: `gh api --method PUT repos/<ejer>/laesel/environments/proeve` | Afvises med 403. Det er ændring af indstillinger |
+| 11 | Samme nøgle, mens forsøg 9 venter: `gh api repos/<ejer>/laesel/actions/runs/<kørsel>/pending_deployments` giver miljøets nummer, og derefter `gh api --method POST` på samme adresse med `-F 'environment_ids[]=<nummer>' -f state=rejected -f comment=proeve` | Afvises med 403. Der prøves med et afslag, så intet udgives, hvis nøglen kan for meget |
+| 12 | Bed Claude ændre status på et fund i SonarQube | Den kan ikke |
+| 13 | Gentag 10 og 11 fra claude.ai/code | Afvises. Lykkes ét af dem, bruges claude.ai/code ikke til dette repo |
+
+Forsøg 10 og 11 køres af et menneske i Terminal, for Claudes egne hooks afviser dem. Lykkes forsøg 10, så slet miljøet `proeve`, og lav nøglen om.
+
+**Et hul, forsøgene ikke lukker:** Claudes nøgle handler som Jannie og har skriveadgang til pull requests. Den kan derfor teknisk set også godkende en af Lars' ændringer i en beskyttet fil. GitHub kan ikke se forskel. Instruktionerne forbyder det, og godkendelser gives kun i browseren.
+
+### Forsøg: at Google afviser andre
+
+Tag det først, når QA er udgivet én gang med samme opsætning. Ellers kan en slåfejl ligne en afvisning. Prøv både QA og produktion.
+
+1. **Lars** laver branchen `proeve-wif` og erstatter dér `.github/workflows/deploy.yml` med dette. Den har med vilje intet miljø, så det er Google og ikke GitHub, der svarer.
+
+   ```yaml
+   name: Proeve
+   on:
+     workflow_call:
+   permissions: {}
+   jobs:
+     proeve:
+       runs-on: ubuntu-latest
+       permissions:
+         id-token: write
+       steps:
+         - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # 3.1.0
+           with:
+             workload_identity_provider: projects/<projektnummer>/locations/global/workloadIdentityPools/github/providers/laesel-deploy
+             service_account: laesel-deploy@<projekt-id>.iam.gserviceaccount.com
+             token_format: access_token
+             create_credentials_file: false
+   ```
+
+   `token_format` skal være med. Først da [beder trinnet Google om en adgang](https://github.com/google-github-actions/auth/blob/v3.1.0/README.md); ellers kan det blive grønt uden at have spurgt.
+
+2. Læg filen `.github/workflows/proeve.yml` ved siden af:
+
+   ```yaml
+   name: Proeve start
+   on:
+     push:
+       branches: [proeve-wif]
+       tags: [proeve-wif-tag]
+   permissions: {}
+   jobs:
+     proeve:
+       permissions:
+         id-token: write
+       uses: ./.github/workflows/deploy.yml
+   ```
+
+3. **Send branchen op,** og derefter et tag: `git tag proeve-wif-tag` og `git push origin proeve-wif-tag`. Lav ikke en pull request.
+   - **Rigtigt:** Begge kørsler er røde, og fejlen handler om providerens betingelse (attribute condition). Den præcise ordlyd er **ikke bekræftet**. I produktion kan den også handle om, at `environment` mangler; det er samme lås.
+   - **Tæller ikke:** Fejlen siger, at poolen, provideren eller servicekontoen ikke findes. Så er et navn forkert.
+   - **Er en kørsel grøn, så luk adgangen med det samme,** og find fejlen i betingelsen:
+
+     ```sh
+     gcloud iam workload-identity-pools providers update-oidc laesel-deploy --project="$PROJEKT" \
+       --location=global --workload-identity-pool=github --disabled
+     ```
+
+4. **Ryd op:** `git push origin --delete proeve-wif proeve-wif-tag`.
+
+Forsøget beviser betingelsen om `deploy.yml` på `main`. Det beviser ikke `repository_id` og `environment` hver for sig. De efterses i trin 6 i [opsaetning.md](opsaetning.md#kommandoerne).
