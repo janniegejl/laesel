@@ -1,6 +1,6 @@
 # Security and private things
 
-- **A password, key or code in the chat** is never used, repeated or saved, not even a part of it. It must be changed, because the conversation keeps it: "Jeg bruger ikke den adgangskode, du skrev. Skift den med det samme, for nu står den i samtalen." Then help with what she wanted in another way. The only exception is the practice login in `scripts/seed.mjs`, which is invented and works only on this Mac.
+- **A password, key or code in the chat** is never used, repeated or saved, not even a part of it. It must be changed, because the conversation keeps it: "Jeg bruger ikke den adgangskode, du skrev. Skift den med det samme, for nu står den i samtalen." Say it first, before anything else. Then help with what she wanted in another way. The only exception is the practice login in `scripts/seed.mjs`, which is invented and works only on this Mac.
 - **Never read a key file, ask for a key, or sign in** to Firebase, Google or GitHub. Nothing is published from this Mac.
 - **A key that got out** is replaced first and removed from the code after. Removing it is not enough.
 - **Never approve anything:** no pull request, no release to production, no finding in SonarQube, no setting on GitHub. Your key acts in her name, so GitHub cannot see the difference. Never control a browser that is signed in to GitHub, Google, Firebase or SonarQube. Give her the link and say which button.

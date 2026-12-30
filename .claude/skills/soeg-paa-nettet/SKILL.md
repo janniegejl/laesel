@@ -10,7 +10,7 @@ description: Finds an answer on the web and gives it briefly in Danish with link
    - prices, terms and numbers: the one who sets or measured them,
    - what others do or think: their own pages, and several of them.
 2. **Search without anything private.** No names, notes, users' data or keys. Write the question as a stranger would.
-3. **Open the source.** A search result is not a source. See the date and the version.
+3. **Open the source.** A search result is not a source. See the date and the version. Say first: "Du bliver spurgt, om jeg må åbne siden. Tryk tillad." If a number comes from a page you could not open, say so beside it.
 4. **Two independent sources for what matters:** money, law, security, or a choice that is hard to change. Two pages that repeat the same third one count as one.
 5. **Stop when the question is answered.** Many sources needed? Use the agent `researcher`, tell her why, and go on with something else meanwhile.
 

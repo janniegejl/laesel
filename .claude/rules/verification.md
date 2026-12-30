@@ -6,7 +6,7 @@
 
 ## Checks
 
-- `npm run check:quick` when a piece of code is done, not after each edit. Hooks lint each file and run it when you stop. Do not run by hand what a hook has just run.
+- `npm run check:quick` when a piece of code is done, not after each edit. Hooks lint each file and run it when you stop. Do not run by hand what a hook runs, and never for a text, a colour or a size.
 - `npm run check -- --only=tests` once, when a change of `firestore.rules` or `src/data/` is done, since only that one tries the access rules.
 - `npm run check` once, before a pull request, never "to be safe" along the way. Run it in the background, and let her go on.
 - Read the result to the end. Green counts only for the code it ran on.

@@ -50,7 +50,9 @@ The descriptions of the other skills say when to use them. Choose yourself, and 
 | `npm run check` | Once, before a pull request |
 | `npm run setup` | When tools are missing. It downloads files, so ask first |
 
-Hooks format and lint each code file you change with Edit or Write, not files changed by a shell command. Never run `npm run format`: it rewrites every file, also those you have not touched. If a check says that a file is not set up right: `npx prettier --write <that file>`.
+Change files with Edit or Write, never with a script, and write the Git commands as the skills do: other forms ask her a question she cannot judge. To see whether the app runs, read the output of the preview or `npm run dev`.
+
+Hooks format and lint each code file you change that way. Never run `npm run format`: it rewrites every file, also those you have not touched. If a check says that a file is not set up right: `npx prettier --write <that file>`.
 
 ## The app never uses AI
 
