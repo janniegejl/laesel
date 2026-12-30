@@ -16,6 +16,7 @@ const { default: App } = await import('../../src/App.vue')
 const { router } = await import('../../src/router')
 const { useToast } = await import('../../src/composables/useToast')
 const toast = useToast()
+const { useKeptDrafts } = await import('../../src/composables/useKeptDrafts')
 
 const haven: StoredBook = { id: 'a', title: 'Haven', status: 'reading' }
 const quote: DogEar = { id: 'q', bookId: 'a', kind: 'quote', text: 'Vandet stod stille.', legacy: '{"x":1}', page: 3 }
@@ -25,6 +26,8 @@ beforeEach(async () => {
   vi.clearAllMocks()
   user.value = anna
   startWith([haven])
+  // Kept text lives as long as the tab, which here is all the tests.
+  useKeptDrafts().dropAllOf(anna.uid)
   await router.replace('/dog-ears')
   app = mount(App, { attachTo: document.body, global: { plugins: [router] } })
   await settle()
@@ -148,5 +151,53 @@ describe('text that is not saved', () => {
 
     expect(refusedEars.value).toEqual([])
     expect(calls.saveDogEar).not.toHaveBeenCalled()
+  })
+})
+
+describe('finding dog-ears', () => {
+  const broen: StoredBook = { id: 'b', title: 'Broen', status: 'reading' }
+  const note: DogEar = { id: 'n', bookId: 'b', kind: 'note', text: 'Husk broen.' }
+  beforeEach(async () => {
+    startWith([haven, broen])
+    ears.value = [quote, note]
+    await settle()
+  })
+
+  it('searches across the books', async () => {
+    await fill(app, texts.search.label, 'husk')
+
+    expect(bodyOf()).toContain('Husk broen.')
+    expect(bodyOf()).not.toContain('Vandet stod stille.')
+  })
+
+  it('shows one book, and chooses it in a new dog-ear', async () => {
+    await press(app, texts.openBook('Haven'))
+
+    expect(bodyOf()).not.toContain('Husk broen.')
+    await press(app, texts.fold)
+    expect(valueOf(app, texts.form.book)).toBe('a')
+  })
+
+  it('shows only those with a heart among the favorites', async () => {
+    ears.value = [quote, { ...quote, id: 'h', text: 'Et hjerte.', isFavorite: true }]
+    await settle()
+    await press(app, texts.tabs.favorites)
+
+    expect(bodyOf()).toContain('Et hjerte.')
+    expect(bodyOf()).not.toContain('Vandet stod stille.')
+  })
+
+  it('lets a corrected name follow their quotes', async () => {
+    const person: DogEar = { id: 'p', bookId: 'a', kind: 'character', characterName: 'Holm' }
+    ears.value = [
+      { ...quote, characterName: 'Holm' },
+      { ...person, text: 'Naboen.' },
+    ]
+    await settle()
+    await press(app, texts.edit('Holm'))
+    await fill(app, texts.form.person, 'Fru Holm')
+    await submit(app)
+
+    expect(ears.value.map(({ characterName }) => characterName)).toEqual(['Fru Holm', 'Fru Holm'])
   })
 })

@@ -177,6 +177,10 @@ const cornerState = computed(() => {
       <FoldCorner :label="texts.save" :state="cornerState" />
     </div>
 
+    <p v-if="draft.bookId" class="tally">
+      {{ texts.inBook(saved.filter((one) => one.bookId === draft.bookId).length) }}
+    </p>
+
     <p v-if="problem" class="error" role="alert">{{ texts.problems[problem] }}</p>
   </form>
 </template>
@@ -189,6 +193,12 @@ const cornerState = computed(() => {
   border-radius: var(--radius-surface);
   background: var(--plum);
   color: var(--on-plum);
+}
+
+.tally {
+  margin: 0;
+  font: var(--text-small);
+  text-align: center;
 }
 
 .dog-ear-form :focus-visible {

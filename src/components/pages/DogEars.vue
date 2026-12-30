@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useBackCloses } from '../../composables/useBackCloses'
 import { useCloseWarning } from '../../composables/useCloseWarning'
 import { useKeptDrafts } from '../../composables/useKeptDrafts'
@@ -7,17 +8,24 @@ import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { useLibrary } from '../../data/library'
 import { draftOf, EMPTY_DRAFT, toDogEar, type DogEarDraft } from '../../logic/dogEars'
+import { renamed } from '../../logic/dogEarView'
 import { createId } from '../../logic/ids'
 import type { DogEar } from '../../logic/types'
+import { booksInYear, shownYear } from '../../logic/years'
 import { dogEars as texts } from '../../texts/dogEars'
 import { errorText } from '../../texts/errorText'
 import AppButton from '../atoms/AppButton.vue'
-import AppIcon from '../atoms/AppIcon.vue'
+import AppChip from '../atoms/AppChip.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
-import DogEarCard from '../molecules/DogEarCard.vue'
 import EmptyState from '../molecules/EmptyState.vue'
+import FloatingFold from '../molecules/FloatingFold.vue'
 import AppDialog from '../organisms/AppDialog.vue'
+import BookStrip from '../organisms/BookStrip.vue'
+import CharacterGallery from '../organisms/CharacterGallery.vue'
+import DogEarCollection from '../organisms/DogEarCollection.vue'
 import DogEarForm from '../organisms/DogEarForm.vue'
+import FavoriteQuotes from '../organisms/FavoriteQuotes.vue'
+import LargeQuote from '../organisms/LargeQuote.vue'
 import PageLayout from '../templates/PageLayout.vue'
 
 const { user } = useAuth()
@@ -34,42 +42,70 @@ const choices = computed(() =>
   ),
 )
 
-/** Mixed within each group, and the same as long as she is on the page. */
-const salt = createId()
-/** A number that looks drawn by lot, from the letters of the id. */
-function mix(id: string): number {
-  let sum = 0
-  for (let at = 0; at < id.length + salt.length; at += 1) {
-    sum = (sum * 31 + (`${salt}${id}`.codePointAt(at) ?? 0)) % 1_000_003
-  }
-  return sum
+const route = useRoute()
+const router = useRouter()
+const queryOf = (name: string) => {
+  const value = route.query[name]
+  return typeof value === 'string' ? value : ''
 }
-/** The one she has just folded stands first. */
+/** The tab and the book stand in the address, so the back button leads to where she was. */
+const tab = computed(() => (queryOf('tab') === 'favorites' ? 'favorites' : 'all'))
+const book = computed({
+  get: () => queryOf('book'),
+  set: (id: string) => void router.replace({ query: { ...route.query, book: id || undefined } }),
+})
+const showTab = (name: 'all' | 'favorites') =>
+  void router.replace({ query: { tab: name === 'favorites' ? name : undefined } })
+/** Everything from one book. */
+const openBook = (id: string) => void router.push({ query: { book: id } })
+
+/** Mixed anew each time she comes to the page. */
+const draw = createId()
+/** The one she has just folded. */
 const newId = ref('')
-const GROUPS = ['quote', 'note', 'character'] as const
-const groups = computed(() =>
-  GROUPS.map((kind) => ({
-    kind,
-    items: dogEars.value
-      .filter((dogEar) => dogEar.kind === kind && titles.value.has(dogEar.bookId))
-      .toSorted((a, b) => Number(b.id === newId.value) - Number(a.id === newId.value) || mix(a.id) - mix(b.id)),
-  })).filter(({ items }) => items.length > 0),
-)
-const isEmpty = computed(() => groups.value.length === 0)
+const query = ref('')
+const chosenYear = ref<number | 'all' | null>(null)
+const today = new Date().toLocaleDateString('sv-SE')
+const year = computed({
+  get: () => shownYear(books.value, chosenYear.value, today),
+  set: (chosen) => (chosenYear.value = chosen),
+})
+
+// Not every place the app runs in can tell, such as a test.
+const narrowScreen = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 640px)') : null
+const narrow = ref(narrowScreen !== null && narrowScreen.matches)
+const onResize = () => (narrow.value = narrowScreen !== null && narrowScreen.matches)
+narrowScreen?.addEventListener('change', onResize)
+
+/** The floating button is only there when the one at the top cannot be seen. */
+const bar = useTemplateRef<HTMLElement>('bar')
+const isBarGone = ref(false)
+const watcher =
+  typeof IntersectionObserver === 'undefined'
+    ? null
+    : new IntersectionObserver(([entry]) => {
+        isBarGone.value = entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0
+      })
+watch(bar, (element) => {
+  watcher?.disconnect()
+  isBarGone.value = false
+  if (element) watcher?.observe(element)
+})
 
 /** The dog-ear that is open. Without `saved` it is a new one. A refused one was never taken by the server. */
 const open = shallowRef<{ saved?: DogEar; isRefused?: boolean }>()
 const draft = ref<DogEarDraft>({ ...EMPTY_DRAFT })
 const isSaved = ref(false)
 const isDirty = () => {
-  const before = open.value?.saved ? draftOf(open.value.saved) : EMPTY_DRAFT
+  const before = open.value?.saved ? draftOf(open.value.saved) : { ...EMPTY_DRAFT, bookId: draft.value.bookId }
   return JSON.stringify(draft.value) !== JSON.stringify(before)
 }
 
 function fold() {
   isSaved.value = false
   open.value = {}
-  draft.value = { ...(keptDogEar(uid, '') ?? EMPTY_DRAFT) }
+  // From one book, that book is chosen already. A kept text keeps its own.
+  draft.value = { ...(keptDogEar(uid, '') ?? { ...EMPTY_DRAFT, bookId: book.value }) }
 }
 function edit(saved: DogEar) {
   isSaved.value = false
@@ -107,6 +143,8 @@ onBeforeUnmount(() => {
   keepText()
   clearTimeout(closing)
   clearTimeout(fading)
+  narrowScreen?.removeEventListener('change', onResize)
+  watcher?.disconnect()
 })
 
 async function save() {
@@ -126,11 +164,28 @@ async function save() {
   }
   dropDogEar(uid, saved?.id ?? '')
   isSaved.value = true
+  // A corrected name follows their quotes and the other texts about them.
+  if (saved?.kind === 'character') {
+    const others = dogEars.value.filter(({ id }) => id !== saved.id)
+    const change = { bookId: saved.bookId, from: saved.characterName ?? '', to: dogEar.characterName ?? '' }
+    for (const { before, after } of renamed(others, change)) {
+      void saveDogEar(after, before).catch((problem: unknown) => toast.show(errorText(problem)))
+    }
+  }
   closing = window.setTimeout(() => {
     // She can have gone back and opened another one in the meantime.
     if (open.value === current) close()
-    toast.show(saved ? texts.updated : texts.saved)
-    if (saved) return
+    if (saved) {
+      toast.show(texts.updated)
+      return
+    }
+    const inBook = dogEars.value.filter(({ bookId }) => bookId === dogEar.bookId).length
+    toast.show(texts.folded(inBook, titles.value.get(dogEar.bookId) ?? ''))
+    // So that it can be seen, whatever she was looking at.
+    query.value = ''
+    if (book.value && book.value !== dogEar.bookId) book.value = ''
+    if (!booksInYear(books.value, year.value).some(({ id }) => id === dogEar.bookId)) year.value = 'all'
+    if (tab.value === 'favorites') showTab('all')
     newId.value = dogEar.id
     clearTimeout(fading)
     fading = window.setTimeout(() => (newId.value = ''), HIGHLIGHT_MS)
@@ -152,6 +207,15 @@ watch(
 )
 
 const toRemove = shallowRef<DogEar>()
+/** When there is more about the same person, she is told that the person stays. */
+const question = computed(() => {
+  const gone = toRemove.value
+  if (gone?.kind !== 'character') return texts.confirm
+  const isThere = dogEars.value.some(
+    (one) => one.id !== gone.id && one.bookId === gone.bookId && one.characterName === gone.characterName,
+  )
+  return isThere ? texts.confirm.person(gone.characterName ?? '') : texts.confirm
+})
 async function remove() {
   const gone = toRemove.value
   toRemove.value = undefined
@@ -183,37 +247,65 @@ async function toggleFavorite(dogEar: DogEar) {
       <template v-if="loaded">
         <EmptyState v-if="books.length === 0" :title="texts.empty.title" :message="texts.empty.noBooks" />
         <template v-else>
-          <div class="bar">
-            <AppButton variant="primary" @click="fold">{{ texts.fold }}</AppButton>
+          <div ref="bar" class="bar">
+            <div class="tabs" role="group" :aria-label="texts.tabs.label">
+              <AppChip :label="texts.tabs.all" :selected="tab === 'all'" @click="showTab('all')" />
+              <AppChip :label="texts.tabs.favorites" :selected="tab === 'favorites'" @click="showTab('favorites')" />
+            </div>
+            <AppButton class="fold" variant="primary" @click="fold">{{ texts.fold }}</AppButton>
           </div>
-          <EmptyState v-if="isEmpty" :title="texts.empty.title" :message="texts.empty.message" />
-        </template>
-        <component
-          :is="group.kind === 'quote' ? 'section' : 'details'"
-          v-for="group in groups"
-          :key="group.kind"
-          class="group"
-          :open="group.kind !== 'quote' && group.items.some(({ id }) => id === newId) ? true : undefined"
-        >
-          <component :is="group.kind === 'quote' ? 'div' : 'summary'" class="heading">
-            <h3>
-              {{ texts.groups[group.kind] }} <small>{{ group.items.length }}</small>
-            </h3>
-            <AppIcon v-if="group.kind !== 'quote'" class="chevron" name="chevronDown" :size="22" />
-          </component>
-          <ul>
-            <li v-for="dogEar in group.items" :key="dogEar.id">
-              <DogEarCard
-                :dog-ear="dogEar"
-                :title="titles.get(dogEar.bookId) ?? ''"
-                :is-new="dogEar.id === newId"
-                @edit="edit(dogEar)"
-                @remove="toRemove = dogEar"
-                @toggle-favorite="toggleFavorite(dogEar)"
+          <FavoriteQuotes
+            v-if="tab === 'favorites'"
+            :books="books"
+            :dog-ears="dogEars"
+            @edit="edit"
+            @remove="toRemove = $event"
+            @toggle-favorite="toggleFavorite"
+            @open-book="openBook"
+          />
+          <EmptyState v-else-if="dogEars.length === 0" :title="texts.empty.title" :message="texts.empty.message" />
+          <DogEarCollection
+            v-else
+            v-model:book="book"
+            v-model:year="year"
+            v-model:query="query"
+            :books="books"
+            :dog-ears="dogEars"
+            :new-id="newId"
+            :draw="draw"
+            :narrow="narrow"
+            @edit="edit"
+            @remove="toRemove = $event"
+            @toggle-favorite="toggleFavorite"
+            @open-book="openBook"
+          >
+            <template #strip="slot">
+              <BookStrip v-model="book" class="strip" :books="slot.books" />
+            </template>
+            <template #large="slot">
+              <LargeQuote
+                :dog-ear="slot.dogEar"
+                :book="slot.book"
+                :has-others="slot.hasOthers"
+                @edit="edit(slot.dogEar)"
+                @remove="toRemove = slot.dogEar"
+                @toggle-favorite="toggleFavorite(slot.dogEar)"
+                @open-book="openBook(slot.dogEar.bookId)"
+                @another="slot.another"
               />
-            </li>
-          </ul>
-        </component>
+            </template>
+            <template #people="slot">
+              <CharacterGallery
+                :people="slot.people"
+                :titles="slot.titles"
+                @edit="edit"
+                @remove="toRemove = $event"
+                @open-book="openBook"
+              />
+            </template>
+          </DogEarCollection>
+          <FloatingFold v-if="isBarGone && tab === 'all' && !open" @click="fold" />
+        </template>
       </template>
     </div>
 
@@ -229,8 +321,8 @@ async function toggleFavorite(dogEar: DogEar) {
     </AppDialog>
     <ConfirmDialog
       v-if="toRemove"
-      :title="texts.confirm.title"
-      :message="texts.confirm.message"
+      :title="question.title"
+      :message="question.message"
       :cancel-label="texts.confirm.keep"
       :confirm-label="texts.confirm.delete"
       prominent="cancel"
@@ -253,56 +345,30 @@ async function toggleFavorite(dogEar: DogEar) {
 <style scoped>
 .bar {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-24);
-}
-
-.group {
-  margin-bottom: var(--space-24);
-}
-
-details.group {
-  border-top: 1.5px solid var(--line);
-}
-
-summary {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  min-height: 64px;
-  cursor: pointer;
-}
-
-h3 {
-  margin: 0 0 var(--space-12);
-  font: var(--text-panel-title);
-}
-
-summary h3 {
-  margin: 0;
-}
-
-.chevron {
-  margin-left: auto;
-  fill: none;
-  stroke: currentcolor;
-  transition: transform 0.2s;
-}
-
-details[open] .chevron {
-  transform: rotate(180deg);
-}
-
-h3 small {
-  color: var(--muted);
-  font: var(--text-small);
-}
-
-ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  justify-content: space-between;
   gap: var(--space-12);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  margin-bottom: var(--space-18);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.strip {
+  margin-bottom: var(--space-18);
+}
+
+/* Room below the last card for the floating button. */
+.dog-ears {
+  padding-bottom: 80px;
+}
+
+@media (max-width: 480px) {
+  .fold {
+    width: 100%;
+  }
 }
 </style>
