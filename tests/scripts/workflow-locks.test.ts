@@ -17,10 +17,16 @@ describe('deploy.yml', () => {
     for (const name of ['checks', 'build']) expect(job(name).needs).toBe('verify')
   })
 
+  it('makes a draft only of what is in QA', () => {
+    const condition = "{{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.address != '' }}"
+    expect(jobOf('qa', 'draft').if).toBe(['$', condition].join(''))
+  })
+
   it('publishes only after every check on the same commit', () => {
     expect(job('deploy').needs).toEqual(['verify', 'checks', 'build'])
-    // A condition here could let it run after a red check.
-    expect(job('deploy').if).toBeUndefined()
+    // Without all three it could run after a red check. Without the condition, a skipped check would skip it.
+    const results = ['verify', 'checks', 'build'].map((name) => `needs.${name}.result == 'success'`)
+    expect(job('deploy').if).toBe(['$', `{{ !cancelled() && ${results.join(' && ')} }}`].join(''))
     expect(job('checks')).toMatchObject({
       uses: './.github/workflows/checks.yml',
       with: { commit: inputCommit },

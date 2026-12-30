@@ -108,6 +108,8 @@ jobs:
   deploy:
     name: Udgiv
     needs: [verify, checks, build]
+    # Written out, since GitHub may otherwise skip this job too when a job in checks.yml was skipped.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.checks.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:

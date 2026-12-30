@@ -109,8 +109,8 @@ describe('protected files', () => {
     expect(new Set(owners.map(([, ...names]) => names.join(' '))).size).toBe(1)
   })
 
-  it('exist, apart from what Claude is given later', () => {
-    expect(patterns.filter((path) => !existsSync(join(repo, path)))).toEqual(['/.mcp.json'])
+  it('exist, though .mcp.json may come later', () => {
+    expect(patterns.filter((path) => path !== '/.mcp.json' && !existsSync(join(repo, path)))).toEqual([])
   })
 
   it('include every settings file at the top, unless it is left open on purpose', async () => {
