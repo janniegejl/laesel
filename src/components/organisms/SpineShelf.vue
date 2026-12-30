@@ -9,6 +9,7 @@ import {
   watch,
   type ComponentPublicInstance,
 } from 'vue'
+import { rainbowSorted } from '../../logic/rainbow'
 import { sortBooks } from '../../logic/shelf'
 import { oncePerBook, type Reading } from '../../logic/years'
 import { bookshelf as texts } from '../../texts/bookshelf'
@@ -17,10 +18,12 @@ import IconButton from '../atoms/IconButton.vue'
 import BookSpine from '../molecules/BookSpine.vue'
 
 const props = defineProps<{
-  /** All the readings of the year, in any order. The shelf leaves out what is only wished for. */
+  /** All the readings of the year, in any order. Only the read books stand on the shelf. */
   books: readonly Reading[]
   /** What is shown. When it changes, the shelf starts from its newest book again. */
   year: number | 'all'
+  /** By color instead of newest first. */
+  isRainbow?: boolean
 }>()
 const emit = defineEmits<{ open: [id: string] }>()
 
@@ -33,8 +36,10 @@ const MIDDLE = 4
 const NEAR = 8
 
 const shown = computed(() => {
-  const books = oncePerBook(props.books).filter(({ status }) => status !== 'want')
-  return sortBooks(books, 'date').slice(0, MOST)
+  // The read ones are chosen first, so a book that is being read again stays from last time.
+  const books = oncePerBook(props.books.filter(({ status }) => status === 'read'))
+  const newest = sortBooks(books, 'date').slice(0, MOST)
+  return props.isRainbow ? rainbowSorted(newest) : newest
 })
 
 const shelf = useTemplateRef('shelf')
