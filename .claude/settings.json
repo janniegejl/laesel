@@ -150,7 +150,9 @@
       "mcp__firebase__firestore_add_*",
       "mcp__firebase__firestore_create_*",
       "mcp__firebase__firestore_update_*",
-      "mcp__firebase__firestore_delete_*"
+      "mcp__firebase__firestore_delete_*",
+      "mcp__firebase__auth_update_*",
+      "mcp__firebase__auth_set_*"
     ]
   },
   "hooks": {
