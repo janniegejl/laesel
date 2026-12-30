@@ -229,7 +229,7 @@ describe('public-content, with files made here so they are never stored', () => 
   })
 
   it('accepts size and addresses in the two lists that npm writes, but in no other', async () => {
-    const lock = `${'x'.repeat(600_000)} somebody${'@'}example.org`
+    const lock = `${'x'.repeat(600_000)} ${['somebody', 'example.org'].join('@')}`
     const root = createProject({
       'package-lock.json': lock,
       'scripts/firebase-tools/package-lock.json': lock,
