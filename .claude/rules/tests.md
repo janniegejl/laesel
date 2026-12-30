@@ -17,6 +17,9 @@ As few as possible, but the right ones: what a user would notice, loss of data, 
 
 - **First see it fail,** for the right reason. A test that cannot fail is removed.
 - **Test what happens, not how.** A test that repeats the code only makes changes slower.
+- **A test of a page holds what she can do and what happens to her books,** never how it is worded, looks or is built. Find things as she does, by role and by the name from `src/texts/`, with the helpers in `tests/components/user.ts` or `tests/browser/steps.ts`. Never list everything on a page or in a form.
+- **A new feature adds tests for its own behaviour.** If existing tests must change, although what they hold is the same, the test is wrong: mend its grip, not its expectation.
+- **Words are tested in `tests/texts/`,** and only where the word is the safety: what is deleted, or that something is not saved.
 - **Fixed data and fixed time.** No internet, no waiting for a number of seconds, only invented books.
 - **At most five browser tests,** in `tests/browser/`, with `test` from `tests/browser/fixtures.ts`. A new one means that another goes. Words come from `src/texts/`, and each test makes its own user.
 - **At most 150 documents on a shelf in a browser test.** The emulator loses the beginning of a larger one. With `npm run dev` a large shelf may also fail to come now and then: load the page again.

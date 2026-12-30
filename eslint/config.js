@@ -10,6 +10,7 @@ import noDanishOutsideTexts from './no-danish-outside-texts.js'
 import noFirebaseReexport from './no-firebase-reexport.js'
 import noFixedTextInTemplate, { TEXT_ATTRIBUTES } from './no-fixed-text-in-template.js'
 import onlyWebKey from './only-web-key.js'
+import testsAsAUser from './tests-as-a-user.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
@@ -281,6 +282,7 @@ const ownRules = [
           'no-firebase-reexport': noFirebaseReexport,
           'no-fixed-text-in-template': noFixedTextInTemplate,
           'only-web-key': onlyWebKey,
+          'tests-as-a-user': testsAsAUser,
         },
       },
     },
@@ -306,6 +308,12 @@ const ownRules = [
   {
     files: ['src/data/firebaseConfig.ts'],
     rules: { 'sonarjs/no-hardcoded-secrets': 'off', 'laesel/only-web-key': 'error' },
+  },
+  {
+    files: ['tests/components/**', 'tests/composables/**', 'tests/browser/**'],
+    // The one place that knows how the pages are built, so the tests need not.
+    ignores: ['tests/components/user.ts'],
+    rules: { 'laesel/tests-as-a-user': 'error' },
   },
   // The practice login only exists in the local emulator.
   { files: ['scripts/seed.mjs'], rules: { 'sonarjs/no-hardcoded-passwords': 'off' } },

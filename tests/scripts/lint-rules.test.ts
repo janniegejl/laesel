@@ -23,6 +23,7 @@ const templateSyntax = 'vue/no-restricted-syntax'
 const place = 'laesel/file-place'
 const reexport = 'laesel/no-firebase-reexport'
 const fixedText = 'laesel/no-fixed-text-in-template'
+const asAUser = 'laesel/tests-as-a-user'
 
 // One file for each violation, and the rules that must reject it.
 const EXPECTED: Record<string, string[]> = {
@@ -94,6 +95,12 @@ const EXPECTED: Record<string, string[]> = {
   'src/logic/tangled.ts': ['sonarjs/no-nested-conditional'],
   'src/logic/sameBranches.ts': ['sonarjs/no-all-duplicated-branches'],
   'src/components/atoms/SameBranches.vue': ['sonarjs/no-all-duplicated-branches'],
+  'tests/components/findsByWords.ts': [asAUser],
+  'tests/components/expectsWords.ts': [asAUser],
+  'tests/components/findsByClass.ts': [asAUser],
+  'tests/composables/snapshot.ts': [asAUser],
+  'tests/browser/findsByWords.ts': [asAUser],
+  'tests/browser/expectsWords.ts': [asAUser],
 }
 
 const NEEDS_TYPES = [

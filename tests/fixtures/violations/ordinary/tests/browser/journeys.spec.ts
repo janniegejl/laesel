@@ -11,7 +11,7 @@ journey.describe('reading', () => {
 
 journey('adds a book', async ({ page }) => {
   await page.goto('/')
-  await expect(page).toHaveTitle('Læsel')
+  await expect(page.getByRole('main')).toBeVisible()
 })
 
 journey('rates a book', async ({ page }) => {

@@ -103,9 +103,10 @@ describe('only what she changed is sent', () => {
   })
 
   it('keeps a genre in her own words until she chooses another', async () => {
-    const form = open({ ...garden, genre: 'other', customGenre: 'Krimi' })
+    const hers = 'Krimi'
+    const form = open({ ...garden, genre: 'other', customGenre: hers })
     const genre = get(form, 'field', texts.genre).element as unknown as HTMLSelectElement
-    expect(genre.selectedOptions[0]?.text).toBe('Krimi')
+    expect(genre.selectedOptions[0]?.text).toBe(hers)
     expect(await save(form)).toStrictEqual([{}])
 
     await fill(form, texts.genre, 'novel')
