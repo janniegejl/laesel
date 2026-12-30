@@ -1,7 +1,7 @@
 // Starts the real emulators, in throwaway copies of the project with free ports of their own.
 // Neither an open dev server nor the emulators of the checks are touched.
 import { execFileSync, fork, spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, globSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:net'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -68,8 +68,20 @@ interface Ports {
   firestore: number
 }
 
-/** The project's own scripts and settings, but with other ports. */
-async function createCopy() {
+/** Holds the same ports as Firebase would, and says the same when it is ready. */
+const STAND_IN = `import { readFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+const after = (option) => process.argv[process.argv.indexOf(option) + 1]
+const { emulators } = JSON.parse(readFileSync(after('--config'), 'utf8'))
+const listen = (port) => new Promise((done) => createServer().listen(port, '127.0.0.1', done))
+await Promise.all(after('--only').split(',').map((name) => listen(emulators[name].port)))
+console.log('All emulators ready!')`
+
+/**
+ * The project's own scripts and settings, but with other ports. Firebase takes seconds of work to start,
+ * so tests that are only about starting and stopping programs use the stand-in.
+ */
+async function createCopy({ hasStandIn = false } = {}) {
   const root = createProject({
     'index.html': '<!doctype html><title>Trial</title>',
     // Otherwise it would share its cache with the real dev server.
@@ -91,6 +103,12 @@ async function createCopy() {
   }
   const settings = 'scripts/lib/emulators.mjs'
   write(root, settings, read(root, settings).replace(`WEB_PORT = ${WEB_PORT}`, `WEB_PORT = ${web}`))
+  if (hasStandIn) {
+    write(root, 'scripts/firebase.mjs', STAND_IN)
+    const program = "join(projectRoot, 'scripts', 'firebase.mjs')"
+    write(root, settings, read(root, settings).replace(/(?<=FIREBASE_PROGRAM = ).*/, program))
+    expect(read(root, settings)).toContain(`FIREBASE_PROGRAM = ${program}`)
+  }
   const portsIn = (file: string) => portsOf(join(root, file)) as unknown as Ports
   return { root, web, dev: portsIn('firebase.json'), test: portsIn('firebase.test.json') }
 }
@@ -137,15 +155,21 @@ function start(root: string, args: string[]) {
 // The last line it writes when it has started. The tests look at the lines before it too.
 const isReady = (dev: ReturnType<typeof start>) => dev.output().includes('Stop med Ctrl+C')
 
+/** The end of each log. The folder is renamed when a start has failed. */
+function lastLogLines(root: string) {
+  const folders = ['work', 'work-failed'].map((name) => join(root, '.emulator-data', name))
+  const logs = folders.filter((folder) => existsSync(folder)).flatMap((folder) => globSync(join(folder, '*.log')))
+  return logs.map((log) => [log, ...readFileSync(log, 'utf8').trimEnd().split('\n').slice(-20)].join('\n')).join('\n')
+}
+
 async function startDev({ root }: Copy) {
   const dev = start(root, ['scripts/dev.mjs'])
-  await Promise.race([
-    waitFor(() => isReady(dev)),
-    dev.ended.then(() => {
-      const log = join(root, '.emulator-data', 'work', 'emulators.log')
-      throw new Error(`dev.mjs stopped: ${dev.output()}${existsSync(log) ? readFileSync(log, 'utf8') : ''}`)
-    }),
-  ])
+  const stopped = dev.ended.then((code) => {
+    throw new Error(`dev.mjs stopped with ${code}`)
+  })
+  await Promise.race([waitFor(() => isReady(dev)), stopped]).catch((error: unknown) => {
+    throw new Error(`${String(error)}\n${dev.output()}\n${lastLogLines(root)}`)
+  })
   return dev
 }
 
@@ -320,7 +344,7 @@ describe.concurrent('with-emulators', () => {
   ] as const)(
     'stops a command that %s, and can start again at once',
     async (_, signal, extra, commandFor) => {
-      const copy = await createCopy()
+      const copy = await createCopy({ hasStandIn: true })
       const waiting = [program, '--only=auth', '--']
       write(copy.root, 'wait.mjs', `${extra}\nsetInterval(() => {}, 1000)\nconsole.log('started')`)
       const first = start(copy.root, [...waiting, ...commandFor(join(copy.root, 'wait.mjs'))])
@@ -335,7 +359,7 @@ describe.concurrent('with-emulators', () => {
   )
 
   it('stops the command when the emulators and their keeper are gone', async () => {
-    const copy = await createCopy()
+    const copy = await createCopy({ hasStandIn: true })
     write(copy.root, 'wait.mjs', "setInterval(() => {}, 1000)\nconsole.log('started')")
     const { output, ended } = start(copy.root, [
       ...[program, '--only=auth', '--', 'sh', '-c'],
@@ -399,7 +423,8 @@ describe.concurrent('with-emulators', () => {
   })
 })
 
-describe.concurrent('the dev server', () => {
+// One at a time, as a test here can have both sets of emulators running.
+describe('the dev server', () => {
   /** Tests for the copy that pick their database as the app does, and leave a title in it. */
   function writeTrialTests({ root, dev, test }: Copy) {
     for (const file of ['vitest.config.ts', 'tests/no-emulators.ts']) write(root, file, read(repo, file))
@@ -455,13 +480,14 @@ describe.concurrent('the dev server', () => {
       expect(await signIn(copy.dev.auth)).toBe('Anna')
       await saveTitle(copy.dev.firestore, 'Emma')
       const testIn = writeTrialTests(copy)
-      const trial = (...projects: string[]) =>
-        run(copy.root, ['scripts/with-emulators.mjs', '--only=auth,firestore', '--', ...testIn(...projects)])
-      const [checks, messages] = await Promise.all([trial('unit', 'emulator'), startSecondKeeper(copy)])
+      const trial = ['scripts/with-emulators.mjs', '--only=auth,firestore', '--', ...testIn('unit', 'emulator')]
+      const [checks, refused, messages] = await Promise.all([
+        run(copy.root, trial),
+        run(copy.root, testIn('components').slice(1)),
+        startSecondKeeper(copy),
+      ])
       expect(checks.status, `${checks.stdout}${checks.stderr}`).toBe(0)
-      expect(await readTitle(copy.dev.firestore)).toBe('Emma')
-      // A component test may use neither database, not even when both are running.
-      const refused = await trial('components')
+      // A component test may use neither database.
       expect([refused.status, refused.stderr]).toEqual([1, expect.stringContaining('belongs in tests/emulator/')])
       expect(await readTitle(copy.dev.firestore)).toBe('Emma')
       expect(messages).toEqual([{ notice: expect.stringContaining('i brug') as string }])
@@ -512,7 +538,7 @@ describe.concurrent('the dev server', () => {
   )
 
   it('goes to exactly one of two that start at the same moment', async () => {
-    const copy = await createCopy()
+    const copy = await createCopy({ hasStandIn: true })
     const both = [1, 2].map(() => startKeeper(copy, ['test', 'auth', process.execPath, '-e', '']))
     await waitFor(() => both.every(({ exitCode }) => exitCode !== null))
     expect(new Set(both.map(({ exitCode }) => exitCode))).toEqual(new Set([0, 1]))
