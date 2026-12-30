@@ -143,6 +143,15 @@ const FORBIDDEN = [
   'gh api repos/a/b/environments/production -X PUT -f wait_timer=0',
   'gh api repos/a/b/actions/runs/1/pending_deployments -f state=approved',
   'gh pr review 3 --approve',
+  'gh api -X POST repos/a/b/pulls/3/reviews -f event=APPROVE',
+  'gh api repos/a/b/pulls/3/reviews/9/events -f event=APPROVE',
+  'gh api -X PUT repos/a/b/pulls/3/merge',
+  'gh api repos/a/b/merges -f base=main -f head=work/x',
+  'gh api -X PATCH repos/a/b/git/refs/heads/main -f sha=1',
+  'gh api -X PUT repos/a/b/contents/firestore.rules --input file.json',
+  `gh api graphql -f query='mutation { addPullRequestReview(input: {event: APPROVE}) { clientMutationId } }'`,
+  `gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'`,
+  'curl -X POST https://api.github.com/repos/a/b/pulls/3/reviews -d @approve.json',
   'gh pr merge 3 --admin',
   // keys
   'cat .env',
@@ -201,6 +210,10 @@ const HARMLESS = [
   'gh auth status',
   'gh api repos/a/b/branches/main/protection',
   'gh api repos/a/b/pulls/3/comments -f body=thanks',
+  'gh api repos/a/b/pulls/3/reviews',
+  'gh api repos/a/b/contents/README.md',
+  'gh issue create --title "Persongalleri" --label enhancement',
+  'gh issue close 12',
   'echo "git push origin main"',
   'grep -rn "git push origin main" docs',
   `rg 'firebase deploy' .github`,
@@ -313,6 +326,13 @@ describe('guard', () => {
       { tool_name: 'mcp__firebase__firebase_deploy', tool_input: {} },
       { tool_name: 'mcp__plugin_firebase_firebase__firestore_delete_document', tool_input: {} },
       { tool_name: 'mcp__firebase__a_tool_that_comes_later', tool_input: {} },
+      { tool_name: 'mcp__github__pull_request_review_write', tool_input: {} },
+      { tool_name: 'mcp__claude_ai_GitHub__merge_pull_request', tool_input: {} },
+      { tool_name: 'mcp__1a59c906-04da__merge_pull_request', tool_input: {} },
+      { tool_name: 'mcp__claude-in-chrome__computer', tool_input: {} },
+      { tool_name: 'mcp__computer-use__app_click', tool_input: {} },
+      { tool_name: 'mcp__ccd_pr__set_auto_merge', tool_input: { enabled: true } },
+      { tool_name: 'mcp__terminal__run_in_terminal', tool_input: { command: 'gh pr review 3 --approve' } },
     ]
     const answers = await Promise.all(tools.map((tool) => hook(root, 'guard', tool)))
     expect(answers.map((answer) => answer.hookSpecificOutput?.permissionDecision)).toEqual(tools.map(() => 'deny'))
@@ -320,8 +340,11 @@ describe('guard', () => {
       { tool_name: 'Read', tool_input: { file_path: join(root, 'src', 'data', 'environment.ts') } },
       { tool_name: 'mcp__firebase__firebase_validate_security_rules', tool_input: {} },
       { tool_name: 'mcp__context7__query-docs', tool_input: {} },
+      { tool_name: 'mcp__ccd_pr__set_auto_merge', tool_input: { enabled: false } },
+      { tool_name: 'mcp__ccd_pr__get_status', tool_input: {} },
+      { tool_name: 'mcp__terminal__run_in_terminal', tool_input: { command: 'npm run dev' } },
     ]
-    expect(await Promise.all(allowed.map((tool) => hook(root, 'guard', tool)))).toEqual([{}, {}, {}])
+    expect(await Promise.all(allowed.map((tool) => hook(root, 'guard', tool)))).toEqual(allowed.map(() => ({})))
   })
 
   it('refuses when it breaks itself', async () => {
@@ -500,17 +523,25 @@ describe('session-start', () => {
 
 interface Settings {
   env: Record<string, string>
-  permissions: { allow: string[]; ask: string[] }
+  permissions: { allow: string[]; ask: string[]; deny: string[] }
   hooks: Record<string, { hooks: { args: string[]; onFailure?: string }[] }[]>
 }
 
 describe('settings.json', () => {
-  it('leaves what goes to main and to production to the person', () => {
+  it('does the work on GitHub for her, and leaves keys, settings and her own login to a person', () => {
     const { permissions } = JSON.parse(readFileSync(join(repo, '.claude/settings.json'), 'utf8')) as Settings
-    // The rules see what a user's own RTK has made of the command.
-    for (const command of ['gh pr merge *', 'gh release edit *']) {
-      expect(permissions.ask).toEqual(expect.arrayContaining([`Bash(${command})`, `Bash(rtk ${command})`]))
-    }
+    const { allow, ask, deny } = permissions
+    const work = ['gh issue create *', 'gh pr create *', 'gh pr merge *', 'gh release edit *']
+    expect(allow).toEqual(expect.arrayContaining(work.map((command) => `Bash(${command})`)))
+    // A rule for all of gh would also hold what only a person may do.
+    expect(
+      allow.filter((rule) => /^Bash\(gh (\w+ )?\*\)$|gh (api|auth (?!status)|secret|variable|pr review)/.test(rule)),
+    ).toEqual([])
+    expect(ask).toEqual(expect.arrayContaining(['Bash(gh release delete *)', 'Bash(gh workflow run *)']))
+    const kept = ['Bash(gh auth login *)', 'Bash(gh secret *)', 'Bash(gh repo edit *)']
+    expect(deny).toEqual(
+      expect.arrayContaining([...kept, 'mcp__github__*', 'mcp__claude-in-chrome__*', 'mcp__computer-use__*']),
+    )
   })
 
   it('allows every command that RTK shortens, keeps telemetry off, and refuses when the guard cannot start', () => {

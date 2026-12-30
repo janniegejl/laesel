@@ -42,6 +42,8 @@ De valg, der er svære at se i koden, med grunden og det, der kunne ændre dem. 
 - **De ældste browsere er Chrome og Edge 123, Firefox 120 og Safari 17.5,** fordi farverne bruger `light-dark()`. Ældre viser forkerte farver. Et krav om ældre telefoner ville kræve en anden måde at lave mørkt tema på.
 - **Hele appen hentes på én gang,** uden dele, der hentes senere. En fane fra i går ville ellers bede om en fil, som en ny udgivelse har fjernet. Det koster cirka 90 kB mere ved første besøg. Tag det op igen, hvis appen bliver mærkbart langsom at åbne.
 - **Claudes model følger arbejdet** (Lars, 30. december 2026): Haiku leder og opsummerer, Sonnet er til daglig, og Opus er til arkitektur og sikkerhed. Der står `haiku`, `sonnet` og `opus` uden numre, så nye versioner følger med. Tag det op igen, hvis Sonnet for tit skal have to forsøg.
+- **Claude gør arbejdet på GitHub for Jannie** (Lars, 30. december 2026), også merge og udgivelse af en release, uden at appen spørger hver gang. Hun siger ja i samtalen og bruger sjældent github.com. Godkendelser, knappen til produktion, tilbagerulning, indstillinger og nøgler er stadig et menneskes. Indtil `main` er låst, er det kun instruktionerne, der hindrer et merge med røde kontroller.
+- **Claudes egen hukommelse er slået fra i projektet** (`autoMemoryEnabled`). Den gemmer noter uden for Git, hvor ingen læser dem igennem. Det, der skal huskes, står i instruktionerne, `docs/` og GitHub Issues.
 - **To udgaver af hosting i `firebase.json`.** QA skal holde søgemaskiner væk, og headere kan ikke afhænge af adressen.
 
 ## Lag og komponenter

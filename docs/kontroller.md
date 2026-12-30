@@ -26,7 +26,7 @@
 - **`src/composables/`** er til tilstand, som flere komponenter deler, uden Firebase. Kun organisms, templates og pages må bruge den, og den må kun hente fra `src/logic/`, `src/data/` og `src/texts/`.
 - **Sider hentes ikke først, når de skal bruges.** En fane, der var åben før en udgivelse, ville bede om en fil, der er væk. En regel for `src/router.ts` afviser det, undtagen for siden med alle komponenter.
 - **Claudes opsætning** (`harness`) ser på `CLAUDE.md`, `.claude/` og `.mcp.json`: ukendte felter, filer, der ikke findes, og længden. Kun navne på filer i kodeskrift bliver slået efter, ikke dem i kodeblokke og links. Et produktnavn, der ligner en fil, skrives uden kodeskrift.
-- **RTK** forkorter det, nogle Git-kommandoer svarer Claude. En lang `git diff` kan derfor mangle noget. Skal alt med, bruges `git diff-tree -p --merge-base`.
+- **RTK** forkorter det, nogle Git-kommandoer svarer Claude. Projektets egen hook forkorter kun `git status`, `git log`, `gh pr list` og `gh pr view`. Har brugeren selv RTK på sin Mac, kan også en lang `git diff` mangle noget. Skal alt med, bruges `git diff-tree -p --merge-base`.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
 - **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
 - **Kendt fejl uden forklaring:** 2026-12-30 stoppede en test i `tests/scripts/dev.test.ts` én gang med "Emulatorerne kunne ikke starte", mens Mac'en var hårdt belastet. Den er ikke set i over 30 kørsler siden. Sker det igen, viser testens fejl nu de sidste linjer af loggen.
@@ -66,7 +66,7 @@
 - **Beskyttede filer** står i `scripts/protected-files.json` og i `.github/CODEOWNERS`. En test fejler, hvis de er forskellige, eller hvis en ny indstillingsfil i roden mangler.
 - **To undtagelser i `.github/zizmor.yml`:** `deploy.yml` kaldes på `main` og ikke på et fast nummer, for andet afviser Google. Og `./` bruges i stedet for `$/`, til `actionlint` kender `$/`.
 - **Efter en udgivelse** ser `verify-live.mjs` på den rigtige adresse: version, commit, miljø, sikkerhedsheadere, og at siden og dens filer kan hentes.
-- **Ikke prøvet endnu:** Alt er skrevet og testet på en Mac. Intet har kørt på GitHub, på Linux eller mod den rigtige SonarQube.
+- **På GitHub:** Kontrollerne kørte første gang 2026-12-30, på Linux og Node 24, og blev grønne på 4½ minut. CodeQL, nye pakker og SonarQube er ikke prøvet, for de kræver et offentligt repo eller en opsætning.
 
 ## Adgangsreglerne til databasen
 
@@ -147,7 +147,7 @@ Prøvet 2026-12-30 på Mac'en i en klon af projektet, én fejl ad gangen. Intet 
 | Push til `main`, og et tag, der starter med `v` | Spærring ved push. Et push til en anden branch slipper igennem, som det skal |
 | Claude kører `firebase deploy`, pusher til `main`, bruger `--no-verify` eller `gh pr merge --admin` | `guard.mjs` |
 | Claude udgiver gennem Firebases egen MCP-server | Serveren er ikke sat op i projektet, og `.claude/settings.json` forbyder dens værktøjer til login, udgivelse og ændring af data. Læst, ikke prøvet |
-| Claude laver en release med `gh release create` | Ikke afvist, for `/udgiv` bruger den. Indstillingerne siger, at Claude skal spørge først |
+| Claude laver en release med `gh release create` | Ikke afvist, for Claude udgiver for Jannie, når hun har skrevet `/udgiv`. Produktion venter stadig på hendes knap |
 
 ## Prøver, der mangler
 
@@ -158,7 +158,7 @@ Skriv dato og resultat her, når de er taget. Hvad der skal ske, står i de to d
 | Låsene på GitHub og hos Google, forsøg 1-13 ([flytning.md](flytning.md#8-forsøg)) | ikke prøvet | |
 | Appen i QA ([opsaetning.md](opsaetning.md#5-prøv-i-qa)) | ikke prøvet | |
 
-- **Kendt hul:** Claudes nøgle handler som sin ejer og kan teknisk set godkende en andens ændring i en beskyttet fil.
+- **Kendt hul:** Claudes nøgle handler som sin ejer og kan teknisk set godkende en andens ændring i en beskyttet fil. `guard` afviser det gennem `gh`, `gh api`, appens terminal, GitHub-værktøjer, Chrome og styring af skærmen. En connector, hvis navn og værktøjer hedder noget helt andet, opdages ikke.
 - **Ikke bekræftet:** at Google afviser andre branches og tags, før forsøg 6 er taget.
 
 ## Forsøg

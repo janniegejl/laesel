@@ -66,6 +66,17 @@ export const REFUSALS = {
     'Read them with a plain `gh api <path>` if you need to know them. Give the user a link when an approval is waiting.',
     'Det her skal du selv godkende på github.com. Jeg finder linket til dig.',
   ),
+  githubWrites: refusal(
+    'a merge or a change of files through the GitHub API',
+    'It goes round Git and the checks on this machine.',
+    'Change files with a commit and a normal push, and merge with `gh pr merge --merge` when the checks are green.',
+  ),
+  ownLogin: refusal(
+    "a tool that acts with the user's own login on GitHub or on the screen",
+    'It could approve or merge as the user, and GitHub could not see the difference.',
+    'Use `gh` for work on GitHub, and the preview for looking at the app.',
+    'Det gør jeg ikke i din egen browser eller med din egen GitHub-adgang. Er det en godkendelse, finder jeg linket til dig.',
+  ),
   githubSettings: refusal(
     'a change of the repository settings or secrets on GitHub',
     'They decide who can publish. Only a person changes them.',

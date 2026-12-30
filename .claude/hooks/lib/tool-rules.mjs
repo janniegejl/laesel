@@ -4,6 +4,12 @@ import { REFUSALS } from './refusals.mjs'
 
 const LOCKS = /protection|rulesets?\b|environments|pending_deployments|deployment_protection_rule/i
 const LOCK_MUTATIONS = /mutation[\s\S]*(BranchProtection|Ruleset|Environment|approveDeployments|bypass)/i
+const APPROVALS = /\/pulls\/[^/]+\/reviews(\/|$|\?)/i
+const APPROVAL_MUTATIONS = /mutation[\s\S]*(add|submit)PullRequestReview\b/i
+/** What changes main or a file without Git, and so without the checks on this machine. */
+const WRITES = /\/(pulls\/[^/]+\/merge|merges|contents|git\/(refs|commits|trees|blobs|tags))(\/|$|\?)/i
+const WRITE_MUTATIONS =
+  /mutation[\s\S]*(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch|createCommitOnBranch|(create|update|delete)Refs?)\b/i
 const SETTINGS = /(^|\/)(actions\/(secrets|variables|permissions)|collaborators|keys|hooks)(\/|$|\?)/i
 
 const API_VALUES = ['-X', '--method', '-f', '--raw-field', '-F', '--field', '--input', '-H', '--header', '-q', '--jq']
@@ -16,10 +22,13 @@ function checkApi(args) {
   const method = flags.findLast(({ name }) => name === '-X' || name === '--method')?.value
   const isReading = (method ?? (has(...FIELDS) ? 'POST' : 'GET')).toUpperCase() === 'GET'
   if (rest[0] === 'graphql') {
-    return flags.some(({ value }) => LOCK_MUTATIONS.test(value ?? '')) ? REFUSALS.githubLocks : undefined
+    const asks = (pattern) => flags.some(({ value }) => pattern.test(value ?? ''))
+    if (asks(LOCK_MUTATIONS) || asks(APPROVAL_MUTATIONS)) return REFUSALS.githubLocks
+    return asks(WRITE_MUTATIONS) ? REFUSALS.githubWrites : undefined
   }
   if (isReading) return undefined
-  if (rest.some((path) => LOCKS.test(path))) return REFUSALS.githubLocks
+  if (rest.some((path) => LOCKS.test(path) || APPROVALS.test(path))) return REFUSALS.githubLocks
+  if (rest.some((path) => WRITES.test(path))) return REFUSALS.githubWrites
   return rest.some((path) => SETTINGS.test(path)) ? REFUSALS.githubSettings : undefined
 }
 
@@ -48,7 +57,8 @@ export function checkGh(words) {
 
 /** The same request without gh. */
 export function checkCurl(words) {
-  const isGitHub = words.some((word) => /api\.github\.com/i.test(word) && (LOCKS.test(word) || SETTINGS.test(word)))
+  const guarded = [LOCKS, SETTINGS, APPROVALS, WRITES]
+  const isGitHub = words.some((word) => /api\.github\.com/i.test(word) && guarded.some((path) => path.test(word)))
   if (!isGitHub) return undefined
   const { flags } = readOptions(words.slice(1), { valued: ['-X', '--request', '-d', '--data', '-H', '--header'] })
   const method = flags.find(({ name }) => name === '-X' || name === '--request')?.value
@@ -87,9 +97,20 @@ const FIREBASE_READING = [
   'firebase_validate_security_rules',
 ]
 
-export function checkTool(name) {
+/**
+ * Tools that act with the person's own login, on GitHub or on the screen. They could approve or merge
+ * without any of the rules for gh. A connector can have any name, so the names of its tools count too.
+ */
+const OWN_LOGIN = /github|claude-in-chrome|computer-use/i
+const GITHUB_WRITING =
+  /^(merge_pull_request|pull_request_review_write|push_files|(create_or_update|delete)_file|delete_repository|update_pull_request_branch)$/
+
+export function checkTool(name, input) {
   // mcp__<server>__<tool>, where the server from a plugin is called plugin_<plugin>_<server>.
   const [, server = '', ...rest] = name.split('__')
+  const tool = rest.join('__')
+  if (OWN_LOGIN.test(server) || GITHUB_WRITING.test(tool)) return REFUSALS.ownLogin
+  if (tool === 'set_auto_merge' && input?.enabled !== false) return REFUSALS.ownLogin
   if (!/firebase/i.test(server)) return undefined
-  return FIREBASE_READING.includes(rest.join('__')) ? undefined : REFUSALS.firebaseTool
+  return FIREBASE_READING.includes(tool) ? undefined : REFUSALS.firebaseTool
 }

@@ -21,11 +21,11 @@ A page, a section, a new look, or more than one good way: the skill `designer`. 
 
 ## Build it in
 
-1. **Find the pieces:** `npm run map`, and then only the files that matter. Is there an issue about it (`gh issue list --search "<words>"`)? Use the names and components from there.
+1. **Find the pieces:** `npm run map`, and then only the files that matter. Is there an issue about it (`gh issue list --search "<words> -no:label"`)? Use the names and components from there.
 2. **Does it need AI, a new service or a new package?** Write to her before the first edit. Ask one question if the answer changes the result.
 3. **Show it before the rest is built.**
    - A chosen sketch: build it from real components so that it looks like the sketch, and put the texts in `src/texts/`. Say what had to differ.
-   - One field or button: put it on the page, without tests. A new field goes in the form first. **Then stop editing, and write her this** before you go on: "Du kan se feltet nu, men det, du skriver, bliver ikke gemt endnu. Det laver jeg imens. Lars skal sige ja, før det kan komme i QA, for det ændrer, hvad databasen tager imod. Bliver du spurgt om `firestore.rules`, så tryk tillad." Tell her when it does.
+   - One field or button: put it on the page, without tests. A new field goes in the form first. **Then stop editing, and write her this** before you go on: "Du kan se feltet nu, men det, du skriver, bliver ikke gemt endnu. Det laver jeg imens. Lars skal sige ja, før det kan komme i QA, for det ændrer, hvad databasen tager imod." Tell her when it does.
    - A new kind of thing to save: look into it as in the skill `arkitekt` first, but ask her only if the ways differ for her.
 4. **Build the rest.** Now come the tests: for logic, data and forms, written first and seen to fail. Save the sketches of this subject one last time, and then remove them. They can still be found in Git.
 5. **See that it works,** as in verification, and save it.

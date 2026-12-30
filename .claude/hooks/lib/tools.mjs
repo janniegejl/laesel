@@ -9,7 +9,11 @@ const CHANGES = new Set(['Edit', 'Write', 'NotebookEdit'])
 
 export function findRefusal({ tool_name: tool, tool_input: input, cwd }) {
   if (typeof tool !== 'string') throw new Error('no tool name in the input')
-  if (tool.startsWith('mcp__')) return checkTool(tool)
+  if (tool.startsWith('mcp__')) {
+    // The terminal in the Claude app runs a command like any other.
+    const isTerminal = tool.endsWith('__run_in_terminal') && typeof input?.command === 'string'
+    return isTerminal ? refuseCommand(input.command, cwd) : checkTool(tool, input)
+  }
   if (COMMANDS.has(tool)) {
     if (typeof input?.command === 'string') return refuseCommand(input.command, cwd)
     if (tool === 'Monitor') return undefined

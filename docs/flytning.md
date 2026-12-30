@@ -265,7 +265,7 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 
 Forsøg 10 og 11 køres af et menneske i Terminal, for Claudes egne hooks afviser dem. Hvordan forsøg 13 kan nå forbi de samme hooks, er **ikke bekræftet**. Indtil der er set et 403 fra GitHub, bruges claude.ai/code ikke til dette repo. Lykkes forsøg 10, så slet miljøet `proeve`, og lav nøglen om.
 
-**Et hul, forsøgene ikke lukker:** Claudes nøgle handler som Jannie og har skriveadgang til pull requests. Den kan derfor teknisk set også godkende en af Lars' ændringer i en beskyttet fil. GitHub kan ikke se forskel. Instruktionerne forbyder det, og godkendelser gives kun i browseren.
+**Et hul, forsøgene ikke lukker:** Claudes nøgle handler som Jannie og har skriveadgang til pull requests. Den kan derfor teknisk set også godkende en af Lars' ændringer i en beskyttet fil. GitHub kan ikke se forskel. Instruktionerne forbyder det, `guard` afviser de kendte veje, og godkendelser gives kun i browseren. Slå ikke en GitHub-connector til i Jannies Claude-app: den bruger hendes fulde adgang og ikke den lille nøgle.
 
 ### Kan kun bevises på GitHub
 
