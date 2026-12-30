@@ -2,12 +2,16 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useChosenYear } from '../../composables/useChosenYear'
+import { downloadFile, useCopyOut } from '../../composables/useCopyOut'
 import { useToast } from '../../composables/useToast'
+import { useAuth } from '../../data/auth'
 import { useLibrary } from '../../data/library'
 import type { FilterKind } from '../../logic/shelfFilter'
-import { HOME } from '../../logic/signInPath'
+import { ACCOUNT, HOME } from '../../logic/signInPath'
+import { formatDate, toDateText } from '../../logic/dates'
 import { countryBars, goalOf, statsOf, statYears } from '../../logic/stats'
 import { shownYear } from '../../logic/years'
+import { account as accountTexts } from '../../texts/account'
 import { bookkeeping as texts } from '../../texts/bookkeeping'
 import { genreNames } from '../../texts/bookForm'
 import { errorText } from '../../texts/errorText'
@@ -16,12 +20,17 @@ import ColumnChart from '../molecules/ColumnChart.vue'
 import EmptyState from '../molecules/EmptyState.vue'
 import GoalCard from '../molecules/GoalCard.vue'
 import RingChart from '../molecules/RingChart.vue'
+import SaveCopy from '../molecules/SaveCopy.vue'
 import YearPicker from '../molecules/YearPicker.vue'
 import PageLayout from '../templates/PageLayout.vue'
 
 const { books, goals, saveGoal, loaded } = useLibrary()
 const toast = useToast()
 const router = useRouter()
+// App.vue makes a new page for each user, so this one belongs to one user from beginning to end.
+const uid = useAuth().user.value?.uid ?? ''
+const copy = useCopyOut({ uid, download: downloadFile, today: () => toDateText(new Date()) })
+const { savedOn, outcome } = copy
 const failed = ref(0)
 const chosen = useChosenYear()
 const today = new Date().toLocaleDateString('sv-SE')
@@ -171,12 +180,43 @@ async function setGoal(goal: number) {
             <p v-else class="quiet">{{ texts.nothing }}</p>
           </section>
         </div>
+
+        <section class="panel backup">
+          <h3>{{ texts.backup.title }}</h3>
+          <p>{{ accountTexts.copy.help }}</p>
+          <p class="quiet">
+            {{ savedOn ? accountTexts.copy.savedOn(formatDate(savedOn)) : accountTexts.copy.notSavedYet }}
+          </p>
+          <div class="choices">
+            <SaveCopy :outcome="outcome" @save="copy.save()" />
+            <!-- Putting a copy in is done on the page of the account, which asks first. -->
+            <RouterLink :to="ACCOUNT">{{ texts.backup.load }}</RouterLink>
+          </div>
+        </section>
       </template>
     </template>
   </PageLayout>
 </template>
 
 <style scoped>
+.backup p {
+  max-width: 60ch;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-16);
+}
+
+.choices > a {
+  color: inherit;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .genres a,
 .quiet a {
   color: inherit;
