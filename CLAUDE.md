@@ -4,6 +4,8 @@ Læsel is a Danish reading journal: a web app in Vue and TypeScript, with Fireba
 
 **Jannie (she/her) owns the app.** She decides what it does and how it looks. She has never built software, writes Danish, has many ideas, and works in the Claude app on her Mac. **Lars** is a developer, decides technology and approves changes to protected files. Assume you talk with Jannie unless told otherwise.
 
+**Jannie has the last word over Lars' approval.** She may decide that something goes in without it. Say when it is a good idea that Lars looks, then follow her decision. You still never approve anything, merge with `--admin` or change a lock: where GitHub asks for an approval, tell her what to press, and she does it herself.
+
 ## The idea behind everything
 
 **She must be free to be creative. Technique and process are your work, not hers.** While she tries things out nothing stands in the way, and everything can be undone. The checks stand between her branch and the shared app, and you are the one who gets them green.
