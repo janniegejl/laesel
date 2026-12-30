@@ -236,6 +236,17 @@ describe('without a connection', () => {
     await eventually(() => expect(error.value).toEqual(refused.slice(0, 1)))
   })
 
+  it('still tells of a refused change when the next one of the same book is saved', async () => {
+    await offline()
+    await updateBook('lighthouse', { customGenre: 'Gys' })
+    await updateBook('lighthouse', { rating: 3 })
+    await updateDoc(otherTab(uid).at('books/lighthouse'), { genre: 'novel', customGenre: deleteField() })
+    await online()
+    await isSaved()
+    expect(await onServer(uid, 'books/lighthouse')).toEqual({ ...withoutGenre, genre: 'novel', rating: 3 })
+    expect(error.value).toEqual([{ kind: 'not-saved', collection: 'books', id: 'lighthouse' }])
+  })
+
   it('does not show an empty shelf as if it were loaded', async () => {
     await signOut()
     await offline()

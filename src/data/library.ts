@@ -194,10 +194,14 @@ interface Steps {
 async function begin(change: Change, { write, show }: Steps): Promise<void> {
   const batch = writeBatch(connect().database)
   write(batch)
+  const isSameBook = ({ uid, bookId }: Change) => uid === change.uid && bookId === change.bookId
+  const toldBefore = refused.value.filter(isSameBook)
   const settle = (isRefused: boolean) => {
     unanswered.value = unanswered.value.filter((other) => other !== change)
-    // A later change of the same book that was saved takes the message away.
-    const others = refused.value.filter(({ uid, bookId }) => uid !== change.uid || bookId !== change.bookId)
+    // One message for each book. A saved change only takes away what was told before it was made: a
+    // change that was waiting together with it can have been refused in the meantime.
+    const outdated = isRefused ? refused.value.filter(isSameBook) : toldBefore
+    const others = refused.value.filter((other) => !outdated.includes(other))
     refused.value = isRefused ? [...others, change] : others
   }
   const answer = batch.commit()
@@ -216,7 +220,7 @@ const send = (change: Change, steps: Steps) =>
     throw new AppError('unknown', problem)
   })
 
-/** Done when the book is on the shelf here, not when the server has it. Never replaces a book. */
+/** Done when the book is on the shelf here, not when the server has it. Refuses an id that is on the shelf. */
 async function addBook(book: StoredBook): Promise<void> {
   const uid = requireOwner()
   const added = toStoredBook(book)
