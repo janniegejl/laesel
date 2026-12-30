@@ -14,6 +14,23 @@
 
 Se [fælles rammer](2026-12-29-laesel-0-faelles.md#global-constraints). De gælder for hver opgave.
 
+## Beslutninger fra fundamentet
+
+Kontrollerne håndhæver dem, så planen følger dem.
+
+- **Danske værdier fra den gamle kopi** (`Børnebog`, `Kvinde` osv.) ligger i `src/data/copyFormatValues.ts`, den eneste kodefil, der må indeholde dem. `src/logic/legacyCopy.ts` får tabellerne som parameter og kender kun engelske navne.
+- **Kopiens kendetegn** må ikke stå direkte i koden som `id="eeyorear"` eller `"eeyorear":1`. Det bygges af en konstant.
+- **En gammel HTML-kopi åbnes aldrig som HTML.** `DOMParser` er forbudt. Dataelementet findes som tekst, og kun dets JSON læses.
+- **Firebase bliver i `src/data/`.** Intet derfra eksporteres videre, heller ikke typer. Resten af appen bruger vores egne typer.
+- **Tests med emulator** ligger i `tests/emulator/`, `tests/rules/` og `tests/security/`. De kører i tilstanden `e2e` på testportene og rører aldrig øvelsesdatabasen. Deres dækning tæller med.
+- **Miljøet i betingelser:** Kode, der ikke må komme i produktion (emulatorer, `demo-laesel`, komponentsiden), pakkes ind i en direkte sammenligning med `import.meta.env.MODE`. Med `environment` bliver koden liggende i den byggede app.
+- **Komponenter bruger kun mindre dele.** `IconButton` får ikonet ind gennem en slot. Siden sætter `BookForm` ind i `AppDialog` gennem en slot.
+- **`src/composables/`** er til fælles tilstand i Vue uden Firebase, f.eks. `useToast`. Organismer, templates og sider må bruge den.
+- **Faste valg på komponenter** skrives med små bogstaver, f.eks. `variant="primary"`.
+- **Testadgangskoden** hentes fra `scripts/seed.mjs`.
+- En ny mappe fjernes fra `NOT_CREATED_YET` i samme commit, som den oprettes i.
+- Farver til omslag ligger i `src/design/bookColors.ts`.
+
 ## Review Focus
 
 1. Nettet forsvinder, mens hun gemmer: appen siger "Ikke gemt endnu" og advarer, før fanen lukkes (Task 4 og 9).
@@ -26,7 +43,7 @@ Se [fælles rammer](2026-12-29-laesel-0-faelles.md#global-constraints). De gæld
 
 ### Task 1: Datamodel og kopiformat
 
-**Files:** Create: `src/logic/types.ts`, `src/logic/legacyCopy.ts`, `src/logic/schemas.ts`, `tests/fixtures/copy/sample.json`, `tests/fixtures/copy/sample.html`, `tests/logic/legacyCopy.test.ts`
+**Files:** Create: `src/logic/types.ts`, `src/logic/legacyCopy.ts`, `src/logic/schemas.ts`, `src/data/copyFormatValues.ts`, `tests/fixtures/copy/sample.json`, `tests/fixtures/copy/sample.html`, `tests/logic/legacyCopy.test.ts`
 
 **Interfaces:**
 - Produces: `Book`, `DogEar`, `Goals`, `UserLibrary = {books: Book[], dogEars: DogEar[], goals: Goals|null, extra: string|null}`; `readCopy(text: string): {library: UserLibrary, savedOn: string, rejected: Rejection[]}`; `writeCopy(library: UserLibrary, today: string): {json: string, html: string}`; `class NotACopyError`; `Rejection = {kind: 'book'|'dogEar'|'goal', id: string, title: string, reason: 'invalid-id'|'missing-title'|'unknown-status'|'missing-book'|'empty'|'too-large'}`; `bookSchema`, `dogEarSchema`.
@@ -106,17 +123,18 @@ Grænser: titel 1–500 tegn, forfatter, land, forlag, `customGenre` og `charact
 
 ### Task 4: Login og bogdata
 
-**Files:** Create: `src/data/{firebase,firebaseConfig,auth,library}.ts`, `src/texts/{auth,errors}.ts`, `tests/data/{auth,library}.test.ts`
+**Files:** Create: `src/data/{firebase,firebaseConfig,auth,library}.ts`, `src/texts/{auth,errors}.ts`, `tests/emulator/{auth,library}.test.ts`; Modify: `scripts/seed.mjs`, `src/main.ts`
 
 **Interfaces:**
 - Produces: `useAuth(): {user: Ref<{uid, email}|null>, ready: Ref<boolean>, signUp(email, password), signIn(email, password), signInWithGoogle(), sendPasswordReset(email), signOut()}`; fejl kastes som `AppError` med `code: 'wrong-credentials'|'email-in-use'|'weak-password'|'sign-up-closed'|'too-many-attempts'|'popup-closed'|'offline'|'unknown'`. `useLibrary(): {books, dogEars, loaded, error, hasUnsavedChanges, addBook(book), updateBook(id, changes: Partial<Book>), deleteBook(id): Promise<DeletedBook>, restoreBook(deleted)}`.
 
 - [ ] **Step 1: Write the failing tests** mod emulatoren: `updateBook` skriver kun ændrede felter, så to samtidige rettelser i forskellige felter begge overlever; `legacy` er uændret efter en redigering; `deleteBook` fjerner bogen og dens æselører samlet, og `restoreBook` giver præcis det samme igen; et ødelagt dokument springes over og meldes i `error`, mens resten vises; efter `signOut` er alle bøger væk fra hukommelsen; `auth/admin-restricted-operation` bliver til `sign-up-closed`.
-- [ ] **Step 2:** Implementér. Firestore bruger kun hukommelse som mellemlager. `hasUnsavedChanges` kommer fra `metadata.hasPendingWrites`. Emulatorer tilsluttes kun i `development` og `e2e`, og kun dér findes teksten `laesel-emulator-enabled`. `firebaseConfig` har `qa: null` og `production: null`, indtil projekterne findes. Kør: PASS. Commit `feat: add sign-in and library data`.
+- [ ] **Step 2:** Implementér. Firestore bruger kun hukommelse som mellemlager. `hasUnsavedChanges` kommer fra `metadata.hasPendingWrites`. Emulatorer tilsluttes kun i `development` og `e2e`, og kun dér findes teksten `laesel-emulator-enabled`. `firebaseConfig` har `qa: null` og `production: null`, indtil projekterne findes. Kør: PASS.
+- [ ] **Step 3:** `seed.mjs` lægger ca. 25 opdigtede bøger fra flere år ind til testbrugeren Anna. Har hun allerede en bruger, men ingen bøger, lægges de også ind; findes der én bog, røres intet. Commit `feat: add sign-in and library data`.
 
 ### Task 5: Kopi ind, kopi ud og sletning af konto
 
-**Files:** Create: `src/data/{copy,account}.ts`, `tests/data/copy.test.ts`, `tests/security/account.test.ts`
+**Files:** Create: `src/data/{copy,account}.ts`, `tests/emulator/copy.test.ts`, `tests/security/account.test.ts`
 
 **Interfaces:**
 - Produces: `planImport(text): Promise<{newBooks, newDogEars, skipped: number, importsGoals: boolean, rejected}>`, `runImport(plan, onProgress): Promise<void>`, `exportCopy(): Promise<{filename: string, html: string}>`, `deleteAccount(credentials): Promise<void>`.
@@ -136,7 +154,7 @@ Navne med ét ord får `App` foran, så de ikke støder sammen med HTML. `docs/d
 
 ### Task 7: Bøger på hylden
 
-**Files:** Create: `src/components/molecules/{BookCover,BookSpine,SearchAndSort,YearPicker,PaperList,AppToast,EmptyState,ConfirmDialog}.vue`, `src/components/organisms/{SpineShelf,BookShelf,CurrentlyReading,TopMenu}.vue`, `src/texts/bookshelf.ts`, `tests/components/SearchAndSort.test.ts`
+**Files:** Create: `src/components/molecules/{BookCover,BookSpine,SearchAndSort,YearPicker,PaperList,AppToast,EmptyState,ConfirmDialog}.vue`, `src/components/organisms/{SpineShelf,BookShelf,CurrentlyReading,TopMenu}.vue`, `src/composables/useToast.ts`, `src/texts/bookshelf.ts`, `tests/components/SearchAndSort.test.ts`
 
 **Interfaces:**
 - Consumes: `coverLook`, `spineSize`, `coverTitleSize`, `sortBooks`.
@@ -169,6 +187,6 @@ Navne med ét ord får `App` foran, så de ikke støder sammen med HTML. `docs/d
 **Files:** Create: `playwright.config.ts`, `tests/browser/{bookshelf,copy,account}.spec.ts`, `scripts/make-test-hosting.mjs`; Modify: `firebase.json`
 
 - [ ] **Step 1:** `firebase.json` sender CSP: `default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. Desuden `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, og for QA `X-Robots-Tag: noindex`. `index.html` og `version.json` må ikke gemmes af browseren.
-- [ ] **Step 2:** `make-test-hosting.mjs` laver testudgaven af samme headere og tilføjer kun emulatorernes adresser. Testene kører mod den byggede app gennem hosting-emulatoren.
+- [ ] **Step 2:** `make-test-hosting.mjs` laver testudgaven af samme headere og tilføjer kun emulatorernes adresser. Testene kører mod appen bygget med `--mode e2e` i `dist-e2e` gennem hosting-emulatoren, aldrig mod `dist`.
 - [ ] **Step 3: Write the tests:** (1) opret, log ud, log ind, tilføj en bog, genindlæs, bogen er der; (2) redigér, slet og fortryd; (3) læg prøvekopien ind og gem den igen, også med `<script>` i en anmeldelse, som vises som tekst; (4) slet konto og se, at login ikke længere virker. Hver test fejler ved brud på CSP eller fejl i konsollen. Test 1 kører axe i lyst og mørkt tema uden alvorlige fund.
 - [ ] **Step 4:** Tilføj bevidst `<script>` i `index.html`. Forventet: rød. Fjern igen. Kør `npm run check`. Forventet: grøn; skriv tiden ned. Commit `test: cover critical journeys`.
