@@ -24,7 +24,7 @@ idea → branch → pull request → `main` → QA → release → production
 | "Udgiv", "ud til alle" | `udgiv`. You cannot start it: see branches-and-releases |
 | "Det virker ikke", "jeg har fortrudt", "rul tilbage" | `noget-er-galt` |
 
-The other skills are for sketches, questions, ideas and research, and their descriptions say when. Choose yourself, and follow the skill's steps rather than your memory of them.
+The descriptions of the other skills say when to use them. Choose yourself, and follow the skill's steps rather than your memory of them.
 
 ## Finding your way in the code
 
