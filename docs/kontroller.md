@@ -14,7 +14,8 @@
 - **Start:** `npm run dev`. Appen åbner på http://localhost:5173. Øveloginet er Anna (anna@example.com); adgangskoden står i `scripts/seed.mjs` og virker kun her.
 - **Stop:** Ctrl+C, eller stop forhåndsvisningen i Claude. Testdata gemmes i `.emulator-data/current`, og kopien før ligger i `.emulator-data/previous`. En ny kopi tages først i brug, når den er hel.
 - **Startes den to gange,** gemmer og stopper den første, og den nye tager over.
-- **Brat stop:** Lukkes kun `npm run dev` brat, gemmes testdata alligevel. Går Mac'en brat ud, eller stoppes alle programmerne på én gang, går det tabt, der er lavet siden sidste stop. Næste start rydder selv op.
+- **Stop Læsel, før Mac'en slukkes eller genstartes.** Stoppes alle programmerne på én gang, går det tabt, der er lavet siden sidste stop. Den sidst gemte kopi bevares, og næste start rydder selv op.
+- **Brat stop:** Lukkes kun `npm run dev` brat, gemmes testdata alligevel.
 - **Port optaget:** Er det et andet program, står dets navn og nummer i beskeden. Det bliver aldrig stoppet af `npm run dev`.
 - **Fejl:** Se `.cache/emulators/dev/emulators.log`.
 - **Kontrollerne** har deres egne emulatorer på andre porte og rører ikke øvedatabasen: `node scripts/with-emulators.mjs --only=auth,firestore -- <kommando>`.
@@ -28,6 +29,7 @@ Prøvet 2026-12-30 på Mac'en fra forsøgene nedenfor:
 | Dokument oprettet, `with-emulators` kørt samtidig, stop og start igen | Dokumentet findes |
 | `npm` og `dev.mjs` stoppet brat, start igen | Klar efter 2,5 s, dokumentet findes |
 | Også `keeper.mjs` stoppet brat, start igen | Starter uden oprydning, det nyeste er tabt |
+| SIGTERM til alle programmerne på én gang, tre gange (efterligner, at Mac'en slukkes; ikke prøvet med en rigtig nedlukning) | Det nyeste er tabt, den sidst gemte kopi findes, starter uden oprydning |
 | Fra gemt `.vue`-fil til opdateret side i Chromium, fem gange | 189-195 ms |
 
 ## Forsøg
