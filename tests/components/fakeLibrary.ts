@@ -3,11 +3,12 @@
 import { computed, ref, shallowRef } from 'vue'
 import { vi } from 'vitest'
 import type { LibraryProblem, RefusedChange, UseLibrary } from '../../src/data/library'
-import type { StoredBook } from '../../src/logic/types'
+import type { DogEar, StoredBook } from '../../src/logic/types'
 import { user } from './fakeAuth'
 
 /** What the server has. A test changes it as another device would. */
 export const stored = shallowRef<StoredBook[]>([])
+export const ears = shallowRef<DogEar[]>([])
 /** Deleted here, and can still be brought back. */
 export const hidden = shallowRef<string[]>([])
 export const loaded = ref(true)
@@ -16,6 +17,14 @@ export const isUnsaved = ref(false)
 export const refused = shallowRef<readonly RefusedChange[]>([])
 
 export const calls = {
+  saveDogEar: vi.fn<UseLibrary['saveDogEar']>((dogEar) => {
+    ears.value = [...ears.value.filter(({ id }) => id !== dogEar.id), dogEar]
+    return Promise.resolve()
+  }),
+  deleteDogEar: vi.fn<UseLibrary['deleteDogEar']>((gone) => {
+    ears.value = ears.value.filter(({ id }) => id !== gone)
+    return Promise.resolve()
+  }),
   addBook: vi.fn<UseLibrary['addBook']>((book) => {
     stored.value = [...stored.value, book]
     return Promise.resolve()
@@ -38,7 +47,8 @@ export const calls = {
 
 export const useLibrary = (): UseLibrary => ({
   books: computed(() => stored.value.filter(({ id }) => !hidden.value.includes(id))),
-  dogEars: computed(() => []),
+  dogEars: computed(() => ears.value),
+  refusedDogEars: computed(() => []),
   loaded: computed(() => loaded.value),
   error: computed(() => problems.value),
   hasUnsavedChanges: computed(() => isUnsaved.value),
@@ -53,6 +63,7 @@ export const useLibrary = (): UseLibrary => ({
 
 export function startWith(books: StoredBook[]) {
   stored.value = books
+  ears.value = []
   hidden.value = []
   loaded.value = true
   problems.value = null

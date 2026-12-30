@@ -15,7 +15,7 @@ import {
 } from 'firebase/firestore'
 import { computed, effectScope, reactive, toRaw, shallowRef, watch, type ComputedRef } from 'vue'
 import { AppError } from '../logic/appError'
-import { bookSchema } from '../logic/schemas'
+import { bookSchema, dogEarSchema } from '../logic/schemas'
 import { readStoredBook, readStoredDogEar, storableFields } from '../logic/storedDocuments'
 import type { DogEar, StoredBook } from '../logic/types'
 import { useAuth } from './auth'
@@ -87,17 +87,25 @@ const lists = reactive({ books: newState(), dogEars: newState() })
 /** One call to change something. It belongs to a user, as the answer can come after another has signed in. */
 interface Change {
   uid: string
+  /** The id of the book, or of the dog-ear when `list` says so. */
   bookId: string
+  list?: ListName
+  /** A dog-ear that was written, so its text can be offered to her again. */
+  dogEar?: DogEar
   /** What was written, and the whole book with it. Not for a deletion. */
   written?: Pick<RefusedChange, 'book' | 'changes'>
   /** The book was put on the shelf, so nothing in it was written over a refused text. */
   isNew?: true
 }
+const isMine = ({ uid }: Change) => uid === owner.value
 /** Those of a user who is signed out stay here, as Firestore sends them when that user is back. */
 const unanswered = shallowRef<readonly Change[]>([])
 const refused = shallowRef<readonly Change[]>([])
+/** The dog-ears the server refused, so no text is lost. */
+const refusedDogEars = computed<readonly DogEar[]>(() =>
+  refused.value.filter(isMine).flatMap(({ dogEar }) => (dogEar ? [dogEar] : [])),
+)
 
-const isMine = ({ uid }: Change) => uid === owner.value
 const loaded = computed(() => lists.books.isLoaded && lists.dogEars.isLoaded)
 const hasUnsavedChanges = computed(() => unanswered.value.length > 0)
 const hasStopped = computed(() => lists.books.hasStopped || lists.dogEars.hasStopped)
@@ -109,7 +117,7 @@ const error = computed<readonly LibraryProblem[] | null>(() => {
     ...problemsOf('dogEars', allDogEars.value),
     ...refused.value
       .filter(isMine)
-      .map(({ bookId }) => ({ kind: 'not-saved', collection: 'books', id: bookId }) as const),
+      .map(({ bookId, list = 'books' }) => ({ kind: 'not-saved', collection: list, id: bookId }) as const),
     ...(unanswered.value.every(isMine) ? [] : [{ kind: 'unsent' } as const]),
   ]
   return problems.length > 0 ? problems : null
@@ -399,6 +407,46 @@ async function finishDeleting(given: DeletedBook): Promise<void> {
   return Promise.resolve()
 }
 
+function toStoredDogEar(fields: object): DogEar {
+  const filledIn = Object.entries(fields).filter(([, value]) => value !== undefined)
+  const { data, error: problem } = dogEarSchema.safeParse(Object.fromEntries(filledIn))
+  if (!data) throw new AppError('invalid-dog-ear', problem)
+  return data
+}
+
+const showDogEar = (dogEar: DogEar) => {
+  allDogEars.value = new Map(allDogEars.value).set(dogEar.id, dogEar)
+}
+
+/**
+ * Saves a new dog-ear, or all of a changed one. Done when it shows here, not when the server has it. Also puts back
+ * one that she deleted and then took back.
+ */
+async function saveDogEar(dogEar: DogEar): Promise<void> {
+  requireNoDeletion()
+  const uid = requireOwner()
+  const saved = toStoredDogEar(dogEar)
+  requireBook(saved.bookId)
+  const before = allDogEars.value.get(saved.id)
+  send({ uid, bookId: saved.id, list: 'dogEars', dogEar: saved }, (batch) => {
+    const place = placeOf(uid, 'dogEars', saved.id)
+    if (!before) return batch.set(place, saved)
+    // Not set: what a newer version has added stays. An emptied field is removed.
+    const emptied = Object.keys(before).filter((name) => !Object.hasOwn(saved, name))
+    batch.update(place, { ...saved, ...Object.fromEntries(emptied.map((name) => [name, deleteField()])) })
+  })
+  showDogEar(saved)
+  return Promise.resolve()
+}
+
+async function deleteDogEar(id: string): Promise<void> {
+  requireNoDeletion()
+  const uid = requireOwner()
+  send({ uid, bookId: id, list: 'dogEars' }, (batch) => batch.delete(placeOf(uid, 'dogEars', id)))
+  allDogEars.value = new Map([...allDogEars.value].filter(([other]) => other !== id))
+  return Promise.resolve()
+}
+
 /** For a sign-out the user has chosen. Look at hasUnsavedChanges afterwards, as after any other change. */
 async function finishWaitingDeletes(): Promise<void> {
   await Promise.all(waitingDeletes.value.map(finishDeleting))
@@ -417,6 +465,10 @@ export const booksWaitingToBeDeleted = (): ReadonlySet<string> => hiddenBooks.va
 export interface UseLibrary {
   books: ComputedRef<readonly StoredBook[]>
   dogEars: ComputedRef<readonly DogEar[]>
+  /** What she wrote on a dog-ear and the server refused. */
+  refusedDogEars: ComputedRef<readonly DogEar[]>
+  saveDogEar: (dogEar: DogEar) => Promise<void>
+  deleteDogEar: (id: string) => Promise<void>
   /** True when the server has sent everything. An empty shelf is only empty when this is true. */
   loaded: ComputedRef<boolean>
   /** Null when there is nothing to tell. src/texts/errors.ts has a text for each kind. */
@@ -446,6 +498,9 @@ export function useLibrary(): UseLibrary {
   return {
     books,
     dogEars,
+    refusedDogEars,
+    saveDogEar,
+    deleteDogEar,
     loaded,
     error,
     hasUnsavedChanges,

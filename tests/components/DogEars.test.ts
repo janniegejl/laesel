@@ -1,0 +1,112 @@
+// The page with dog-ears, with an imitation of the database.
+import { mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DogEar, StoredBook } from '../../src/logic/types'
+import { bookshelf } from '../../src/texts/bookshelf'
+import { common } from '../../src/texts/common'
+import { dogEars as texts } from '../../src/texts/dogEars'
+import { anna, user } from './fakeAuth'
+import { calls, ears, startWith } from './fakeLibrary'
+import { errorsOn, fill, press, settle, submit, valueOf } from './user'
+
+vi.mock('../../src/data/auth', () => import('./fakeAuth'))
+vi.mock('../../src/data/library', () => import('./fakeLibrary'))
+
+const { default: App } = await import('../../src/App.vue')
+const { router } = await import('../../src/router')
+const { useToast } = await import('../../src/composables/useToast')
+const toast = useToast()
+
+const haven: StoredBook = { id: 'a', title: 'Haven', status: 'reading' }
+const quote: DogEar = { id: 'q', bookId: 'a', kind: 'quote', text: 'Vandet stod stille.', legacy: '{"x":1}', page: 3 }
+
+let app: VueWrapper
+beforeEach(async () => {
+  vi.clearAllMocks()
+  user.value = anna
+  startWith([haven])
+  await router.replace('/dog-ears')
+  app = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+  await settle()
+})
+afterEach(async () => {
+  toast.clear()
+  app.unmount()
+  await settle()
+  vi.useRealTimers()
+})
+
+const bodyOf = () => app.text()
+
+describe('folding a dog-ear', () => {
+  it('saves a quote on the chosen book, with its page', async () => {
+    await press(app, texts.fold)
+    await fill(app, texts.form.book, 'a')
+    await fill(app, texts.form.text.quote, 'Lyset blev.')
+    await fill(app, texts.form.page, '12')
+    await submit(app)
+
+    expect(calls.saveDogEar).toHaveBeenCalledOnce()
+    expect(calls.saveDogEar.mock.calls[0]?.[0]).toMatchObject({
+      bookId: 'a',
+      kind: 'quote',
+      text: 'Lyset blev.',
+      page: 12,
+    })
+  })
+
+  it('saves nothing without a book, and says what is missing', async () => {
+    await press(app, texts.fold)
+    await fill(app, texts.form.text.quote, 'Lyset blev.')
+    await submit(app)
+
+    expect(calls.saveDogEar).not.toHaveBeenCalled()
+    expect(errorsOn(app)).toContain(texts.form.problems.book)
+  })
+
+  it('keeps what she wrote when the form is closed', async () => {
+    await press(app, texts.fold)
+    await fill(app, texts.form.text.quote, 'Halvt skrevet')
+    await press(app, common.back)
+    await press(app, texts.fold)
+
+    expect(valueOf(app, texts.form.text.quote)).toBe('Halvt skrevet')
+  })
+
+  it('keeps what the form does not show, and lets an emptied page go', async () => {
+    ears.value = [quote]
+    await settle()
+    await press(app, texts.edit('Haven'))
+    await fill(app, texts.form.page, '')
+    await submit(app)
+
+    const saved = calls.saveDogEar.mock.calls[0]?.[0]
+    expect(saved).toMatchObject({ id: 'q', legacy: '{"x":1}', text: 'Vandet stod stille.' })
+    expect(saved).not.toHaveProperty('page')
+  })
+})
+
+describe('deleting a dog-ear', () => {
+  beforeEach(async () => {
+    ears.value = [quote]
+    await settle()
+    vi.useFakeTimers({ toFake: ['performance'] })
+    await press(app, texts.delete('Haven'))
+    vi.advanceTimersByTime(1000)
+  })
+
+  it('keeps it when she says so', async () => {
+    await press(app, texts.confirm.keep)
+
+    expect(calls.deleteDogEar).not.toHaveBeenCalled()
+    expect(bodyOf()).toContain('Vandet stod stille.')
+  })
+
+  it('can be taken back', async () => {
+    await press(app, texts.confirm.delete)
+    expect(bodyOf()).not.toContain('Vandet stod stille.')
+    await press(app, bookshelf.undo)
+
+    expect(ears.value).toStrictEqual([quote])
+  })
+})
