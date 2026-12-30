@@ -1,7 +1,8 @@
 // Runs the project's checks. Exit code 0 means that everything ran and found nothing.
-// node scripts/check.mjs [--quick | --all] [--only=a,b] [--json]
+// node scripts/check.mjs [--quick | --all] [--only=a,b | --except=a,b] [--json]
 // The tests of the check program itself are skipped when nothing they depend on has changed since they
-// were green. --all runs them anyway, and GitHub always uses it.
+// were green. --all runs them anyway, and GitHub always uses it. Two jobs with the same names, one with
+// --only and one with --except, cover everything together, also steps that are added later.
 import { existsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
@@ -12,7 +13,12 @@ import { NOT_CREATED_YET, isNotCreatedYet } from './lib/step-tools.mjs'
 import { STEPS } from './lib/steps.mjs'
 import { projectRoot } from './lib/tools.mjs'
 
-const BUDGET_SECONDS = { quick: 10, full: 90 }
+const BUDGETS = {
+  quick: { name: 'den hurtige kontrol', seconds: 10 },
+  // What the owner waits for before work is handed over.
+  full: { name: 'den almindelige kontrol', seconds: 90 },
+  all: { name: 'alle eller udvalgte kontroller', seconds: 180 },
+}
 const MAX_SHOWN = 20
 
 const GREEN = 'grøn'
@@ -23,30 +29,35 @@ const SKIPPED = 'sprunget over'
 class Stop extends Error {}
 
 function readArguments(args) {
-  const options = { quick: false, all: false, json: false, only: undefined }
+  const options = { quick: false, all: false, json: false, only: undefined, except: undefined }
   for (const arg of args) {
     if (arg === '--quick') options.quick = true
     else if (arg === '--all') options.all = true
     else if (arg === '--json') options.json = true
     else if (arg.startsWith('--only=')) options.only = arg.slice('--only='.length).split(',')
-    else throw new Stop(`Ukendt valg: ${arg}. Brug --quick, --all, --only=navn,navn eller --json.`)
+    else if (arg.startsWith('--except=')) options.except = arg.slice('--except='.length).split(',')
+    else throw new Stop(`Ukendt valg: ${arg}. Brug --quick, --all, --only=navn,navn, --except=navn,navn eller --json.`)
   }
   if (options.quick && options.all) throw new Stop('Ukendt valg: --quick og --all kan ikke bruges sammen.')
+  if (options.only && options.except) throw new Stop('Ukendt valg: --only og --except kan ikke bruges sammen.')
   return options
 }
 
 /** The chosen steps and everything they need. */
-function chooseSteps({ quick, only }) {
+function chooseSteps({ quick, only, except }) {
   const available = quick ? STEPS.filter((step) => step.quick) : STEPS
-  if (!only) return available
+  const named = only ?? except
+  if (!named) return available
   const names = available.map((step) => step.name)
-  const unknown = only.filter((name) => !names.includes(name))
+  const unknown = named.filter((name) => !names.includes(name))
   if (unknown.length > 0) throw new Stop(`Ukendt kontrol: "${unknown.join(', ')}". Vælg mellem ${names.join(', ')}.`)
-  const wanted = new Set(only)
+  const wanted = new Set(only ?? names.filter((name) => !except.includes(name)))
   // Needs always stand earlier in the list, so going backwards finds them all.
   for (const step of available.toReversed()) {
     if (wanted.has(step.name)) step.needs?.forEach((name) => wanted.add(name))
   }
+  const needed = except?.filter((name) => wanted.has(name)) ?? []
+  if (needed.length > 0) throw new Stop(`Ukendt valg: Andre kontroller bruger ${needed.join(', ')}, så de skal med.`)
   return available.filter((step) => wanted.has(step.name))
 }
 
@@ -116,41 +127,43 @@ function printStep({ name, label, status, seconds, findings, notes }) {
   notes.forEach((note) => console.log(`    Bemærk: ${note}`))
 }
 
-const nameOf = ({ only, mode }) => {
-  if (only) return ['De valgte kontroller', 'GRØNNE', 'RØDE']
+const nameOf = ({ isPart, mode }) => {
+  if (isPart) return ['De valgte kontroller', 'GRØNNE', 'RØDE']
   return [mode === 'quick' ? 'Den hurtige kontrol' : 'Kontrollen', 'GRØN', 'RØD']
 }
 
-function printReport({ ok, mode, only, seconds, budget, steps, slowestTests }) {
+function printReport({ ok, mode, isPart, seconds, budget, steps, slowestTests }) {
   steps.forEach(printStep)
   if (slowestTests.length > 0) {
     console.log('\nLangsomste tests:')
     slowestTests.forEach(({ file, name, ms }) => console.log(`  ${inDanish(ms / 1000)} s  ${name} (${file})`))
   }
-  console.log(`\nTid: ${inDanish(seconds)} s. Budget: ${budget} s.`)
-  if (seconds > budget) {
+  console.log(`\nTid: ${inDanish(seconds)} s. Budget for ${budget.name}: ${budget.seconds} s.`)
+  if (seconds > budget.seconds) {
     console.log('ADVARSEL: Kontrollen er langsommere end budgettet. Se de langsomste trin og tests ovenfor.')
   }
   const red = namesWith(steps, RED)
-  const [name, green, notGreen] = nameOf({ only, mode })
+  const [name, green, notGreen] = nameOf({ isPart, mode })
   console.log(ok ? `${name} er ${green}.` : `${name} er ${notGreen}. Ret: ${red.join(', ')}.`)
 }
 
 /** Leaves out the full list of tests, which is long and rarely needed. */
 const asJson = (report) => JSON.stringify(report, (key, value) => (key === 'tests' ? undefined : value), 2)
 
-async function runChecks({ quick, all, only }) {
+async function runChecks({ quick, all, only, except }) {
   const mode = quick ? 'quick' : 'full'
-  const steps = chooseSteps({ quick, only })
+  const isPart = Boolean(only ?? except)
+  const budget = BUDGETS[!quick && (all || isPart) ? 'all' : mode]
+  const steps = chooseSteps({ quick, only, except })
   const proof = `check-${mode}`
   // Half the machine, so it can still be used for other things meanwhile.
   const limit = Math.max(1, Math.floor(availableParallelism() / 2))
 
   const started = performance.now()
-  if (!only) await removeProof(proof)
-  const before = only ? undefined : await fingerprint()
+  if (!isPart) await removeProof(proof)
+  const before = isPart ? undefined : await fingerprint()
   // A step that is asked for by name always runs.
-  const context = { quick, mayReuse: !all && !only, workers: Math.min(2, limit) }
+  const context = { quick, mayReuse: !all && !isPart, workers: Math.min(2, limit) }
   const results = await schedule(steps, limit, (step, done) => runStep(step, done, context))
 
   const finished = steps.map((step) => results.get(step.name))
@@ -164,7 +177,7 @@ async function runChecks({ quick, all, only }) {
     .sort((a, b) => b.ms - a.ms)
     .slice(0, 5)
   const seconds = (performance.now() - started) / 1000
-  return { ok, mode, only, seconds, budget: BUDGET_SECONDS[mode], steps: finished, slowestTests }
+  return { ok, mode, isPart, seconds, budget, steps: finished, slowestTests }
 }
 
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {

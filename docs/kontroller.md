@@ -3,16 +3,20 @@
 ## Den hurtige og den fulde kontrol
 
 - **`npm run check:quick`** ser på typerne, leder efter skjulte filer og kører appens egne tests. Den tager 1-2 sekunder.
-- **`npm run check`** kører resten med. Efter en almindelig ændring i appen tager den ca. 8 sekunder.
-- **Kontrolprogrammets egne tests** (`tests/scripts/`) tager 40-65 sekunder. `npm run check` springer dem over, når intet, de afhænger af, er ændret, siden de sidst var grønne på denne Mac, og siger det. Alt uden for appen (`src/`, `public/`), appens egne tests og dokumenterne tæller med: `scripts/`, `eslint/`, Git-kontrollerne, indstillingerne, pakkerne, værktøjerne og versionen af Node og Git. Efter en rød kørsel køres de altid igen.
+- **`npm run check`** kører resten med. Efter en almindelig ændring i appen tager den 15-20 sekunder.
+- **Kontrolprogrammets egne tests** (`tests/scripts/`) tager 80-90 sekunder. `npm run check` springer dem over, når intet, de afhænger af, er ændret, siden de sidst var grønne på denne Mac, og siger det. Alt uden for appen (`src/`, `public/`), appens egne tests og dokumenterne tæller med: `scripts/`, `eslint/`, Git-kontrollerne, indstillingerne, pakkerne, værktøjerne og versionen af Node og Git. Efter en rød kørsel køres de altid igen.
 - **`npm run check -- --all`** springer intet over. Den bruges på GitHub. `.cache/check-full.json` viser under `skipped`, om noget blev sprunget over.
+- **To grænser for tiden:** `npm run check` må tage 90 sekunder, for den venter man på, før arbejde afleveres. `npm run check -- --all` må tage 180, for den er til GitHub og til ændringer af kontrolprogrammet, og de to tunge trin kører med vilje ikke samtidig. Kontrollen skriver, hvilken grænse der gælder.
+- **Delt i to job på GitHub:** `npm run check -- --all --only=scripts` og `npm run check -- --all --except=scripts` dækker tilsammen alt, også trin, der kommer til senere.
 - Er `scripts/`, `eslint/` eller en indstilling ændret, siger den hurtige kontrol, at den fulde skal køres.
 - **Tests af komponenter** ligger i `tests/components/` og kører i en efterligning af en browser (happy-dom).
 - **Tests, der bruger emulatorerne,** ligger i `tests/rules/`, `tests/security/` eller `tests/emulator/`. De kører sammen med de andre tests i den fulde kontrol, så deres dækning tæller med. Alle tests kører i tilstanden `e2e` og rører aldrig øvedatabasen. Andre tests af appen, også af komponenter, får en fejl, hvis de prøver at bruge en emulator (`tests/no-emulators.ts`). Undtagelsen er `tests/scripts/dev.test.ts`, som afprøver selve start og stop. Den bruger kopier af projektet med egne porte og kører kun i den fulde kontrol.
 - **Browsertests** bruger deres egen udgave af appen i `dist-e2e/`, bygget til emulatorerne. `dist/` er den, brugerne får.
+- **Den byggede app** (`build-output`) må ikke indeholde noget fra udvikling og tests. Kontrollen leder også efter siden med alle komponenter, på ruten `component-gallery` og titlen `Komponentsiden`.
 - **`src/composables/`** er til tilstand, som flere komponenter deler, uden Firebase. Kun organisms, templates og pages må bruge den, og den må kun hente fra `src/logic/`, `src/data/` og `src/texts/`.
 - **Tre steder har en undtagelse:** Firebases web-nøgle må kun stå i `src/data/firebaseConfig.ts`, danske værdier fra det gamle kopiformat kun i `src/data/copyFormatValues.ts`, og `package-lock.json` må fylde over 500 KB.
 - **Det ses ikke:** dansk tekst uden æ, ø og å, der ligger i en konstant i `<script>`, og farvenavne, der ligger i en variabel.
+- **Kendt fejl uden forklaring:** 2026-12-30 stoppede en test i `tests/scripts/dev.test.ts` én gang med "Emulatorerne kunne ikke starte", mens Mac'en var hårdt belastet. Den er ikke set i over 30 kørsler siden. Sker det igen, viser testens fejl nu de sidste linjer af loggen.
 
 ## Adgangsreglerne til databasen
 
@@ -38,8 +42,10 @@ Målt 2026-12-30 på Mac'en fra forsøgene nedenfor, med Node v26.8.1 (projektet
 | Kontrollen ved commit, få filer, tre gange | 0,34-0,40 s | 2 s |
 | Kontrollen ved commit, hele projektet på én gang (265 filer) | 0,54-0,69 s | 2 s |
 | `npm run check:quick`, tre gange (belastning 11-12) | 1,6-1,7 s | 10 s |
-| `npm run check` efter en ændring i appen, tre gange (belastning 11-12) | 7,5-7,8 s | 90 s |
-| `npm run check -- --all`, tre gange (belastning 6-13) | 56-66 s | 90 s |
+| `npm run check` efter en ændring i appen, to gange (belastning 6) | 16-20 s | 90 s |
+| `npm run check -- --all` (belastning op til 56; 242 s, da den nåede 155) | 129-144 s | 180 s |
+| Kun `--only=scripts` (belastning op til 28) | 89 s | 180 s |
+| Alt andet, `--except=scripts` (belastning op til 17) | 41 s | 180 s |
 
 ## Appen på Mac'en med øvelogin og øvedatabase
 
