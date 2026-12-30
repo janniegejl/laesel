@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import type { BookIcon } from '../../logic/bookIcons'
 import { formatDate, yearOf } from '../../logic/dates'
 import type { Reading } from '../../logic/years'
 import { bookshelf as texts } from '../../texts/bookshelf'
 import BookCover from '../molecules/BookCover.vue'
+import BookIcons from '../molecules/BookIcons.vue'
 
 const props = defineProps<{
   title: string
@@ -11,9 +13,19 @@ const props = defineProps<{
   books: readonly Reading[]
   /** Puts a heading over the books of each year, when there are several. Only when the books stand by date. */
   groupByYear?: boolean
+  /** On the page of the book club, where every book has the ribbon. */
+  hideClubRibbon?: boolean
+  /** The icons under each book, by its id. */
+  icons?: ReadonlyMap<string, readonly BookIcon[]>
 }>()
 /** Only the id: the books here are display copies of readings, so look the stored one up before saving. */
-const emit = defineEmits<{ open: [id: string]; toggleFavorite: [id: string] }>()
+const emit = defineEmits<{
+  open: [id: string]
+  toggleFavorite: [id: string]
+  showAuthor: [name: string]
+  showClub: []
+  showIcon: [id: string, kind: BookIcon['kind']]
+}>()
 
 const id = useId()
 
@@ -54,14 +66,29 @@ const readOn = ({ status, finished, rereadNumber }: Reading) =>
             <BookCover
               :book="book"
               show-reading
+              :club="hideClubRibbon ? 'hidden' : 'link'"
+              @show-club="emit('showClub')"
               @open="emit('open', $event)"
               @toggle-favorite="emit('toggleFavorite', $event)"
             />
           </div>
           <div class="caption">
             <component :is="group.heading ? 'h4' : 'h3'" class="book-title">{{ book.title }}</component>
-            <div v-if="book.author" class="author">{{ book.author }}</div>
+            <button
+              v-if="book.author"
+              type="button"
+              class="author"
+              :aria-label="texts.filtered.author(book.author)"
+              @click="emit('showAuthor', book.author)"
+            >
+              {{ book.author }}
+            </button>
             <div v-if="readOn(book)">{{ readOn(book) }}</div>
+            <BookIcons
+              :title="book.title"
+              :icons="icons?.get(book.id) ?? []"
+              @choose="emit('showIcon', book.id, $event)"
+            />
           </div>
         </li>
       </ul>
@@ -70,6 +97,21 @@ const readOn = ({ status, finished, rereadNumber }: Reading) =>
 </template>
 
 <style scoped>
+button.author {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.author:hover {
+  color: var(--selected);
+}
+
 .top {
   display: flex;
   flex-wrap: wrap;

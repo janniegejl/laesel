@@ -33,6 +33,25 @@ export const bookshelf = {
     label: 'Andre år',
     open: (year: number, count: number) => `Vis bøgerne fra ${year}, ${count} ${count === 1 ? 'bog' : 'bøger'}`,
   },
+  filtered: {
+    back: 'Tilbage',
+    all: 'Vis alle bøger',
+    others: 'Vælg en anden',
+    club: 'Bogklubben',
+    month: (month: number, year: number | 'all') =>
+      `${new Date(2000, month - 1).toLocaleString('da-DK', { month: 'long' }).replace(/^./, (first) => first.toUpperCase())} ${year === 'all' ? '' : year}`.trim(),
+    author: (name: string) => `Se alle bøger af ${name}`,
+    showClub: 'Se alle bogklubbens bøger',
+  },
+  icons: {
+    summary: 'Resume',
+    review: 'Anmeldelse',
+    companionNotes: 'Bogfæller',
+    quote: 'Citater',
+    note: 'Noter',
+    character: 'Persongalleri',
+    open: (what: string, title: string) => `${what}: ${title}`,
+  },
   years: { label: 'Vælg år', all: 'Alle år', noDate: 'Uden dato' },
 
   book: {

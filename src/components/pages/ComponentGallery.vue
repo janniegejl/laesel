@@ -26,7 +26,9 @@ import TextField from '../atoms/TextField.vue'
 import AppToast from '../molecules/AppToast.vue'
 import BookCover from '../molecules/BookCover.vue'
 import BookSpine from '../molecules/BookSpine.vue'
+import BookIcons from '../molecules/BookIcons.vue'
 import ColumnChart from '../molecules/ColumnChart.vue'
+import OtherChoices from '../molecules/OtherChoices.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
 import DogEarCard from '../molecules/DogEarCard.vue'
 import FloatingFold from '../molecules/FloatingFold.vue'
@@ -419,6 +421,19 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
           <GoalCard :year="2026" :read="22" :goal="24" />
           <ColumnChart :columns="exampleCounts" />
           <RingChart :parts="exampleCounts" />
+        </section>
+
+        <section>
+          <h3>{{ texts.bookIcons.name }}</h3>
+          <p>{{ texts.bookIcons.about }}</p>
+          <BookIcons
+            :title="texts.bookTitles.short"
+            :icons="[{ kind: 'summary' }, { kind: 'review' }, { kind: 'quote', count: 3 }]"
+          />
+          <OtherChoices
+            :choices="texts.bookAuthors.map((name) => ({ value: name, label: name }))"
+            :current="texts.bookAuthors[0] ?? ''"
+          />
         </section>
 
         <section>

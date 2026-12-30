@@ -13,9 +13,11 @@ const props = defineProps<{
   book: Book
   /** Says with a ribbon that the book is being read. Leave it out where the place itself says so. */
   showReading?: boolean
+  /** The ribbon of the book club leads to its books. On their own page it is not shown at all. */
+  club?: 'link' | 'hidden'
 }>()
 /** Only the id: the book here may be a display copy of one reading, so look the stored one up before saving. */
-const emit = defineEmits<{ open: [id: string]; toggleFavorite: [id: string] }>()
+const emit = defineEmits<{ open: [id: string]; toggleFavorite: [id: string]; showClub: [] }>()
 
 const STARS = 5
 
@@ -40,7 +42,7 @@ const readAloud = computed(() => {
 
 const ribbon = computed(() => {
   const { status, isBookClub } = props.book
-  if (isBookClub) return status === 'reading' ? 'both' : 'club'
+  if (isBookClub && props.club !== 'hidden') return status === 'reading' ? 'both' : 'club'
   return props.showReading && status === 'reading' ? 'reading' : null
 })
 /** A book that is only wished for has not been read, so it cannot be given a heart. One it has can be taken away. */
@@ -73,7 +75,14 @@ const hasHeart = computed(() => props.book.status !== 'want' || props.book.isFav
         <AppIcon v-if="book.isAudiobook" name="audiobook" class="audiobook" />
       </span>
     </button>
-    <CornerRibbon v-if="ribbon" :kind="ribbon" :label="texts.ribbon[ribbon]" class="ribbon" />
+    <CornerRibbon
+      v-if="ribbon"
+      :kind="ribbon"
+      :label="texts.ribbon[ribbon]"
+      :action-label="club === 'link' && ribbon !== 'reading' ? texts.filtered.showClub : undefined"
+      class="ribbon"
+      @click="emit('showClub')"
+    />
     <IconButton
       v-if="hasHeart"
       class="heart"

@@ -73,6 +73,34 @@ describe('a new book', () => {
   })
 })
 
+describe('help from the books on the shelf', () => {
+  const books: StoredBook[] = [
+    { id: 'a', title: 'Haven', author: 'Ida Lund', country: 'Danmark', authorGender: 'woman', status: 'read' },
+  ]
+  const openWithShelf = () => mount(BookForm, { props: { books, today, dogEarCount: 0 }, attachTo: document.body })
+
+  it('fills in the country and the gender of an author chosen with the keyboard, without saving', async () => {
+    const form = openWithShelf()
+    await fill(form, texts.title, 'Fyret')
+    const author = get(form, 'field', texts.author)
+    await author.trigger('focusin')
+    await fill(form, texts.author, 'lun')
+    await author.trigger('keydown', { key: 'ArrowDown' })
+    await author.trigger('keydown', { key: 'Enter' })
+    expect(form.emitted('save')).toBeUndefined()
+    expect(await save(form)).toMatchObject([{ author: 'Ida Lund', country: 'Danmark', authorGender: 'woman' }])
+  })
+
+  it('asks when the book is there already, and lets her say that it is another', async () => {
+    const form = openWithShelf()
+    await fill(form, texts.title, 'haven')
+    await press(form, texts.help.readAgain)
+    expect(form.emitted('useExisting')).toEqual([['a', 'readAgain']])
+    await press(form, texts.help.other)
+    expect(await save(form)).toMatchObject([{ title: 'haven' }])
+  })
+})
+
 describe('only what she changed is sent', () => {
   it('sends nothing from a form she has not touched', async () => {
     const form = open(garden)
