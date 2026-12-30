@@ -35,6 +35,7 @@ export interface FormValues {
 export type FormField = keyof FormValues
 
 type Dates = Pick<FormValues, DateField>
+export const DATES: readonly DateField[] = ['started', 'finished']
 
 /** What has been written without being saved. Keep it to open the form again as it was. */
 export interface BookDraft {
@@ -126,6 +127,16 @@ export function writeDate(draft: BookDraft, field: DateField, value: string, isH
   // While she types a year, the date it was taken from can still come back.
   const isYear = field === 'finished' && draft.values.knowsOnlyYear
   return isYear ? { ...written, switchedAway: draft.switchedAway } : written
+}
+
+/**
+ * The browser tells when the first part of a date is removed, but not when the last one is. Then the field is empty
+ * and no longer half written, and that is what she wants.
+ */
+export function settleDates(draft: BookDraft, unfinished: readonly DateField[]): BookDraft {
+  const isCleared = (field: DateField) =>
+    !draft.values[field] && draft.lastWhole[field] !== '' && !unfinished.includes(field)
+  return DATES.filter(isCleared).reduce((next, field) => writeDate(next, field, '', false), draft)
 }
 
 /**

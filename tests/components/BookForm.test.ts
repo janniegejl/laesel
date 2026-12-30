@@ -264,6 +264,31 @@ describe('dates she has not chosen', () => {
     expect((await save(again))[0]).toMatchObject({ started: '2026-04-04', finished: '2026-05-05' })
   })
 
+  it('are gone when she has removed one part after another, which the browser only tells of the first time', async () => {
+    const removeParts = async (form: Form) => {
+      await writeHalf(form, 'Færdig')
+      Object.defineProperty(field(form, 'Færdig').element, 'validity', { value: { badInput: false } })
+    }
+    const left = open(garden)
+    await removeParts(left)
+    const [isDirty, draft] = leave(left)
+    expect(isDirty).toBe(true)
+    expect(await save(open(garden, draft))).toStrictEqual([{ finished: undefined }])
+
+    const switched = open(garden)
+    await removeParts(switched)
+    await press(switched, 'Jeg kender kun årstallet')
+    expect(valueOf(switched, 'Færdig')).toBe('')
+
+    // Today was filled in, but the empty field is her own choice, so a date from another device does not replace it.
+    const fyret: StoredBook = { id: 'fyret', title: 'Fyret', status: 'reading' }
+    const chosen = open(fyret)
+    await field(chosen, 'Status').setValue('read')
+    await removeParts(chosen)
+    await chosen.setProps({ book: { ...fyret, finished: '2026-12-20' } })
+    expect(await save(chosen)).toStrictEqual([{ status: 'read', finished: undefined }])
+  })
+
   it('count as a change when only half of one is written', async () => {
     const form = open(garden)
     await writeHalf(form, 'Startet')
@@ -404,10 +429,11 @@ describe('another device', () => {
   it('has the last word where she has changed her mind', async () => {
     const form = open(fyret)
     await field(form, 'Status').setValue('read')
-    await field(form, 'Status').setValue('reading')
     await field(form, 'Titel').setValue('Noget andet')
-    await field(form, 'Titel').setValue('Fyret')
+    // In the middle of it, so the form must not take this for something she has changed.
     await form.setProps({ book: { ...fyret, title: 'Fyret ved havet', status: 'read', finished: '2026-12-20' } })
+    await field(form, 'Status').setValue('reading')
+    await field(form, 'Titel').setValue('Fyret')
     expect(await save(form)).toStrictEqual([{}])
   })
 

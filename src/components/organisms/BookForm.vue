@@ -5,10 +5,12 @@ import {
   chooseStatus,
   customGenreOf,
   customGenreValue,
+  DATES,
   draftToKeep,
   findProblems,
   isDraftDirty,
   newDraft,
+  settleDates,
   switchYear,
   writeDate,
   type BookDraft,
@@ -61,9 +63,9 @@ watch(
     if (book && book.id === stored.value?.id) stored.value = book
   },
 )
-const draft = ref(props.draft ?? newDraft(props.book, props.today))
-draft.value.values = { ...draft.value.values }
-const values = computed(() => draft.value.values)
+const start = props.draft ?? newDraft(props.book, props.today)
+const current = ref<BookDraft>({ ...start, values: { ...start.values } })
+const values = computed(() => current.value.values)
 
 const form = useTemplateRef<HTMLFormElement>('form')
 const inputOf = (field: FormField) => form.value?.elements.namedItem(field) as HTMLInputElement | null
@@ -72,11 +74,12 @@ const inputOf = (field: FormField) => form.value?.elements.namedItem(field) as H
 const unfinished = ref<DateField[]>([])
 const isHalf = (field: DateField) => inputOf(field)?.validity.badInput ?? false
 function lookAtDates() {
-  unfinished.value = (['started', 'finished'] as const).filter(isHalf)
+  unfinished.value = DATES.filter(isHalf)
+  current.value = settleDates(current.value, unfinished.value)
 }
 
 const problems = computed<FormProblems>(() => ({
-  ...findProblems(draft.value, props.today),
+  ...findProblems(current.value, props.today),
   ...(values.value.status !== 'want' &&
     Object.fromEntries(unfinished.value.map((field) => [field, { kind: 'unfinished-date' }]))),
 }))
@@ -102,7 +105,7 @@ async function submit() {
   lookAtDates()
   const wrong = Object.keys(problems.value) as FormField[]
   if (wrong.length === 0) {
-    emit('save', changesToSave(draft.value, stored.value))
+    emit('save', changesToSave(current.value, stored.value))
     return
   }
   checked.value = new Set(Object.keys(values.value) as FormField[])
@@ -117,16 +120,17 @@ async function submit() {
 }
 
 function write(field: DateField, value: string) {
-  draft.value = writeDate(draft.value, field, value, isHalf(field))
+  current.value = writeDate(current.value, field, value, isHalf(field))
   lookAtDates()
 }
 function choose(status: string) {
   lookAtDates()
   const when = { today: props.today, unfinished: unfinished.value }
-  draft.value = chooseStatus(draft.value, status as StoredBook['status'], when)
+  current.value = chooseStatus(current.value, status as StoredBook['status'], when)
 }
 async function changeYear() {
-  draft.value = switchYear(draft.value)
+  lookAtDates()
+  current.value = switchYear(current.value)
   checked.value.delete('finished')
   await nextTick()
   lookAtDates()
@@ -137,7 +141,7 @@ const startedYear = computed(() => (isOnlyYear(values.value.started) ? values.va
 
 const cancel = () => {
   lookAtDates()
-  const kept = draftToKeep(draft.value, unfinished.value)
+  const kept = draftToKeep(current.value, unfinished.value)
   emit('cancel', isDraftDirty(kept) || unfinished.value.length > 0, kept)
 }
 defineExpose({ cancel })
