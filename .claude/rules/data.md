@@ -52,4 +52,4 @@ node scripts/with-emulators.mjs --only=auth,firestore -- npx vitest run tests/ru
 
 A new collection must be in `USER_COLLECTIONS` in `src/data/collections.ts`, which also says what else it needs.
 
-Sign-in is by e-mail with password, Apple and Google, and never anonymous. A way that is not switched on in an environment is not shown.
+Sign-in is by e-mail with password, Apple and Google, and never anonymous. A way that is not switched on in an environment is not shown. Apple is off in QA and production: it demands an app in the App Store.

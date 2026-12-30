@@ -14,7 +14,7 @@ Tiderne er anslået.
 | 4. [Googles adgang til GitHub](#4-googles-adgang-til-github) | Lars hos Google, Jannie hos GitHub | 1 time |
 | 5. [Prøv i QA](#5-prøv-i-qa) | Lars og Jannie | 1-2 timer |
 | 6. [Før andre lukkes ind](#6-før-andre-lukkes-ind) | Begge | Når det bliver aktuelt |
-| 7. [Login med Apple](#7-login-med-apple). **Kan vente** | Jannie hos Apple, Lars hos Firebase | 1 time, når Apple har godkendt medlemskabet |
+| 7. [Login med Apple](#7-login-med-apple). **På pause** | Ejeren af medlemskabet hos Apple, Lars hos Firebase | Først, når der er en app i App Store |
 
 Trin 3 skal komme før trin 4. Google-adgangen er bundet til ejerens navn, og kun repoets ejer kan lave GitHubs miljøer. På en gratis konto kan [miljøer kun sættes op i et offentligt repo](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments).
 
@@ -69,7 +69,7 @@ Trin 1-7 laves to gange: én gang for QA og én gang for produktion. Brug to ads
    - Skriv projekt-id og projektnummer ned. Begge står under **Project settings**. Id'et kan ikke ændres.
 2. **Opret databasen i `eur3`.** Vælg **Databases & Storage → Firestore → Create database**, Standard edition, database-id `(default)`, placering `eur3` og **production mode**. ([Firebase](https://firebase.google.com/docs/firestore/quickstart), [placeringer](https://firebase.google.com/docs/firestore/locations))
    - **Gør det før alt andet, og se, at der står `eur3`.** Placeringen kan aldrig ændres. Mangler databasen, når Firebases værktøj udgiver reglerne, prøver det selv at oprette den. `firebase.json` beder om `eur3`, men uden den linje er standarden `nam5` i USA.
-3. **Slå login til.** Der er tre måder at logge ind på: e-mail med adgangskode, Google og Apple. Slå aldrig **Anonymous** eller andre til. Apple [kan vente](#7-login-med-apple). Under **Security → Authentication → Sign-in method** slås **Email/Password** og **Google** til. Lad login uden adgangskode (e-mail-link) være slået fra. ([e-mail](https://firebase.google.com/docs/auth/web/password-auth), [Google](https://firebase.google.com/docs/auth/web/google-signin))
+3. **Slå login til.** Der er tre måder at logge ind på: e-mail med adgangskode, Google og Apple. Slå aldrig **Anonymous** eller andre til. Apple [er på pause](#7-login-med-apple). Under **Security → Authentication → Sign-in method** slås **Email/Password** og **Google** til. Lad login uden adgangskode (e-mail-link) være slået fra. ([e-mail](https://firebase.google.com/docs/auth/web/password-auth), [Google](https://firebase.google.com/docs/auth/web/google-signin))
    - Det virkede, når begge står som slået til på listen.
 4. **Luk for nye brugere, men ikke for sletning.** Under **Settings → User actions** i Authentication er der to valg, ét for at oprette og ét for at slette. Slå kun **oprette** fra. Slås sletning fra, virker "Slet min konto" ikke. ([Google](https://docs.cloud.google.com/identity-platform/docs/concepts-manage-users))
    - Valgenes præcise navne i Firebase-konsollen er **ikke bekræftet**. I Googles API hedder de `disabledUserSignup` og `disabledUserDeletion`, og [de er uafhængige](https://docs.cloud.google.com/identity-platform/docs/reference/rest/v2/Config). Det endelige bevis er forsøget i trin 5.
@@ -293,28 +293,30 @@ Indtil alt her er gjort, er oprettelse lukket i både QA og produktion. **QA for
 
 ## 7. Login med Apple
 
-**Appen kan udgives uden Apple.** Knappen vises kun i et miljø, hvor Apple er slået til i koden. E-mail og Google virker uden. Gå kun i gang, når I vil betale for det.
+**På pause siden 30. december 2026,** se [opgaven](https://github.com/larsbaunwall/laesel/issues/34). Apple kræver [en app i App Store](https://developer.apple.com/sign-in-with-apple/usage-guidelines-for-websites-and-other-platforms/), som [selv bruger Log ind med Apple](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple), før et website må bruge det. Læsel er kun et website. Nogle udviklere fortæller, at det virker med et App ID alene, men det er imod Apples regler og **ikke bekræftet**. Betal derfor ikke for et medlemskab kun for loginets skyld.
+
+**Appen kan udgives uden Apple.** Knappen vises kun i et miljø, hvor Apple er slået til i koden, og den er slået fra i QA og produktion. E-mail og Google virker uden. Resten af afsnittet gælder, når kravet er opfyldt.
 
 **Prisen** er [99 dollar om året](https://developer.apple.com/help/account/membership/program-enrollment/) for Apple Developer Program. Beløbet i kroner vises ved tilmeldingen. En gratis udviklerkonto er ikke nok: [Firebase kræver medlemskabet](https://firebase.google.com/docs/auth/web/apple).
 
 ### Hvem skal eje medlemskabet?
 
-**Jannie, fra første dag.** Tilmeld dig ikke som Lars for at flytte det senere:
+**Den, der ejer appen i App Store, og som skal eje Læsel på langt sigt.** Vælg rigtigt, før den første bruger logger ind med Apple, for det er svært at gøre om:
 
-- Apple kan kun flytte en app, der [har været i App Store](https://developer.apple.com/help/app-store-connect/transfer-an-app/app-transfer-criteria/). Læsel er en webapp, så den vej er lukket.
+- Apple kan kun flytte en app, der [har været i App Store](https://developer.apple.com/help/app-store-connect/transfer-an-app/app-transfer-criteria/). Om et website kan følge med, er **ikke bekræftet**.
 - Et personligt medlemskab [skifter kun ejer med Apples hjælp og i få tilfælde](https://developer.apple.com/help/account/membership/updating-your-account-information/).
 - Apple giver hver bruger [et nummer og en skjult adresse, der hører til ejerens medlemskab](https://developer.apple.com/documentation/signinwithapple/transferring-your-apps-and-users-to-another-team). Skifter ejeren, ligner alle, der bruger Apple, nye brugere med en tom reol.
 
-Et personligt medlemskab er nok. Det kræver Jannies rigtige navn, eget betalingskort og en Apple-konto med totrinslogin. Kun ejeren har adgang til siderne nedenfor, så sid sammen ved Jannies Mac.
+Et personligt medlemskab kræver ejerens rigtige navn, eget betalingskort og en Apple-konto med totrinslogin, og kun ejeren har adgang til siderne nedenfor. I et firmas medlemskab kan [en administrator](https://developer.apple.com/help/account/capabilities/about-sign-in-with-apple/) også gøre det.
 
 ### Sådan gør I
 
 Lav trin 2-7 to gange, én gang for QA og én gang for produktion. Så kan en nøgle skiftes ét sted uden at røre det andet. Alt hos Apple ligger under [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources).
 
-1. **Jannie melder sig ind** hos [Apple](https://developer.apple.com/programs/enroll/) som **Individual**, og slår **Auto-renew** til under **Membership details**, hvis det kan vælges.
+1. **Find medlemskabet frem,** eller lad ejeren [melde sig ind](https://developer.apple.com/programs/enroll/), og slå **Auto-renew** til under **Membership details**, hvis det kan vælges.
    - Det virkede, når **Membership details** viser et **Team ID** på 10 tegn. Skriv det ned.
 2. **Lav et App ID:** **Identifiers → + → App IDs**, type **App**. Skriv en beskrivelse, vælg **Explicit**, og giv det et navn som `<omvendt-domæne>.laesel.qa`. Sæt hak ved **Sign in with Apple**. ([Apple](https://developer.apple.com/help/account/identifiers/register-an-app-id/))
-   - Der kommer ingen app i App Store. Apple kræver bare, at en webside hører til et App ID.
+   - Er der allerede en app til Læsel, så brug dens App ID til produktion.
 3. **Lav et Services ID:** **Identifiers → + → Services IDs**, for eksempel `<omvendt-domæne>.laesel.qa.web`. Skriv `Læsel` som beskrivelse. ([Apple](https://developer.apple.com/help/account/identifiers/register-a-services-id/))
 4. **Forbind det med adressen:** Åbn dit Services ID, sæt hak ved **Sign in with Apple**, klik **Configure**, og vælg App ID'et fra trin 2. ([Apple](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web/))
 
@@ -341,7 +343,7 @@ Lav trin 2-7 to gange, én gang for QA og én gang for produktion. Så kan en n�
 | Hvad | Hvornår | Så sker der |
 |---|---|---|
 | Medlemskabet | Hvert år. Det kan [fornyes fra 30 dage før](https://developer.apple.com/help/account/membership/renewal/) | I mister adgangen til siderne ovenfor. Om login holder op med at virke, er **ikke bekræftet**, så regn med det |
-| Apples vilkår | Når Apple ændrer dem | Jannie får besked og skal sige ja for at beholde [adgangen til siderne](https://developer.apple.com/help/account/access/roles/) |
+| Apples vilkår | Når Apple ændrer dem | Ejeren får besked og skal sige ja for at beholde [adgangen til siderne](https://developer.apple.com/help/account/access/roles/) |
 | Nøglen | Apple skriver ingen udløbsdato (**ikke bekræftet**) | Er den sluppet ud, så lav først en ny, sæt den i Firebase, og [tilbagekald derefter den gamle](https://developer.apple.com/help/account/capabilities/create-a-sign-in-with-apple-private-key/). Der kan højst være to pr. App ID |
 
 Skriv datoen for medlemskabet i kalenderen. Vil I holde op med Apple, så husk, at de, der kun har Apple, ikke kan komme ind bagefter. De skal have en anden vej ind, før det slås fra.

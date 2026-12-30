@@ -27,8 +27,8 @@ De valg, der er svære at se i koden, med grunden og det, der kunne ændre dem. 
 ## Login
 
 - **Tre måder at logge ind på: e-mail med adgangskode, Google og Apple** (Lars, 30. december 2026). Aldrig anonymt: en reol uden login kan ikke hentes frem igen på en anden enhed.
-- **En måde, der ikke er slået til i et miljø, vises ikke.** Apple kræver et betalt medlemskab, så appen kan udgives uden.
-- **Jannie skal eje medlemskabet hos Apple.** Det kan i praksis ikke flyttes, og brugerne ville miste vejen til deres reol. Se [opsaetning.md](opsaetning.md#7-login-med-apple).
+- **En måde, der ikke er slået til i et miljø, vises ikke.** Appen kan udgives uden Google og Apple.
+- **Login med Apple er på pause** (Lars, 30. december 2026). Apple kræver en app i App Store, før et website må bruge det, og Læsel har ingen. Koden er bygget og slået fra. Tag det op igen, hvis der kommer en app, se [opgaven](https://github.com/larsbaunwall/laesel/issues/34) og [opsaetning.md](opsaetning.md#7-login-med-apple).
 
 ## Teknik
 

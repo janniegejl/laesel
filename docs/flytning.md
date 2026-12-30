@@ -32,20 +32,10 @@ Efter trin 3 er det kun Jannie, der kan se og ændre repoets indstillinger. Lars
 | GitHub Pages | Adressen sendes ikke videre. Læsel bruger det ikke | Intet |
 | Adgang for samarbejdspartnere | Lars bliver automatisk samarbejdspartner | Se efter |
 | `gh`-nøgler på Mac'erne | En nøgle til ét repo hører til en ejer | Jannie laver sin egen, trin 7 |
-| Login med Apple | Hører til medlemskabet hos Apple og ikke til GitHub | Intet, hvis Jannie ejer medlemskabet. Ellers se [nedenfor](#hvis-lars-ejer-medlemskabet-hos-apple) |
+| Login med Apple | Hører til medlemskabet hos Apple og ikke til GitHub | Intet. Det er [på pause](opsaetning.md#7-login-med-apple) |
 | Googles adgang | Afvises, fordi betingelsen har ejerens navn | Sættes op bagefter, se [opsaetning.md](opsaetning.md#4-googles-adgang-til-github) |
 
 Kilde, hvor intet andet står: [Transferring a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository).
-
-### Hvis Lars ejer medlemskabet hos Apple
-
-Det bør ikke ske, se [opsaetning.md](opsaetning.md#hvem-skal-eje-medlemskabet). Er det sket, kan det ikke flyttes med, og dette skal gøres igen:
-
-1. **Jannie melder sig ind,** og I laver App ID, Services ID, nøgle og afsenderadresse forfra i hendes medlemskab. Det er trin 1-7 i [opsaetning.md](opsaetning.md#sådan-gør-i).
-2. **Skift de fire felter i Firebase,** først i QA og så i produktion: Services ID, Team ID, Key ID og nøglen. `src/data/firebaseConfig.ts` ændres ikke, når Firebase-projektet er det samme.
-3. **Tilbagekald Lars' nøgle,** når det nye er prøvet.
-
-Gør det, før andre har logget ind med Apple. Apple giver hver bruger et nyt nummer hos den nye ejer og en ny skjult adresse, så de kommer ind på en tom reol. Deres bøger ligger der stadig, men uden en vej ind.
 
 ## 1. Gør klar
 

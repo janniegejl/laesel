@@ -24,7 +24,7 @@ Siden gælder for alvor, når Lars har sat GitHub, QA og produktion op.
 | Claude | Dit abonnement. Det har en grænse for, hvor meget du kan bruge i nogle timer og på en uge. Så må du vente |
 | GitHub | Gratis for et offentligt projekt |
 | Firebase, hvor login, bøger og app ligger | Begynder på en gratis plan med grænser. Før andre lukkes ind, skiftes der til en plan, hvor man betaler for brug |
-| Login med Apple | Kræver et betalt medlemskab hos Apple. Lars og du beslutter, om det er det værd |
+| Login med Apple | På pause. Apple kræver, at Læsel først har en app i App Store |
 | Eget domæne | Valgfrit |
 
 En budgetalarm hos Google sender en mail. **Den stopper ikke forbruget.** Kommer der en, så ring til Lars samme dag.
