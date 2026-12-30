@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import {
   changesToSave,
+  chooseStatus,
   customGenreOf,
   customGenreValue,
+  draftToKeep,
   findProblems,
-  followBook,
   isDraftDirty,
   newDraft,
+  switchYear,
+  writeDate,
   type BookDraft,
   type FormField,
   type FormProblems,
 } from '../../logic/bookForm'
 import { coverLook } from '../../logic/covers'
+import { isOnlyYear, type DateField } from '../../logic/dates'
 import type { StoredBook } from '../../logic/types'
 import { bookForm as texts, genreNames } from '../../texts/bookForm'
 import { bookshelf } from '../../texts/bookshelf'
@@ -48,39 +52,31 @@ const emit = defineEmits<{
   cancel: [isDirty: boolean, draft: BookDraft]
 }>()
 
-// Kept if the book disappears on another device: this must not become the form for a new book.
+// The form stays as it was opened. This is only for knowing what is stored when she saves, and it is kept if the
+// book disappears on another device: this must not become the form for a new book.
 const stored = shallowRef(props.book)
-const start = props.draft ?? newDraft(props.book, props.today)
-const values = ref({ ...start.values })
-const before = shallowRef(start.before)
-const currentDraft = (): BookDraft => ({ values: { ...values.value }, before: before.value })
-
-// What she has written stays, and the other fields follow a change from another device.
 watch(
   () => props.book,
   (book) => {
-    if (!book) return
-    stored.value = book
-    const followed = followBook(currentDraft(), book)
-    values.value = followed.values
-    before.value = followed.before
+    if (book && book.id === stored.value?.id) stored.value = book
   },
-  { immediate: true },
 )
+const draft = ref(props.draft ?? newDraft(props.book, props.today))
+draft.value.values = { ...draft.value.values }
+const values = computed(() => draft.value.values)
 
 const form = useTemplateRef<HTMLFormElement>('form')
 const inputOf = (field: FormField) => form.value?.elements.namedItem(field) as HTMLInputElement | null
 
 /** Dates that are only half written. The browser gives them as empty, so they would be deleted without a word. */
-const DATES = ['started', 'finished'] as const
-const unfinished = ref<FormField[]>([])
+const unfinished = ref<DateField[]>([])
+const isHalf = (field: DateField) => inputOf(field)?.validity.badInput ?? false
 function lookAtDates() {
-  unfinished.value = DATES.filter((field) => inputOf(field)?.validity.badInput)
+  unfinished.value = (['started', 'finished'] as const).filter(isHalf)
 }
 
-const formToCheck = computed(() => ({ values: values.value, book: stored.value, today: props.today }))
 const problems = computed<FormProblems>(() => ({
-  ...findProblems(formToCheck.value),
+  ...findProblems(draft.value, props.today),
   ...(values.value.status !== 'want' &&
     Object.fromEntries(unfinished.value.map((field) => [field, { kind: 'unfinished-date' }]))),
 }))
@@ -106,7 +102,7 @@ async function submit() {
   lookAtDates()
   const wrong = Object.keys(problems.value) as FormField[]
   if (wrong.length === 0) {
-    emit('save', changesToSave(formToCheck.value))
+    emit('save', changesToSave(draft.value, stored.value))
     return
   }
   checked.value = new Set(Object.keys(values.value) as FormField[])
@@ -120,54 +116,29 @@ async function submit() {
   first.scrollIntoView({ block: 'center' })
 }
 
-/** The dates that came with a status and not from her, so they go away with it again. */
-const filledIn = new Set<(typeof DATES)[number]>()
-function fillIn(field: (typeof DATES)[number]) {
-  values.value[field] = props.today
-  filledIn.add(field)
-}
-function writeDate(field: (typeof DATES)[number]) {
-  filledIn.delete(field)
+function write(field: DateField, value: string) {
+  draft.value = writeDate(draft.value, field, value, isHalf(field))
   lookAtDates()
 }
-/** Her own dates are not cleared here for a book that is only wished for, so she can change her mind until she saves. */
-function dateNewStatus() {
+function choose(status: string) {
   lookAtDates()
-  filledIn.forEach((field) => (values.value[field] = ''))
-  filledIn.clear()
-  const { status, started, knowsOnlyYear } = values.value
-  if (status === stored.value?.status) return
-  const isEmpty = (field: (typeof DATES)[number]) => !values.value[field] && !unfinished.value.includes(field)
-  // The field looks empty when only the year is known, and that year must stay.
-  const hasHiddenYear = stored.value?.started && started === before.value.started
-  if (status === 'reading' && isEmpty('started') && !hasHiddenYear) fillIn('started')
-  if (status === 'read' && isEmpty('finished') && !knowsOnlyYear) fillIn('finished')
+  const when = { today: props.today, unfinished: unfinished.value }
+  draft.value = chooseStatus(draft.value, status as StoredBook['status'], when)
 }
-
-async function switchYear() {
-  const { knowsOnlyYear, finished, started } = values.value
-  values.value.knowsOnlyYear = !knowsOnlyYear
-  // The year of a date is known, but not the date of a year.
-  values.value.finished = knowsOnlyYear ? '' : finished.slice(0, 4)
-  // Someone who only knows the year did not begin a new book today.
-  if (!knowsOnlyYear && !stored.value && started === props.today) values.value.started = ''
+async function changeYear() {
+  draft.value = switchYear(draft.value)
   checked.value.delete('finished')
-  filledIn.delete('finished')
   await nextTick()
   lookAtDates()
   inputOf('finished')?.focus()
 }
+const startedId = useId()
+const startedYear = computed(() => (isOnlyYear(values.value.started) ? values.value.started : ''))
 
 const cancel = () => {
   lookAtDates()
-  const now = currentDraft()
-  // What stands in a half written date cannot be read, so the draft has the date from before instead of an empty one.
-  if (unfinished.value.includes('started')) now.values.started = now.before.started
-  if (unfinished.value.includes('finished')) {
-    now.values.finished = now.before.finished
-    now.values.knowsOnlyYear = now.before.knowsOnlyYear
-  }
-  emit('cancel', isDraftDirty(now) || unfinished.value.length > 0, now)
+  const kept = draftToKeep(draft.value, unfinished.value)
+  emit('cancel', isDraftDirty(kept) || unfinished.value.length > 0, kept)
 }
 defineExpose({ cancel })
 
@@ -255,7 +226,7 @@ const look = computed(() => coverLook(preview.value))
       :motif-color="look.motifColor"
     />
 
-    <SelectField v-model="values.status" :label="texts.status" :options="statuses" @change="dateNewStatus" />
+    <SelectField :model-value="values.status" :label="texts.status" :options="statuses" @update:model-value="choose" />
     <StarRating v-model="values.rating" :label="texts.rating" />
     <div class="options">
       <OptionToggle v-model="values.isFavorite" :label="texts.favorite">
@@ -296,18 +267,22 @@ const look = computed(() => coverLook(preview.value))
     <!-- Hidden and not taken away, so a half written date is still known when it is shown again. -->
     <div v-show="values.status !== 'want'" class="dates">
       <div class="two">
+        <div>
+          <TextField
+            :model-value="startedYear ? '' : values.started"
+            name="started"
+            type="date"
+            max="9999-12-31"
+            :label="texts.started"
+            :error="errorOf('started')"
+            :aria-describedby="startedYear ? startedId : undefined"
+            @update:model-value="write('started', $event)"
+            @blur="checkDates"
+          />
+          <p v-if="startedYear" :id="startedId" class="year">{{ texts.startedIn(startedYear) }}</p>
+        </div>
         <TextField
-          v-model="values.started"
-          name="started"
-          type="date"
-          max="9999-12-31"
-          :label="texts.started"
-          :error="errorOf('started')"
-          @input="writeDate('started')"
-          @blur="checkDates"
-        />
-        <TextField
-          v-model="values.finished"
+          :model-value="values.finished"
           name="finished"
           :type="values.knowsOnlyYear ? 'text' : 'date'"
           :max="values.knowsOnlyYear ? undefined : '9999-12-31'"
@@ -316,11 +291,11 @@ const look = computed(() => coverLook(preview.value))
           autocomplete="off"
           :label="texts.finished"
           :error="errorOf('finished')"
-          @input="writeDate('finished')"
+          @update:model-value="write('finished', $event)"
           @blur="checkDates"
         />
       </div>
-      <button type="button" class="switch" @click="switchYear">
+      <button type="button" class="switch" @click="changeYear">
         {{ values.knowsOnlyYear ? texts.wholeDate : texts.onlyYear }}
       </button>
     </div>
@@ -390,6 +365,12 @@ const look = computed(() => coverLook(preview.value))
 .dates {
   display: grid;
   gap: var(--space-14);
+}
+
+.year {
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font: var(--text-small);
 }
 
 .look {

@@ -166,23 +166,38 @@ const storedBook = ref<StoredBook>({
   isFavorite: true,
   pages: 320,
   currentPage: 120,
-  started: '2026-03-01',
+  // Only the year, which the date field cannot show itself.
+  started: '2026',
   review: texts.bookForm.review,
 })
-/** The form in the dialog, used as a page does it. */
-const openForm = ref<{ book?: StoredBook; draft?: BookDraft }>()
+/**
+ * The form in the dialog, used as a page does it. The key is new for each opening, so one form never gets the book of
+ * another. The book is found by its id each time, so it is as it is stored now.
+ */
+interface OpenForm {
+  key: number
+  bookId: string | undefined
+  draft?: BookDraft
+}
+const openForm = ref<OpenForm>()
 const formInDialog = useTemplateRef('formInDialog')
+let lastKey = 0
+function showForm(bookId?: string, draft?: BookDraft) {
+  // Fortryd can be pressed while another form is open. That one is left first, so what is written there is kept too.
+  formInDialog.value?.cancel()
+  lastKey += 1
+  openForm.value = { key: lastKey, bookId, ...(draft && { draft }) }
+}
 function saveForm(changes: Partial<StoredBook>) {
-  if (openForm.value?.book) storedBook.value = { ...storedBook.value, ...changes }
-  const message = openForm.value?.book ? bookForm.messages.updated : bookForm.messages.added(changes.title ?? '')
+  const isEdit = openForm.value?.bookId !== undefined
+  if (isEdit) storedBook.value = { ...storedBook.value, ...changes }
   openForm.value = undefined
-  toast.show(message)
+  toast.show(isEdit ? bookForm.messages.updated : bookForm.messages.added(changes.title ?? ''))
 }
 function leaveForm(isDirty: boolean, draft: BookDraft) {
-  const book = openForm.value?.book
+  const bookId = openForm.value?.bookId
   openForm.value = undefined
-  if (isDirty)
-    toast.show(bookForm.messages.unsaved, { undo: () => (openForm.value = { ...(book && { book }), draft }) })
+  if (isDirty) toast.show(bookForm.messages.unsaved, { undo: () => showForm(bookId, draft) })
 }
 </script>
 
@@ -486,8 +501,8 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
           <h3>{{ texts.bookForm.name }}</h3>
           <p>{{ texts.bookForm.about }}</p>
           <div class="row">
-            <AppButton variant="ghost" @click="openForm = {}">{{ bookForm.add }}</AppButton>
-            <AppButton variant="ghost" @click="openForm = { book: storedBook }">{{ bookForm.edit }}</AppButton>
+            <AppButton variant="ghost" @click="showForm()">{{ bookForm.add }}</AppButton>
+            <AppButton variant="ghost" @click="showForm(storedBook.id)">{{ bookForm.edit }}</AppButton>
           </div>
           <div class="forms">
             <BookForm :today="TODAY" :dog-ear-count="0" />
@@ -544,14 +559,20 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
       @confirm="remove"
       @cancel="isAsking = false"
     />
-    <AppDialog v-if="openForm" :title="openForm.book ? bookForm.edit : bookForm.add" @close="formInDialog?.cancel()">
+    <AppDialog
+      v-if="openForm"
+      :key="openForm.key"
+      :title="openForm.bookId ? bookForm.edit : bookForm.add"
+      @close="formInDialog?.cancel()"
+    >
       <template #actions>
         <AppButton variant="primary" type="submit" form="book-form">{{ bookForm.save }}</AppButton>
       </template>
       <BookForm
         id="book-form"
         ref="formInDialog"
-        v-bind="openForm"
+        :book="openForm.bookId ? storedBook : undefined"
+        :draft="openForm.draft"
         :today="TODAY"
         :dog-ear-count="2"
         @save="saveForm"

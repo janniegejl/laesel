@@ -77,21 +77,23 @@ describe('dates', () => {
   })
 
   it.each([
-    ['', '2025-01-01', 'read', 'ok'],
-    ['2025-02-01', '2025-01-31', 'read', 'finished-before-started'],
-    ['2025-02-01', '2025', 'read', 'ok'],
-    ['2025-02-01', '2024', 'read', 'finished-before-started'],
-    ['', '25', 'read', 'invalid-year'],
-    ['', '2027', 'read', 'invalid-year'],
-    ['2026-07-01', '', 'read', 'finished-before-started'],
-    ['2026-07-01', '', 'reading', 'ok'],
-    ['2026-07-01', '2020', 'want', 'ok'],
-  ] as const)('judges started "%s", finished "%s" for %s as %s', (started, finished, status, expected) => {
-    expect(validateDates({ started, finished, status, today: '2026-06-01' })).toBe(expected)
-  })
-
-  it('does not fill in today for a book that was already read', () => {
-    const dates = { started: '2026-07-01', finished: '', status: 'read', today: '2026-06-01' } as const
-    expect(validateDates({ ...dates, wasRead: true })).toBe('ok')
+    ['', '2025-01-01', 'read', {}],
+    ['2025-02-01', '2025-01-31', 'read', { finished: 'finished-before-started' }],
+    ['2025-02-01', '2025', 'read', {}],
+    ['2025-02-01', '2024', 'read', { finished: 'finished-before-started' }],
+    ['2025', '2025-01-01', 'read', {}],
+    ['2025', '2024-12-31', 'read', { finished: 'finished-before-started' }],
+    ['2025', '2024', 'read', { finished: 'finished-before-started' }],
+    ['', '25', 'read', { finished: 'invalid-year' }],
+    ['', '2027', 'read', { finished: 'invalid-year' }],
+    ['', '0025-01-01', 'read', { finished: 'invalid-year' }],
+    ['0999-12-31', '1000-01-01', 'read', { started: 'invalid-year' }],
+    ['0025-01-01', '0025-01-01', 'want', {}],
+    // Nothing is assumed about a date that is missing, also when the book has been read.
+    ['2026-07-01', '', 'read', {}],
+    ['2026-07-01', '', 'reading', {}],
+    ['2026-07-01', '2020', 'want', {}],
+  ] as const)('judges started "%s", finished "%s" for %s as %o', (started, finished, status, expected) => {
+    expect(validateDates({ started, finished, status, today: '2026-06-01' })).toEqual(expected)
   })
 })

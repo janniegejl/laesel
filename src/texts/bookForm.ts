@@ -73,6 +73,8 @@ export const bookForm = {
   genre: 'Genre',
   chooseGenre: 'Vælg genre',
   started: 'Startet',
+  /** Beside the date, which cannot show a year alone. */
+  startedIn: (year: string) => `Startet i ${year}`,
   finished: 'Færdig',
   yearExample: 'fx 2025',
   onlyYear: 'Jeg kender kun årstallet',

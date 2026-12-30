@@ -1,6 +1,7 @@
 // What stands in the fields of the book form, what is wrong with it, and what it changes in the stored book.
-// The rule behind all of it: a field she has not touched is never sent, never corrected and never complained about.
-import { validateDates, type DateProblem } from './dates'
+// The form is a picture of the book from when it was opened. Two rules are behind all of it: a field she has not
+// touched is never sent, never corrected and never complained about, and what the form shows is what is saved.
+import { isOnlyYear, isWholeDate, validateDates, type DateField, type DateProblem } from './dates'
 import { LIMITS } from './limits'
 import type { StoredBook } from './types'
 
@@ -23,6 +24,7 @@ export interface FormValues {
   currentPage: string
   /** One of our genres, or customGenreValue of the user's own words. */
   genre: string
+  /** Can be only a year from the old app. A date field cannot show that, so the form tells it beside the field. */
   started: string
   finished: string
   /** `finished` is only a year. */
@@ -32,11 +34,21 @@ export interface FormValues {
 }
 export type FormField = keyof FormValues
 
+type Dates = Pick<FormValues, DateField>
+
 /** What has been written without being saved. Keep it to open the form again as it was. */
 export interface BookDraft {
   values: FormValues
-  /** What stood in the form before she wrote, so it is known which fields she has touched. */
+  /** What the form opened with. A field is touched when it is different from this. */
   before: FormValues
+  /** Not for a book that is stored, also when that book has been deleted since. */
+  isNew: boolean
+  /** The dates that came with a status and not from her, so they go away with it again. */
+  filledIn: readonly DateField[]
+  /** The browser gives a half written date as empty. This is what stood there before. */
+  lastWhole: Dates
+  /** What was taken out of the fields by switching between date and year, to bring it back when she switches again. */
+  switchedAway: Dates
 }
 
 export type FormProblem =
@@ -52,7 +64,6 @@ export const customGenreOf = (value: string) => (value.startsWith(CUSTOM) ? valu
 
 /** The old app saved 0 for a number that was not filled in, and showed it as empty. */
 const numberText = (value: number | undefined) => (value ? String(value) : '')
-const isWholeDate = (value: string) => value.length > 4
 
 /** What stands in the form for a stored book, or an empty form. */
 export function toFormValues(book?: StoredBook): FormValues {
@@ -72,10 +83,9 @@ export function toFormValues(book?: StoredBook): FormValues {
     pages: numberText(book?.pages),
     currentPage: numberText(book?.currentPage),
     genre: genre === 'other' ? customGenreValue(customGenre) : genre,
-    // A date field cannot show a year alone. It counts as untouched, so the year is kept.
-    started: isWholeDate(started) ? started : '',
+    started,
     finished,
-    knowsOnlyYear: finished !== '' && !isWholeDate(finished),
+    knowsOnlyYear: isOnlyYear(finished),
     summary: book?.summary ?? '',
     review: book?.review ?? '',
   }
@@ -83,30 +93,93 @@ export function toFormValues(book?: StoredBook): FormValues {
 
 export function newDraft(book: StoredBook | undefined, today: string): BookDraft {
   const before = { ...toFormValues(book), ...(!book && { started: today }) }
-  return { values: { ...before }, before }
+  const { started, finished } = before
+  const nothing = { started: '', finished: '' }
+  return {
+    values: { ...before },
+    before,
+    isNew: !book,
+    filledIn: [],
+    lastWhole: { started, finished },
+    switchedAway: nothing,
+  }
 }
 
-export const isDraftDirty = ({ values, before }: BookDraft) =>
-  (Object.keys(before) as FormField[]).some((field) => values[field] !== before[field])
+const isTouched = ({ values, before }: BookDraft, field: FormField) => values[field] !== before[field]
 
-/** After a change on another device: fields she has not touched follow it, and what she has written stays. */
-export function followBook({ values, before }: BookDraft, book: StoredBook): BookDraft {
-  const isTouched = (field: FormField) => values[field] !== before[field]
-  // These two are one field in the form.
-  const isFinishTouched = isTouched('finished') || isTouched('knowsOnlyYear')
-  const mayFollow = (field: FormField) =>
-    field === 'finished' || field === 'knowsOnlyYear' ? !isFinishTouched : !isTouched(field)
-  const news = Object.fromEntries(
-    Object.entries(toFormValues(book)).filter(([field]) => mayFollow(field as FormField)),
-  ) as Partial<FormValues>
-  return { values: { ...values, ...news }, before: { ...before, ...news } }
+export const isDraftDirty = (draft: BookDraft) =>
+  (Object.keys(draft.before) as FormField[]).some((field) => isTouched(draft, field))
+
+const setDate = (draft: BookDraft, field: DateField, value: string): BookDraft => ({
+  ...draft,
+  values: { ...draft.values, [field]: value },
+  lastWhole: { ...draft.lastWhole, [field]: value },
+  switchedAway: { ...draft.switchedAway, [field]: '' },
+})
+
+/** She has written in a date field. `isHalf` when the browser gives it as empty because it is not finished. */
+export function writeDate(draft: BookDraft, field: DateField, value: string, isHalf: boolean): BookDraft {
+  // The field was empty already, so she has not removed the year that stands beside it.
+  if (field === 'started' && !value && isOnlyYear(draft.values.started)) return draft
+  if (isHalf) return { ...draft, values: { ...draft.values, [field]: value } }
+  const written = { ...setDate(draft, field, value), filledIn: draft.filledIn.filter((name) => name !== field) }
+  // While she types a year, the date it was taken from can still come back.
+  const isYear = field === 'finished' && draft.values.knowsOnlyYear
+  return isYear ? { ...written, switchedAway: draft.switchedAway } : written
 }
 
-/** The form against the book as it is stored now. Without a book it is a new one. */
-export interface FormToCheck {
-  values: FormValues
-  book: StoredBook | undefined
-  today: string
+/**
+ * Fills in today where the new status needs a date, and takes away what an earlier choice filled in. Her own dates
+ * are not cleared for a book that is only wished for, so she can change her mind until she saves.
+ */
+export function chooseStatus(
+  draft: BookDraft,
+  status: StoredBook['status'],
+  { today, unfinished }: { today: string; unfinished: readonly DateField[] },
+): BookDraft {
+  const cleared = draft.filledIn.reduce((next, field) => setDate(next, field, ''), draft)
+  const knowsOnlyYear = draft.values.knowsOnlyYear && !draft.filledIn.includes('finished')
+  const next = { ...cleared, values: { ...cleared.values, status, knowsOnlyYear }, filledIn: [] }
+  if (!draft.isNew && status === draft.before.status) return next
+  const fillIn = (field: DateField): BookDraft =>
+    next.values[field] || unfinished.includes(field) ? next : { ...setDate(next, field, today), filledIn: [field] }
+  if (status === 'reading') return fillIn('started')
+  return status === 'read' && !knowsOnlyYear ? fillIn('finished') : next
+}
+
+/** From the finish date to only its year, or back again. */
+export function switchYear(draft: BookDraft): BookDraft {
+  const { values, before, lastWhole, switchedAway, isNew } = draft
+  const knowsOnlyYear = !values.knowsOnlyYear
+  const year = lastWhole.finished.trim().slice(0, 4)
+  // A year has no date, unless she wrote a whole one there, or it is the year of the date that stood here before.
+  const isItsDate = (value: string) => isWholeDate(value) && value.startsWith(year)
+  const date = (year && [lastWhole.finished.trim(), switchedAway.finished].find(isItsDate)) || ''
+  const finished = knowsOnlyYear ? year || switchedAway.finished : date
+  // Someone who only knows the year did not begin a new book today.
+  const losesStart = knowsOnlyYear && isNew && values.started === before.started
+  const next = setDate({ ...draft, values: { ...values, knowsOnlyYear } }, 'finished', finished)
+  const started = losesStart ? '' : values.started || switchedAway.started
+  return {
+    ...(started === values.started ? next : setDate(next, 'started', started)),
+    switchedAway: { started: losesStart ? values.started : '', finished: lastWhole.finished },
+  }
+}
+
+/** To keep when she leaves the form. What is only half written cannot be read, so it is as it was before that. */
+export function draftToKeep(draft: BookDraft, unfinished: readonly DateField[]): BookDraft {
+  const { values, lastWhole, switchedAway } = draft
+  // She had begun to write the date of a year.
+  const hadYear = !values.knowsOnlyYear && !lastWhole.finished && switchedAway.finished
+  const kept = unfinished.includes('finished') && hadYear ? switchYear(draft) : draft
+  return { ...kept, values: { ...kept.values, ...kept.lastWhole } }
+}
+
+/** Status and dates are one thing to her. The dates do not count for a book that was a wish and still is. */
+function isReadingTouched(draft: BookDraft): boolean {
+  if (draft.isNew) return true
+  if (draft.values.status === 'want' && !isTouched(draft, 'status')) return false
+  return (['status', 'started', 'finished', 'knowsOnlyYear'] as const).some((field) => isTouched(draft, field))
 }
 
 const TEXT_LIMITS = {
@@ -130,51 +203,35 @@ function pageProblem(value: string): FormProblem | undefined {
   return Number(typed) > LIMITS.pages ? { kind: 'too-high', limit: LIMITS.pages } : undefined
 }
 
-function dateProblem({ values, book, today }: FormToCheck): FormProblem | undefined {
-  const { status, started, finished, knowsOnlyYear } = values
-  if (status === 'want') return undefined
-  if (knowsOnlyYear && !finished.trim()) return { kind: 'invalid-year' }
-  const stored = toFormValues(book)
-  const isTouched = !book || (['status', 'started', 'finished'] as const).some((name) => values[name] !== stored[name])
-  if (!isTouched) return undefined
-  const wasRead = book?.status === 'read'
-  const kind = validateDates({ started, finished: finished.trim(), status, today, wasRead })
-  return kind === 'ok' ? undefined : { kind }
+function dateProblems(draft: BookDraft, today: string): FormProblems {
+  const { status, started, finished, knowsOnlyYear } = draft.values
+  if (status === 'want' || !isReadingTouched(draft)) return {}
+  const found = validateDates({ started, finished: finished.trim(), status, today })
+  if (knowsOnlyYear && !finished.trim()) found.finished = 'invalid-year'
+  const isHers = ([field, kind]: [string, DateProblem]) =>
+    kind !== 'invalid-year' || isTouched(draft, field as DateField) || (field === 'finished' && !finished.trim())
+  return Object.fromEntries(
+    Object.entries(found)
+      .filter(isHers)
+      .map(([field, kind]) => [field, { kind }]),
+  )
 }
 
 /** What keeps the form from being saved. Only in what she has touched, except that a title is always needed. */
-export function findProblems(form: FormToCheck): FormProblems {
-  const { values, book } = form
-  const stored = toFormValues(book)
-  const problems: FormProblems = {}
+export function findProblems(draft: BookDraft, today: string): FormProblems {
+  const { values } = draft
+  const problems: FormProblems = dateProblems(draft, today)
   const add = (field: FormField, problem: FormProblem | undefined) => {
-    if (problem) problems[field] = problem
+    if (problem && isTouched(draft, field)) problems[field] = problem
   }
-  for (const field of TEXT_FIELDS) {
-    if (values[field] !== stored[field]) add(field, textProblem(values[field], TEXT_LIMITS[field]))
-  }
-  if (!values.title.trim()) add('title', { kind: 'missing-title' })
-  for (const field of ['pages', 'currentPage'] as const) {
-    if (values[field] !== stored[field]) add(field, pageProblem(values[field]))
-  }
-  add('finished', dateProblem(form))
+  for (const field of TEXT_FIELDS) add(field, textProblem(values[field], TEXT_LIMITS[field]))
+  for (const field of ['pages', 'currentPage'] as const) add(field, pageProblem(values[field]))
+  if (!values.title.trim()) problems.title = { kind: 'missing-title' }
   return problems
 }
 
 const textOf = (value: string) => value.trim() || undefined
 const numberOf = (value: string) => (value.trim() ? Number(value) : undefined)
-
-function datesToSave({ values, book, today }: FormToCheck): Pick<StoredBook, 'started' | 'finished'> {
-  const stored = toFormValues(book)
-  const isNewStatus = !book || values.status !== book.status
-  if (values.status === 'want') return isNewStatus ? {} : { started: book.started, finished: book.finished }
-  // A book that has just been read gets a date. One that was read before may be without.
-  const finished = textOf(values.finished) ?? (isNewStatus && values.status === 'read' ? today : undefined)
-  return {
-    started: values.started === stored.started ? book?.started : textOf(values.started),
-    finished: values.finished === stored.finished && !isNewStatus ? book.finished : finished,
-  }
-}
 
 function genreToSave(value: string): Pick<StoredBook, 'genre' | 'customGenre'> {
   const customGenre = customGenreOf(value)
@@ -182,35 +239,47 @@ function genreToSave(value: string): Pick<StoredBook, 'genre' | 'customGenre'> {
   return { genre: (value || undefined) as StoredBook['genre'], customGenre: undefined }
 }
 
+/** As the form shows them. Only a date that it filled in itself gives way to one stored on another device meanwhile. */
+function readingToSave(
+  { values, before, filledIn }: BookDraft,
+  book: StoredBook | undefined,
+): Pick<StoredBook, 'status' | 'started' | 'finished'> {
+  const { status } = values
+  if (status === 'want') return { status, started: undefined, finished: undefined }
+  const dateOf = (field: DateField) => {
+    const stored = book?.[field]
+    const givesWay = filledIn.includes(field) && stored && stored !== before[field]
+    return givesWay ? stored : textOf(values[field])
+  }
+  return { status, started: dateOf('started'), finished: dateOf('finished') }
+}
+
 /**
- * Only the fields that become different from the stored book. One that she has emptied is undefined, which
- * removes it. Use it when findProblems finds nothing.
+ * Only what she has touched, and only where it is different from `book`, which is the book as it is stored now. One
+ * that she has emptied is undefined, which removes it. Use it when findProblems finds nothing.
  */
-export function changesToSave(form: FormToCheck): Partial<StoredBook> {
-  const { values, book } = form
-  const stored = toFormValues(book)
-  const ifTouched = <Field extends FormField & keyof StoredBook>(field: Field, value: StoredBook[Field] | undefined) =>
-    values[field] === stored[field] ? book?.[field] : value
+export function changesToSave(draft: BookDraft, book: StoredBook | undefined): Partial<StoredBook> {
+  const { values } = draft
+  const fields = {
+    title: textOf(values.title),
+    author: textOf(values.author),
+    country: textOf(values.country),
+    authorGender: values.authorGender || undefined,
+    color: textOf(values.color),
+    motif: values.motif === 'auto' ? undefined : values.motif,
+    rating: values.rating || undefined,
+    isFavorite: values.isFavorite,
+    isAudiobook: values.isAudiobook,
+    isBookClub: values.isBookClub,
+    pages: numberOf(values.pages),
+    currentPage: numberOf(values.currentPage),
+    summary: textOf(values.summary),
+    review: textOf(values.review),
+  } satisfies Partial<StoredBook>
   const wanted: Partial<StoredBook> = {
-    title: ifTouched('title', textOf(values.title)),
-    author: ifTouched('author', textOf(values.author)),
-    country: ifTouched('country', textOf(values.country)),
-    authorGender: ifTouched('authorGender', values.authorGender || undefined),
-    color: ifTouched('color', textOf(values.color)),
-    motif: ifTouched('motif', values.motif === 'auto' ? undefined : values.motif),
-    status: values.status,
-    rating: ifTouched('rating', values.rating || undefined),
-    isFavorite: ifTouched('isFavorite', values.isFavorite),
-    isAudiobook: ifTouched('isAudiobook', values.isAudiobook),
-    isBookClub: ifTouched('isBookClub', values.isBookClub),
-    pages: ifTouched('pages', numberOf(values.pages)),
-    currentPage: ifTouched('currentPage', numberOf(values.currentPage)),
-    ...(values.genre === stored.genre
-      ? { genre: book?.genre, customGenre: book?.customGenre }
-      : genreToSave(values.genre)),
-    ...{ started: undefined, finished: undefined, ...datesToSave(form) },
-    summary: ifTouched('summary', textOf(values.summary)),
-    review: ifTouched('review', textOf(values.review)),
+    ...Object.fromEntries(Object.entries(fields).filter(([field]) => isTouched(draft, field as keyof typeof fields))),
+    ...(isTouched(draft, 'genre') && genreToSave(values.genre)),
+    ...(isReadingTouched(draft) && readingToSave(draft, book)),
   }
   // Empty and missing look the same to her, so going from one to the other is no change.
   const isChanged = ([field, value]: [string, unknown]) => (value ?? '') !== (book?.[field as keyof StoredBook] ?? '')
