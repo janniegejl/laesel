@@ -67,12 +67,6 @@ async function requireNothingLeft(uid: string) {
   if (left.some((found) => !found.empty)) throw new Error('Something was added while the account was being deleted')
 }
 
-/** Another user can have signed in meanwhile, also in another tab, and stays signed in. */
-async function signOutOnly({ uid }: User) {
-  const { currentUser } = connect().auth
-  if (!currentUser || currentUser.uid === uid) await useAuth().signOut()
-}
-
 async function deleteEverything(credentials: Credentials) {
   const user = connect().auth.currentUser
   if (!user) throw new AppError('signed-out')
@@ -90,11 +84,10 @@ async function deleteEverything(credentials: Credentials) {
   } catch (error) {
     // The answer can be lost, and Firebase says the same of a sign-in that is gone and one with a new password.
     // Only signing in tells. Until then she must not add books that may have no user.
-    await signOutOnly(user)
+    // Another user can have signed in meanwhile, also in another tab, and stays signed in.
+    if (connect().auth.currentUser?.uid === user.uid) await useAuth().signOut()
     throw new AppError('sign-in-unknown', error)
   }
-  // Firebase tells of it a little later, and the library must let go of the books now.
-  await signOutOnly(user)
 }
 
 /**
