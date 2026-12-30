@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useId, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { useToast } from '../../composables/useToast'
 import { common } from '../../texts/common'
 import AppIcon from '../atoms/AppIcon.vue'
@@ -15,6 +15,16 @@ const id = useId()
 const dialog = useTemplateRef('dialog')
 const content = useTemplateRef('content')
 const toast = useToast()
+/** Read aloud on the page already, so not again here. */
+const toldId = toast.lastTold()
+watch(toast.messageId, toast.markTold, { flush: 'post', immediate: true })
+const isTold = computed(() => toast.messageId.value === toldId)
+const shownToast = computed(() => ({
+  messageId: toast.messageId.value,
+  canUndo: toast.canUndo.value,
+  onUndo: toast.undo,
+  onHold: toast.hold,
+}))
 let isTakenAway = false
 
 const close = () => dialog.value?.close()
@@ -45,13 +55,8 @@ onBeforeUnmount(() => {
     </div>
     <div ref="content" class="content"><slot /></div>
     <!-- Everything outside an open dialog lies behind it, also the message at the bottom of the page. The page empties its own meanwhile. -->
-    <AppToast
-      :message="toast.message.value"
-      :message-id="toast.messageId.value"
-      :can-undo="toast.canUndo.value"
-      @undo="toast.undo"
-      @hold="toast.hold"
-    />
+    <AppToast v-bind="shownToast" :message="isTold ? '' : toast.message.value" />
+    <AppToast v-if="isTold && toast.message.value" v-bind="shownToast" is-told :message="toast.message.value" />
   </dialog>
 </template>
 

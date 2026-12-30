@@ -30,6 +30,8 @@ interface Offer {
   draft: KeptDraft
   /** It was written in the form of a book that she has deleted, so it goes with the book. */
   isBookDeleted: boolean
+  /** Takes its message away. */
+  onWithdrawn: (() => void) | undefined
 }
 
 /** Text that is only behind Fortryd in a message. It opens no form, but it is just as easy to lose. */
@@ -39,11 +41,17 @@ let isSecured = false
 
 const hasText = computed(() => drafts.value.length > 0 || offers.value.length > 0)
 
-const offer = (draft: KeptDraft, { isBookDeleted = false } = {}) => {
-  offers.value = [...offers.value, { draft, isBookDeleted }]
+type OfferOptions = Partial<Pick<Offer, 'isBookDeleted' | 'onWithdrawn'>>
+const offer = (draft: KeptDraft, { isBookDeleted = false, onWithdrawn }: OfferOptions = {}) => {
+  offers.value = [...offers.value, { draft, isBookDeleted, onWithdrawn }]
 }
 const withdraw = (draft: KeptDraft) => {
   offers.value = offers.value.filter((other) => other.draft !== draft)
+}
+const withdrawOffers = (uid: string, id: string) => {
+  const outdated = offers.value.filter(({ draft }) => draft.uid === uid && (draft.bookId ?? draft.newId) === id)
+  offers.value = offers.value.filter((one) => !outdated.includes(one))
+  outdated.forEach(({ onWithdrawn }) => onWithdrawn?.())
 }
 const take = (draft: KeptDraft) => {
   withdraw(draft)
@@ -80,9 +88,11 @@ export interface KeptDrafts {
   /** Also what is only offered. The page must not be closed or loaded again without a question. */
   hasText: ComputedRef<boolean>
   /** It is shown in a message, with `take` on Fortryd and `letGo` when the message is gone. */
-  offer: (draft: KeptDraft, options?: { isBookDeleted?: boolean }) => void
+  offer: (draft: KeptDraft, options?: OfferOptions) => void
   take: (draft: KeptDraft) => void
   letGo: (draft: KeptDraft) => void
+  /** The book was saved or deleted since, so an older text must not be put over it. The messages go too. */
+  withdrawOffers: (uid: string, id: string) => void
   /** Call it before the message is taken away for her. Then `letGo` loses nothing until `release` or `keepOffered`. */
   secure: () => void
   /** Keeps what was secured, so the form opens with it. Does nothing when nothing was. */
@@ -100,6 +110,7 @@ export const useKeptDrafts = (): KeptDrafts => ({
   offer,
   take,
   letGo,
+  withdrawOffers,
   secure,
   release,
   keepOffered,

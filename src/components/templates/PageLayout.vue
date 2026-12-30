@@ -4,15 +4,18 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useAccountEnding } from '../../composables/useAccountDeletion'
 import { useDelayed } from '../../composables/useDelayed'
 import { useKeptDrafts } from '../../composables/useKeptDrafts'
+import { useRoomBelow } from '../../composables/useRoomBelow'
 import { useSafeExit } from '../../composables/useSafeExit'
 import { useToast } from '../../composables/useToast'
 import { useAuth } from '../../data/auth'
 import { appVersion, environment } from '../../data/environment'
+import { interruptedDeletionOf } from '../../data/interruptedDeletions'
 import { useLibrary } from '../../data/library'
 import { ACCOUNT, HOME } from '../../logic/signInPath'
 import { account } from '../../texts/account'
 import { auth } from '../../texts/auth'
 import { bookshelf } from '../../texts/bookshelf'
+import { errors } from '../../texts/errors'
 import { errorText } from '../../texts/errorText'
 import { layout as texts } from '../../texts/layout'
 import { noticesOf } from '../../texts/notices'
@@ -76,6 +79,16 @@ function closeEnding() {
   // The button is gone, so the keyboard goes on from here.
   focusTitle()
 }
+/** App.vue makes a new page for each user. */
+const { isInterrupted, forget } = interruptedDeletionOf(user.value?.uid ?? '')
+/** On the page for the account it stands where she can try again. */
+const showsInterrupted = computed(
+  () => user.value && isInterrupted.value && !runningText.value && route.path !== ACCOUNT,
+)
+function keepAccount() {
+  forget()
+  focusTitle()
+}
 /** Another page gives the keyboard to its own title, in App.vue. */
 function followLink(to: string) {
   if (to !== route.path) return
@@ -105,17 +118,36 @@ watch(
   },
 )
 
-/** The message that the open dialog has shown. It is not to be read aloud again when the dialog is closed. */
+/** Read aloud in the dialog that is closed now, so not again here. */
 const toldId = ref(0)
 watch(
+  () => props.hasDialog,
+  () => {
+    toldId.value = toast.lastTold()
+  },
+)
+watch(
   toast.messageId,
-  (id) => {
-    if (props.hasDialog) toldId.value = id
+  () => {
+    if (!props.hasDialog) toast.markTold()
   },
   // When it is known whether the dialog is still open.
-  { flush: 'post' },
+  { flush: 'post', immediate: true },
 )
 const isTold = computed(() => toast.messageId.value === toldId.value)
+/** Empty while the open dialog shows it. */
+const message = computed(() => (props.hasDialog ? '' : toast.message.value))
+const shownToast = computed(() => ({
+  messageId: toast.messageId.value,
+  canUndo: toast.canUndo.value,
+  onUndo: toast.undo,
+  onHold: toast.hold,
+}))
+const layout = useTemplateRef('layout')
+const room = useRoomBelow(
+  () => layout.value?.querySelector('.app-toast .box'),
+  [toast.messageId, () => props.hasDialog],
+)
 /** A screen reader only reads what comes in a place it already knows. */
 const isReady = ref(false)
 onMounted(async () => {
@@ -134,7 +166,7 @@ async function stay() {
 </script>
 
 <template>
-  <div class="page-layout">
+  <div ref="layout" class="page-layout" :style="{ paddingBottom: room }">
     <!-- Nothing can be changed after she has asked to leave. -->
     <div class="page" :inert="isWaiting || Boolean(waitingFor)">
       <a class="skip" href="#content" @click.prevent="content?.focus()">{{ texts.skipToContent }}</a>
@@ -152,6 +184,9 @@ async function stay() {
           <template v-if="isReady">
             <PageNotice v-if="!user && ending" :is-good="ending.isCertain" :message="ending.message">
               <AppButton variant="ghost" @click="closeEnding">{{ account.deletion.closeEnding }}</AppButton>
+            </PageNotice>
+            <PageNotice v-if="showsInterrupted" :message="errors['deletion-interrupted']">
+              <AppButton variant="ghost" @click="keepAccount">{{ account.deletion.keepAfterAll }}</AppButton>
             </PageNotice>
             <PageNotice v-if="hasOtherDraft" :message="texts.draftWaiting" />
             <PageNotice v-for="{ kind, text } in notices" :key="kind" :message="text">
@@ -180,22 +215,9 @@ async function stay() {
         </div>
       </footer>
 
-      <AppToast
-        :message="hasDialog || isTold ? '' : toast.message.value"
-        :message-id="toast.messageId.value"
-        :can-undo="toast.canUndo.value"
-        @undo="toast.undo"
-        @hold="toast.hold"
-      />
-      <AppToast
-        v-if="!hasDialog && isTold"
-        is-told
-        :message="toast.message.value"
-        :message-id="toast.messageId.value"
-        :can-undo="toast.canUndo.value"
-        @undo="toast.undo"
-        @hold="toast.hold"
-      />
+      <!-- Two, as a screen reader only reads what comes in a place that was there before, and was empty. -->
+      <AppToast v-bind="shownToast" :message="isTold ? '' : message" />
+      <AppToast v-if="isTold && message" v-bind="shownToast" is-told :message="message" />
     </div>
     <div class="waiting" role="status">
       <span v-if="isWaiting || waitingFor">{{ waitingFor || texts.waiting }}</span>
@@ -203,7 +225,7 @@ async function stay() {
     <ConfirmDialog
       v-if="question"
       :title="texts.leaving.title"
-      :message="isKeeping ? texts.leaving.draftMessage : texts.leaving.message[question]"
+      :message="(isKeeping ? texts.leaving.keptMessage : texts.leaving.message)[question]"
       :confirm-label="texts.leaving.confirm[question]"
       :cancel-label="texts.leaving.stay"
       prominent="cancel"

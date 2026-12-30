@@ -319,3 +319,35 @@ describe('a message that comes back', () => {
     expect(gone).toEqual(['B', 'A'])
   })
 })
+
+describe('a message that is no longer true', () => {
+  it('is taken away while it shows, without a word to what waited for it', async () => {
+    const whenGone = vi.fn()
+    const withdraw = toast.show('Dine rettelser er ikke gemt.', { whenGone })
+    withdraw()
+    await nextTick()
+    expect(layout.text()).toBe('')
+    expect(whenGone).not.toHaveBeenCalled()
+    // Too late changes nothing.
+    toast.show('Bogen er opdateret.')
+    withdraw()
+    await nextTick()
+    expect(layout.text()).toBe('Bogen er opdateret.')
+  })
+
+  it('does not come back when it is withdrawn while it waits, or after it has come back', async () => {
+    const withdraw = toast.show('Dine rettelser er ikke gemt.', { comesBack: true })
+    toast.show('Bogen er opdateret.')
+    withdraw()
+    await wait(6)
+    expect(layout.text()).toBe('')
+
+    const withdrawLater = toast.show('Dine rettelser er ikke gemt.', { comesBack: true })
+    toast.show('Bogen er opdateret.')
+    await wait(6)
+    expect(layout.text()).toBe('Dine rettelser er ikke gemt.')
+    withdrawLater()
+    await nextTick()
+    expect(layout.text()).toBe('')
+  })
+})

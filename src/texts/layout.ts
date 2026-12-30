@@ -23,9 +23,13 @@ export const layout = {
       'sign-out': 'Logger du ud nu, går det tabt. Bliv på siden, til du er på nettet igen, så bliver det gemt.',
       reload: 'Genindlæser du nu, går det tabt. Bliv på siden, til du er på nettet igen, så bliver det gemt.',
     },
-    /** Being online does not save this. The one who wrote it has to come back. */
-    draftMessage:
-      'Der er tekst på siden, som ikke er gemt. Genindlæser du nu, går den tabt. Den kommer frem igen, når den, der skrev den, er logget ind her, og bøgerne er hentet.',
+    /** Being online does not save all of it. The one who wrote it has to come back. */
+    keptMessage: {
+      'sign-out':
+        'Logger du ud nu, bliver det i denne fane, og det bliver først gemt, når den, der skrev det, logger ind her igen. Luk eller genindlæs ikke siden først.',
+      reload:
+        'Der er tekst på siden, som ikke er gemt. Genindlæser du nu, går den tabt. Den kommer frem igen, når den, der skrev den, er logget ind her, og bøgerne er hentet.',
+    },
     confirm: { 'sign-out': 'Log ud alligevel', reload: 'Genindlæs alligevel' },
     stay: 'Bliv her',
   },

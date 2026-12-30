@@ -123,17 +123,8 @@ describe('signing out', () => {
     expect(log).not.toContain('sign out')
   })
 
-  it.each([
-    ['was writing', () => (hasDraft = true)],
-    [
-      'has changes that were not sent',
-      () => {
-        unsaved.value = true
-        error.value = [{ kind: 'unsent' }]
-      },
-    ],
-  ])('signs out and leaves the page as it is when another user %s', async (_, arrange) => {
-    arrange()
+  it('signs out and leaves the page as it is when another user was writing', async () => {
+    hasDraft = true
     void exit.signOut()
     await pass(60_000)
     expect(exit.question.value).toBeNull()
@@ -141,6 +132,22 @@ describe('signing out', () => {
     expect(log).toEqual(['clear message', 'finish deletes', 'sign out'])
     expect(exit.isLeaving.value).toBe(false)
     expect(exit.isWaiting.value).toBe(false)
+  })
+
+  it.each([
+    ['text is kept', () => (hasDraft = true)],
+    ['another user has changes that were not sent', () => (error.value = [{ kind: 'unsent' }])],
+  ])('asks first when something is not saved and %s, and never loads the page again then', async (_, arrange) => {
+    unsaved.value = true
+    arrange()
+    void exit.signOut()
+    await pass(60_000)
+    expect(exit.question.value).toBe('sign-out')
+    expect(log).not.toContain('sign out')
+    await exit.leave()
+    expect(log).toEqual(['clear message', 'finish deletes', 'sign out'])
+    expect(exit.isLeaving.value).toBe(false)
+    expect(exit.question.value).toBeNull()
   })
 
   it('never loads the page again when she was signed out in another tab meanwhile', async () => {

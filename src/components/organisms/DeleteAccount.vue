@@ -57,11 +57,14 @@ function askWithPassword() {
   isMissing.value = passcode.value === ''
   if (!isMissing.value) chosen.value = { method: 'password', password: passcode.value }
 }
+/** Whatever the answer is, the password is not needed again, and is not left on the page. */
+function finish() {
+  chosen.value = undefined
+  passcode.value = ''
+}
 function confirm() {
   if (chosen.value) emit('remove', chosen.value)
-  chosen.value = undefined
-  // Whatever the answer is, it is not needed again, and is not left on the page.
-  passcode.value = ''
+  finish()
 }
 </script>
 
@@ -103,7 +106,7 @@ function confirm() {
       :cancel-label="texts.keep"
       prominent="cancel"
       @confirm="confirm"
-      @cancel="chosen = undefined"
+      @cancel="finish"
     />
   </div>
 </template>

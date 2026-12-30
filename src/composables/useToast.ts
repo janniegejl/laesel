@@ -33,6 +33,8 @@ const MOST_SECONDS_HELD = 60
 interface Toast extends ToastOptions {
   id: number
   message: string
+  /** The same when it comes back with another id. */
+  origin: symbol
 }
 
 const current = shallowRef<Toast | null>(null)
@@ -43,6 +45,12 @@ const messageId = computed(() => current.value?.id ?? 0)
 const canUndo = computed(() => current.value?.undo !== undefined)
 
 let lastId = 0
+/** The last message that was on the page or in a dialog, and so was read aloud there. */
+let lastToldId = 0
+const lastTold = () => lastToldId
+const markTold = () => {
+  lastToldId = messageId.value
+}
 let timer: ReturnType<typeof setTimeout> | undefined
 /** In milliseconds: what is left of its own time and of the time it can be held, and when one of them began to run. */
 let left = 0
@@ -93,13 +101,25 @@ function end() {
   showWaiting()
 }
 
+/** What it says is no longer true. Nothing is told to the one who showed it. */
+function withdraw(origin: symbol) {
+  waiting = waiting.filter((toast) => toast.origin !== origin)
+  if (current.value?.origin !== origin) return
+  takeAway()
+  showWaiting()
+}
+
 /** Takes the place of the message before, which can then no longer be undone, unless it comes back. */
 function show(text: string, options: ToastOptions = {}) {
+  const origin = Symbol('message')
   const before = takeAway()
-  put({ ...options, message: text })
+  put({ ...options, message: text, origin })
   if (before?.comesBack) waiting = [before, ...waiting]
   // Last, so a message that this shows is the newest.
   else before?.whenGone?.()
+  return () => {
+    withdraw(origin)
+  }
 }
 
 /** Takes the message away first, so what is undone can show a new one. */
@@ -120,15 +140,20 @@ function hold(value: boolean) {
 }
 
 export interface UseToast {
-  show: (message: string, options?: ToastOptions) => void
+  /** Gives back how to withdraw the message, also while it waits to come back. Then neither undo nor whenGone runs. */
+  show: (message: string, options?: ToastOptions) => Action
   clear: () => void
   /** For the layout of the page only. */
   message: ComputedRef<string>
   /** Another number for each message, so the same words are read aloud when they are shown again. */
   messageId: ComputedRef<number>
+  /** Its id. For the other of the two places, which must not read the same message aloud again. */
+  lastTold: () => number
+  /** The one that shows now is on the page, or in the dialog. */
+  markTold: () => void
   canUndo: ComputedRef<boolean>
   undo: () => void
   hold: (isHeld: boolean) => void
 }
 
-export const useToast = (): UseToast => ({ show, clear, message, messageId, canUndo, undo, hold })
+export const useToast = (): UseToast => ({ show, clear, message, messageId, lastTold, markTold, canUndo, undo, hold })

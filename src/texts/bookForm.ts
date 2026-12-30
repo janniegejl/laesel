@@ -121,6 +121,9 @@ export const bookForm = {
     /** With Fortryd, which opens the form again. A new book can be without a title. */
     unsaved: (title: string) =>
       title.trim() ? `Dine rettelser i “${title.trim()}” er ikke gemt.` : 'Dine rettelser er ikke gemt.',
+    /** Only loading the page again helps, and that takes what is in the form. */
+    stopped:
+      'Bogen kan ikke gemmes, før siden er genindlæst. Kopiér først det, du har skrevet, til et andet sted, for det forsvinder fra siden.',
     updated: 'Bogen er opdateret.',
     added: (title: string) => `“${title}” er sat på reolen.`,
     deleted: (title: string, dogEarCount: number) =>

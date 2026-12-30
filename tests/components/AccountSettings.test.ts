@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { ImportPlan, ImportResult } from '../../src/data/copy'
+import { interruptedDeletionOf } from '../../src/data/interruptedDeletions'
 import { AppError } from '../../src/logic/appError'
 import { newDraft } from '../../src/logic/bookForm'
 import { account as texts } from '../../src/texts/account'
@@ -108,6 +109,7 @@ async function open() {
 beforeEach(() => {
   vi.resetAllMocks()
   localStorage.clear()
+  interruptedDeletionOf('anna').forget()
   user.value = anna
   uses(['password'])
   data.planImport.mockResolvedValue(plan)
@@ -402,6 +404,33 @@ describe('deleting the account', () => {
     await press(texts.deletion.cancel)
     await press(texts.deletion.start)
     expect(app.get<HTMLInputElement>('input[type=password]').element.value).toBe('')
+  })
+
+  it('does not keep the password when she says no to the last question', async () => {
+    await open()
+    await ask()
+    await press(texts.deletion.keep)
+    expect(app.get<HTMLInputElement>('input[type=password]').element.value).toBe('')
+  })
+
+  it('tells on the other pages that a deletion stopped, until she says that she keeps the account', async () => {
+    user.value = { uid: 'gry', email: 'gry@example.com' }
+    data.deleteAccount.mockRejectedValue(new AppError('deletion-interrupted'))
+    await open()
+    await ask()
+    await press(texts.deletion.confirm)
+    const times = () => app.text().split(errors['deletion-interrupted']).length - 1
+    // Here it stands where she can try again.
+    expect(times()).toBe(1)
+    await router.push('/')
+    await settle()
+    expect(times()).toBe(1)
+    await press(texts.deletion.keepAfterAll)
+    expect(times()).toBe(0)
+    expect(document.activeElement?.id).toBe('page-title')
+    await router.push('/account')
+    await settle()
+    expect(times()).toBe(0)
   })
 
   it('forgets the day of the copy and the half one when the account is gone, and not before', async () => {

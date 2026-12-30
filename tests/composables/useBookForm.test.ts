@@ -16,7 +16,7 @@ const garden: StoredBook = { id: 'a', title: 'Haven', status: 'reading' }
 const books = shallowRef<StoredBook[]>([garden])
 library.books = computed(() => books.value)
 
-const show = vi.fn<(message: string, options?: { undo?: () => void }) => void>()
+const show = vi.fn<(message: string, options?: { undo?: () => void; seconds?: number }) => void>()
 const keep = vi.fn()
 const offer = vi.fn()
 const onSaved = vi.fn()
@@ -59,6 +59,16 @@ describe('saving', () => {
     expect(library.addBook.mock.calls.map(([book]) => (book as StoredBook).id)).toEqual([id, id])
     expect(library.addBook).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Fyret', status: 'read' }))
     expect(show).toHaveBeenLastCalledWith(texts.messages.added('Fyret'))
+  })
+
+  it.each([undefined, 'a'])('asks her to copy her text when only loading the page again helps (%s)', async (bookId) => {
+    const { open, openForm, save } = start()
+    open({ bookId })
+    const refuse = bookId ? library.updateBook : library.addBook
+    refuse.mockRejectedValueOnce(new AppError('library-stopped'))
+    await save({ title: 'Fyret' })
+    expect(show).toHaveBeenLastCalledWith(texts.messages.stopped, { seconds: 15 })
+    expect(openForm.value).toBeDefined()
   })
 
   it('leaves another form alone that was opened while it was saving', async () => {

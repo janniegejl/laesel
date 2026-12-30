@@ -70,6 +70,8 @@ export const account = {
     askMessage: 'Dine bøger, æselører og læsemål bliver slettet nu. Det kan ikke fortrydes.',
     confirm: 'Ja, slet alt',
     keep: 'Behold min konto',
+    /** Beside errors['deletion-interrupted'] on the other pages. */
+    keepAfterAll: 'Jeg beholder min konto',
     running: 'Sletter din konto… Bliv på siden imens.',
     /** True while Google's window is open, and also after it. */
     runningWithGoogle: 'Vi sletter din konto, når du har sagt ja i vinduet fra Google. Bliv på siden imens.',

@@ -87,8 +87,8 @@ export function useSafeExit(given: {
   const { error, hasUnsavedChanges, finishWaitingDeletes } = useLibrary()
 
   /**
-   * Something here belongs to a user who was signed out. Only that user can save it, by signing in here again, so
-   * signing out must neither wait for it nor load the page again.
+   * Something here waits for the one who wrote it to sign in here again, so signing out must not load the page again.
+   * When there is nothing else, it is not asked about either, as nothing is lost.
    */
   const isKeeping = () => given.hasDraft() || (error.value?.some(({ kind }) => kind === 'unsent') ?? false)
 
@@ -119,7 +119,7 @@ export function useSafeExit(given: {
       location.reload()
       return
     }
-    if (!canLoad) {
+    if (!canLoad || isKeeping()) {
       await signOutHere()
       return
     }
@@ -148,7 +148,7 @@ export function useSafeExit(given: {
     await waitFor(() => isSignedOut() || !hasUnsavedChanges.value)
     const isSafe = !hasUnsavedChanges.value && !given.hasDraft()
     if (isSignedOut()) stay()
-    else if (wanted === 'sign-out' && isKeeping()) await signOutHere()
+    else if (wanted === 'sign-out' && isKeeping() && !hasUnsavedChanges.value) await signOutHere()
     else if (isSent && isSafe) await leave()
     else step.value = 'asking'
   }

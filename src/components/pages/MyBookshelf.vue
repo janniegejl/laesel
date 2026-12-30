@@ -70,7 +70,7 @@ const hasNoBooks = computed(
 )
 
 const form = useTemplateRef('form')
-const { drafts, keep, drop, offer, take, letGo } = useKeptDrafts()
+const { drafts, keep, drop, offer, take, letGo, withdrawOffers } = useKeptDrafts()
 const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
   uid,
   form,
@@ -78,6 +78,7 @@ const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
   keep,
   offer: offerBack,
   onSaved: async (book) => {
+    withdrawOffers(uid, book.id)
     choice.value = afterSaving(choice.value, book)
     await nextTick()
     // The form was opened by Fortryd, which is gone.
@@ -102,9 +103,13 @@ function takeBack(draft: KeptDraft) {
   if (router.currentRoute.value.path !== HOME) void router.push(HOME)
 }
 function offerBack(draft: KeptDraft) {
-  offer(draft)
   const message = formTexts.messages.unsaved(draft.draft.values.title)
-  toast.show(message, { undo: () => takeBack(draft), whenGone: () => letGo(draft), comesBack: true })
+  const onWithdrawn = toast.show(message, {
+    undo: () => takeBack(draft),
+    whenGone: () => letGo(draft),
+    comesBack: true,
+  })
+  offer(draft, { onWithdrawn })
 }
 const canOpen = ({ bookId }: KeptDraft) => bookId === undefined || loaded.value || findBook(bookId) !== undefined
 /** The form must know the stored book from the beginning, so it waits for it. Nothing can be saved during a deletion. */
@@ -156,6 +161,7 @@ async function removeOpened() {
     },
     onGone: () => {
       if (written) letGo(written)
+      withdrawOffers(uid, book.id)
     },
   })
 }

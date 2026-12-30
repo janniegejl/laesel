@@ -1,5 +1,6 @@
 import { shallowRef, type ShallowRef } from 'vue'
 import { useLibrary } from '../data/library'
+import { AppError } from '../logic/appError'
 import type { BookDraft } from '../logic/bookForm'
 import { createId } from '../logic/ids'
 import type { StoredBook } from '../logic/types'
@@ -47,13 +48,15 @@ export interface UseBookForm {
 }
 
 let lastKey = 0
+/** For a message that says what to do with her text. */
+const SECONDS_TO_READ = 15
 
 /** The book form in its dialog: opened, saved and left without losing what she wrote. */
 export function useBookForm(given: {
   uid: string
   form: Readonly<ShallowRef<FormInUse | null>>
   /** Of useToast. */
-  show: (message: string) => void
+  show: (message: string, options?: { seconds: number }) => void
   /** Keeps what she wrote. The page opens the form with it again when it can. */
   keep: (draft: Draft) => void
   /** Offers her to go on with it, after she has left the form. */
@@ -87,6 +90,12 @@ export function useBookForm(given: {
     return { title: '', status: 'reading', ...before, ...changes, id: bookId }
   }
 
+  function tellProblem(error: unknown) {
+    const isStopped = error instanceof AppError && error.code === 'library-stopped'
+    if (isStopped) given.show(bookForm.messages.stopped, { seconds: SECONDS_TO_READ })
+    else given.show(errorText(error))
+  }
+
   async function save(changes: Partial<StoredBook>) {
     const saving = openForm.value
     if (!saving) return
@@ -99,7 +108,7 @@ export function useBookForm(given: {
       given.onSaved(book)
     } catch (error) {
       // The form stays open with everything she wrote.
-      given.show(errorText(error))
+      tellProblem(error)
     }
   }
 

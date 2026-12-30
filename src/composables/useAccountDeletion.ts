@@ -1,14 +1,12 @@
-import { computed, ref, shallowReactive, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue'
+import { computed, ref, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue'
 import { deleteAccount, type Credentials } from '../data/account'
 import { useAuth } from '../data/auth'
+import { interruptedDeletionOf } from '../data/interruptedDeletions'
 import { running } from '../data/running'
 import { AppError } from '../logic/appError'
 import { account } from '../texts/account'
 import { errors } from '../texts/errors'
 import { errorText } from '../texts/errorText'
-
-/** The users who may have lost some of it, so they are told until it is done, also after signing in again. */
-const interrupted = shallowReactive(new Set<string>())
 
 export interface AccountEnding {
   message: string
@@ -73,14 +71,13 @@ export function useAccountDeletion(given: {
   onEnded: (how: { isCertain: boolean; wasAlone: boolean }) => void
 }): UseAccountDeletion {
   const { uid } = given
-  const error = ref(interrupted.has(uid) ? errors['deletion-interrupted'] : '')
+  const { isInterrupted, begin, end: endAttempt, forget } = interruptedDeletionOf(uid)
+  const error = ref(isInterrupted.value ? errors['deletion-interrupted'] : '')
+  let hasEnded = false
   // She can be back before the one that was interrupted has ended.
-  watch(
-    () => interrupted.has(uid),
-    (isHalfDone) => {
-      if (isHalfDone) error.value = errors['deletion-interrupted']
-    },
-  )
+  watch(isInterrupted, (isHalfDone) => {
+    if (isHalfDone && !hasEnded) error.value = errors['deletion-interrupted']
+  })
 
   async function remove(credentials: Credentials) {
     if (running.value === 'deletion') return
@@ -88,17 +85,21 @@ export function useAccountDeletion(given: {
     isWithGoogle.value = credentials.method === 'google'
     const seen = watchForOthers(uid)
     const end = (told: AccountEnding) => {
+      hasEnded = true
       const wasAlone = seen()
       if (wasAlone) ending.value = told
       given.onEnded({ isCertain: told.isCertain, wasAlone })
     }
+    begin()
     try {
       await deleteAccount(credentials)
-      interrupted.delete(uid)
+      forget()
       end({ message: account.deletion.done, isCertain: true })
     } catch (problem) {
       const code = problem instanceof AppError ? problem.code : 'unknown'
-      if (code === 'deletion-interrupted') interrupted.add(uid)
+      // Without an answer about the sign-in it can still be there, and then the account has to be deleted again.
+      const isHalfDone = code === 'deletion-interrupted' || code === 'sign-in-unknown'
+      endAttempt(isHalfDone ? 'interrupted' : 'nothing-deleted')
       if (code === 'sign-in-unknown') end({ message: errorText(problem), isCertain: false })
       else error.value = problemText(problem)
     } finally {
@@ -107,7 +108,7 @@ export function useAccountDeletion(given: {
   }
   const stillInterrupted = computed(() => {
     const text = errors['deletion-interrupted']
-    return interrupted.has(uid) && error.value !== text ? text : ''
+    return isInterrupted.value && error.value !== text ? text : ''
   })
   return { remove, error, stillInterrupted }
 }
