@@ -1,3 +1,5 @@
+import { auth } from './auth'
+
 /** The texts on the page for the account. Those about what is in a copy are in copy.ts. */
 export const account = {
   title: 'Din konto',
@@ -79,8 +81,7 @@ export const account = {
     },
     /** Instead of those in errors.ts, which are for signing in. */
     problems: {
-      'wrong-credentials':
-        'Adgangskoden er ikke rigtig. Prøv igen. Har du glemt den, så log ud, og vælg “Glemt adgangskode?” på siden, hvor du logger ind.',
+      'wrong-credentials': `Adgangskoden er ikke rigtig. Prøv igen. Har du glemt den, så log ud, og vælg “${auth.forgotPassword}” på siden, hvor du logger ind.`,
       // Nothing here can say that nothing is deleted: an earlier attempt may have stopped half way.
       'other-account': 'Du valgte en anden konto end den, du er logget ind med. Prøv igen.',
       'popup-closed':

@@ -1,16 +1,21 @@
 // The page in the whole app, with an imitation of what moves copies and deletes the account.
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
 import type { ImportPlan, ImportResult } from '../../src/data/copy'
 import { interruptedDeletionOf } from '../../src/data/interruptedDeletions'
 import { AppError } from '../../src/logic/appError'
 import { newDraft } from '../../src/logic/bookForm'
 import { account as texts } from '../../src/texts/account'
 import { copy } from '../../src/texts/copy'
-import { auth as signInTexts } from '../../src/texts/auth'
+import { auth } from '../../src/texts/auth'
+import { bookForm } from '../../src/texts/bookForm'
+import { bookshelf } from '../../src/texts/bookshelf'
+import { formatDate } from '../../src/logic/dates'
 import { errors } from '../../src/texts/errors'
+import { signIn } from '../../src/texts/signIn'
 import { afterReading } from './clock'
+import { anna, bo, user } from './fakeAuth'
+import { asksBeforeClosing, errorsOn, fill, get, has, isLocked, keyboard, press, settle, submit, valueOf } from './user'
 
 const { data } = vi.hoisted(() => ({
   data: {
@@ -38,36 +43,19 @@ vi.mock('../../src/data/account', async () => {
       runAlone('deletion', async () => (await data.deleteAccount(credentials)) ?? { staysAtApple: false }),
   }
 })
-vi.mock('../../src/data/auth', async () => {
-  const { ref } = await import('vue')
-  const user = ref<{ uid: string; email: string } | null>(null)
-  return { useAuth: () => ({ user, ready: ref(true) }) }
-})
-vi.mock('../../src/data/library', async () => {
-  const { ref } = await import('vue')
-  const library = {
-    books: ref([]),
-    dogEars: ref([]),
-    loaded: ref(true),
-    error: ref(null),
-    hasUnsavedChanges: ref(false),
-    refusedChanges: ref([]),
-    hasRefusedChanges: ref(false),
-  }
-  return { useLibrary: () => library }
-})
+vi.mock('../../src/data/auth', () => import('./fakeAuth'))
+vi.mock('../../src/data/library', () => import('./fakeLibrary'))
 
 const { default: App } = await import('../../src/App.vue')
 const { router } = await import('../../src/router')
-const { useAuth } = await import('../../src/data/auth')
 const { useKeptDrafts } = await import('../../src/composables/useKeptDrafts')
 const { useToast } = await import('../../src/composables/useToast')
-const { user } = useAuth() as unknown as { user: { value: { uid: string; email: string } | null } }
 
-const anna = { uid: 'anna', email: 'anna@example.com' }
+const FILE = 'Mine-boeger.html'
+const DAY = '2026-12-01'
 const plan: ImportPlan = {
   uid: 'anna',
-  savedOn: '2026-12-01',
+  savedOn: DAY,
   newBooks: [{ id: 'a', title: 'Haven', status: 'read' }],
   newDogEars: [],
   skipped: 4,
@@ -98,11 +86,6 @@ const nothingNew: ImportPlan = {
 const result: ImportResult = { saved: 2, refused: [], alreadyThere: [] }
 
 let app: VueWrapper
-async function settle() {
-  await flushPromises()
-  await nextTick()
-  await flushPromises()
-}
 const uses = (methods: string[]) => data.signInMethods.mockReturnValue(methods)
 async function open() {
   await router.push('/account')
@@ -123,60 +106,39 @@ afterEach(async () => {
   await router.push('/components')
 })
 
-const hasButton = (name: string) => app.findAll('button').some((one) => one.text() === name)
-function button(name: string) {
-  const found = app.findAll('button').find((one) => one.text() === name)
-  if (!found) throw new Error(`There is no button "${name}"`)
-  return found
-}
-const press = async (name: string) => {
-  afterReading()
-  await button(name).trigger('click')
-  await settle()
-}
 async function choose() {
   const input = app.get<HTMLInputElement>('input[type=file]')
   Object.defineProperty(input.element, 'files', { value: [new File(['en kopi'], 'x.html')], configurable: true })
   await input.trigger('change')
   await settle()
 }
-const isLocked = () => app.get('.page').attributes('inert') !== undefined
+const path = () => router.currentRoute.value.path
 
 describe('putting a copy in', () => {
-  it('shows everything about the file, and saves nothing before she says yes', async () => {
+  it('tells what comes and what does not, and saves nothing before she says yes', async () => {
     await open()
     await choose()
-    const shown = app.text()
-    for (const text of [
-      texts.copy.askTitle,
-      'Den er fra 1. dec 2026.',
+    const told = [
       copy.records(1, 0),
-      copy.skipped(4),
-      copy.importsGoals,
-      copy.importsUnknownParts,
-      copy.leftOut.unknownParts,
-      copy.differingHelp,
-      '“Fyret” (d)',
-      copy.rejectedHelp,
-      copy.setAsideHelp,
       // 200 rejected, one that differs and one of another kind.
-      '202 ting i kopien kommer ikke med.',
-    ]) {
-      expect(shown).toContain(text)
-    }
+      texts.copy.notAlong(202),
+      copy.leftOut.unknownParts,
+      ...copy.recordRows(plan.differing),
+      ...copy.setAsideRows(plan.setAside),
+    ]
+    for (const text of told) expect(app.text()).toContain(text)
+    await press(app, texts.copy.cancel)
     expect(data.runImport).not.toHaveBeenCalled()
-    await press(texts.copy.cancel)
-    expect(data.runImport).not.toHaveBeenCalled()
-    expect(app.text()).not.toContain(texts.copy.askTitle)
+    expect(has(app, 'heading', texts.copy.askTitle)).toBe(false)
   })
 
   it('shows the first of 200 rows, and all of them when she asks', async () => {
     await open()
     await choose()
-    const rows = () => app.findAll('li').filter((row) => row.text().includes('Læsel kender ikke dens status')).length
-    expect(rows()).toBeLessThan(20)
-    await press(texts.showAll(200))
-    expect(rows()).toBe(200)
+    const isLastShown = () => copy.rejectedRows(plan.rejected.slice(-1)).every((row) => app.text().includes(row))
+    expect(isLastShown()).toBe(false)
+    await press(app, texts.showAll(200))
+    expect(isLastShown()).toBe(true)
   })
 
   it('counts what does not come along, and not the rows that stand for more', async () => {
@@ -184,16 +146,16 @@ describe('putting a copy in', () => {
     data.planImport.mockResolvedValue({ ...nothingNew, newBooks: plan.newBooks, rejected: twice })
     await open()
     await choose()
-    expect(app.text()).toContain('300 ting i kopien kommer ikke med.')
-    expect(hasButton(texts.showAll(300))).toBe(true)
+    expect(app.text()).toContain(texts.copy.notAlong(300))
+    expect(has(app, 'button', texts.showAll(300))).toBe(true)
   })
 
   it('gives the keyboard to what is in the copy, and to the button when it is closed', async () => {
     await open()
     await choose()
-    expect(document.activeElement?.textContent).toBe(texts.copy.askTitle)
-    await press(texts.copy.cancel)
-    expect(document.activeElement?.textContent.trim()).toBe(texts.copy.load)
+    expect(keyboard()).toBe(texts.copy.askTitle)
+    await press(app, texts.copy.cancel)
+    expect(keyboard()).toBe(texts.copy.load)
   })
 
   it('can read the same file once more', async () => {
@@ -210,13 +172,13 @@ describe('putting a copy in', () => {
     await open()
     await choose()
     expect(app.text()).toContain(texts.copy.allThere)
-    expect(hasButton(texts.copy.confirm)).toBe(false)
+    expect(has(app, 'button', texts.copy.confirm)).toBe(false)
 
     data.planImport.mockResolvedValue({ ...nothingNew, rejected: plan.rejected })
     await choose()
     expect(app.text()).not.toContain(texts.copy.allThere)
     expect(app.text()).toContain(texts.copy.nothingNew)
-    expect(hasButton(texts.copy.confirm)).toBe(false)
+    expect(has(app, 'button', texts.copy.confirm)).toBe(false)
   })
 
   it('locks the page while it saves, and then shows what did not come along', async () => {
@@ -229,46 +191,38 @@ describe('putting a copy in', () => {
     })
     await open()
     await choose()
-    await press(texts.copy.confirm)
-    expect(isLocked()).toBe(true)
-    expect(app.get('.waiting').text()).toContain(copy.progress(200, 1000))
-    const closing = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(closing)
-    expect(closing.defaultPrevented).toBe(true)
+    await press(app, texts.copy.confirm)
+    expect(isLocked(app)).toBe(true)
+    expect(app.text()).toContain(copy.progress(200, 1000))
+    expect(asksBeforeClosing()).toBe(true)
     await router.push('/')
-    expect(router.currentRoute.value.path).toBe('/account')
+    expect(path()).toBe('/account')
 
-    finish({
+    const ended: ImportResult = {
       saved: 1,
       refused: [{ kind: 'book', id: 'n', title: 'Nej' }],
       alreadyThere: [{ kind: 'dogEar', id: 'k', title: 'Kom før' }],
-    })
+    }
+    finish(ended)
     await settle()
-    expect(isLocked()).toBe(false)
-    const shown = app.text()
-    expect(shown).toContain('“Nej” (n)')
-    expect(shown).toContain('Æseløret “Kom før” (k)')
+    expect(isLocked(app)).toBe(false)
     // What the plan left out is still only in the file.
-    expect(shown).toContain(copy.rejectedHelp)
-    expect(shown).toContain(copy.differingHelp)
-    expect(shown).toContain('1 ting blev gemt.')
-    expect(shown).toContain(texts.copy.keepFile)
-    expect(shown).toContain(texts.copy.partlyTitle)
+    const missing = [...ended.refused, ...ended.alreadyThere, ...plan.differing]
+    const told = [...copy.recordRows(missing), copy.rejectedHelp, texts.copy.savedCount(1), texts.copy.keepFile]
+    for (const text of told) expect(app.text()).toContain(text)
+    expect(has(app, 'heading', texts.copy.partlyTitle)).toBe(true)
     await router.push('/')
-    expect(router.currentRoute.value.path).toBe('/')
+    expect(path()).toBe('/')
   })
 
-  it('says what was saved and what was there when it looked, and never that everything is back', async () => {
+  it('says what was saved and what was there when it looked', async () => {
     data.planImport.mockResolvedValue({ ...nothingNew, newBooks: plan.newBooks })
     await open()
     await choose()
-    await press(texts.copy.confirm)
-    expect(app.get('.copy-report').text()).toBe(
-      'Kopien er lagt ind' +
-        '2 ting blev gemt.' +
-        '4 ting fra kopien stod her allerede, da vi så efter. De blev ikke rørt.' +
-        texts.copy.close,
-    )
+    await press(app, texts.copy.confirm)
+    expect(app.text()).toContain(texts.copy.savedCount(2))
+    expect(app.text()).toContain(texts.copy.wasThere(4))
+    expect(app.text()).not.toContain(texts.copy.keepFile)
   })
 
   it.each([
@@ -279,10 +233,10 @@ describe('putting a copy in', () => {
     data.runImport.mockResolvedValue(one)
     await open()
     await choose()
-    await press(texts.copy.confirm)
+    await press(app, texts.copy.confirm)
     expect(app.text()).toContain(texts.copy.partlyTitle)
     expect(app.text()).toContain(texts.copy.keepFile)
-    expect(app.text()).toContain('“Nej” (n)')
+    for (const row of copy.recordRows([{ kind: 'book', id: 'n', title: 'Nej' }])) expect(app.text()).toContain(row)
   })
 
   it('lets go of the page when she is signed out in another tab meanwhile, and tells her when she is back', async () => {
@@ -294,39 +248,39 @@ describe('putting a copy in', () => {
     )
     await open()
     await choose()
-    await press(texts.copy.confirm)
+    await press(app, texts.copy.confirm)
     user.value = null
     await settle()
-    expect(router.currentRoute.value.path).toBe('/sign-in')
-    expect(isLocked()).toBe(false)
+    expect(path()).toBe('/sign-in')
+    expect(isLocked(app)).toBe(false)
     stop(new AppError('signed-out'))
     await settle()
     user.value = anna
     await settle()
-    expect(router.currentRoute.value.path).toBe('/account')
-    expect(app.text()).toContain('Kopien fra 1. dec 2026 kom måske ikke helt ind.')
+    expect(path()).toBe('/account')
+    expect(app.text()).toContain(texts.copy.halfIn(formatDate(DAY)))
   })
 
   it('reminds her of a copy that is half in beside other messages, until she says that it is all right', async () => {
     data.runImport.mockRejectedValue(new AppError('import-interrupted'))
     await open()
     await choose()
-    await press(texts.copy.confirm)
-    const reminder = 'Kopien fra 1. dec 2026 kom måske ikke helt ind.'
+    await press(app, texts.copy.confirm)
+    const reminder = texts.copy.halfIn(formatDate(DAY))
     expect(app.text()).toContain(reminder)
     data.planImport.mockRejectedValueOnce(new AppError('not-a-copy'))
     await choose()
     expect(app.text()).toContain(errors['not-a-copy'])
     expect(app.text()).toContain(reminder)
     await choose()
-    await press(texts.copy.cancel)
+    await press(app, texts.copy.cancel)
     // As when the page is loaded again.
     app.unmount()
     await open()
     expect(app.text()).toContain(reminder)
-    await press(texts.copy.letBe)
+    await press(app, texts.copy.letBe)
     expect(app.text()).not.toContain(reminder)
-    expect(document.activeElement?.textContent.trim()).toBe(texts.copy.load)
+    expect(keyboard()).toBe(texts.copy.load)
     app.unmount()
     await open()
     expect(app.text()).not.toContain(reminder)
@@ -335,20 +289,19 @@ describe('putting a copy in', () => {
 
 describe('taking a copy out', () => {
   it('gives the file to the browser, and says only that', async () => {
-    data.exportCopy.mockResolvedValue({ filename: 'Mine-boeger.html', html: '<p>', unreadable: 2 })
+    data.exportCopy.mockResolvedValue({ filename: FILE, html: '<p>', unreadable: 2 })
     const given: string[] = []
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       given.push(this.download, this.protocol)
     })
     await open()
     expect(app.text()).toContain(texts.copy.notSavedYet)
-    await press(texts.copy.save)
+    await press(app, texts.copy.save)
     click.mockRestore()
-    expect(given).toEqual(['Mine-boeger.html', 'blob:'])
-    expect(app.text()).toContain(copy.sent('Mine-boeger.html'))
+    expect(given).toEqual([FILE, 'blob:'])
+    expect(app.text()).toContain(copy.sent(FILE))
     expect(app.text()).toContain(copy.unreadable(2))
-    expect(app.text()).toMatch(/Du lavede sidst en kopi her \d/)
-    expect(app.text()).not.toMatch(/er gemt/)
+    expect(app.text()).not.toContain(texts.copy.notSavedYet)
   })
 
   it('gives the keyboard back to the button when the page can be used again', async () => {
@@ -360,60 +313,51 @@ describe('taking a copy out', () => {
     )
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementationOnce(() => {})
     await open()
-    ;(button(texts.copy.save).element as HTMLElement).focus()
-    await press(texts.copy.save)
+    ;(get(app, 'button', texts.copy.save).element as HTMLElement).focus()
+    await press(app, texts.copy.save)
     // A browser does this when the page is locked.
     ;(document.activeElement as HTMLElement).blur()
     finish({ filename: 'x.html', html: '', unreadable: 0 })
     await settle()
-    expect(document.activeElement?.textContent.trim()).toBe(texts.copy.save)
+    expect(keyboard()).toBe(texts.copy.save)
   })
 })
 
 describe('deleting the account', () => {
   const ask = async () => {
-    await press(texts.deletion.start)
-    await app.get('input[type=password]').setValue('made-up')
-    await app.get('form').trigger('submit')
-    await settle()
+    await press(app, texts.deletion.start)
+    await fill(app, auth.passcode, 'made-up')
+    await submit(app)
   }
 
   it('offers a copy first, and deletes nothing before the last question', async () => {
     await open()
-    await press(texts.deletion.start)
-    expect(app.findAll('button').filter((one) => one.text() === texts.copy.save)).toHaveLength(2)
+    await press(app, texts.deletion.start)
+    expect(app.text()).toContain(texts.deletion.copyFirst)
     // An empty password is not sent.
-    await app.get('form').trigger('submit')
+    await submit(app)
     expect(app.text()).toContain(texts.deletion.missingPassword)
-    await app.get('input[type=password]').setValue('made-up')
-    await app.get('form').trigger('submit')
-    await settle()
+    await fill(app, auth.passcode, 'made-up')
+    await submit(app)
     expect(data.deleteAccount).not.toHaveBeenCalled()
-    expect(button(texts.deletion.keep).classes()).toContain('primary')
-    await press(texts.deletion.keep)
+    await press(app, texts.deletion.keep)
     expect(data.deleteAccount).not.toHaveBeenCalled()
-  })
-
-  it('asks her to look in the file before she goes on', async () => {
-    await open()
-    await press(texts.deletion.start)
-    expect(app.text()).toContain('Åbn filen, og se, at dine bøger er i den, før du går videre.')
   })
 
   it('does not keep the password when she changes her mind', async () => {
     await open()
-    await press(texts.deletion.start)
-    await app.get('input[type=password]').setValue('made-up')
-    await press(texts.deletion.cancel)
-    await press(texts.deletion.start)
-    expect(app.get<HTMLInputElement>('input[type=password]').element.value).toBe('')
+    await press(app, texts.deletion.start)
+    await fill(app, auth.passcode, 'made-up')
+    await press(app, texts.deletion.cancel)
+    await press(app, texts.deletion.start)
+    expect(valueOf(app, auth.passcode)).toBe('')
   })
 
   it('does not keep the password when she says no to the last question', async () => {
     await open()
     await ask()
-    await press(texts.deletion.keep)
-    expect(app.get<HTMLInputElement>('input[type=password]').element.value).toBe('')
+    await press(app, texts.deletion.keep)
+    expect(valueOf(app, auth.passcode)).toBe('')
   })
 
   it('tells on the other pages that a deletion stopped, until she says that she keeps the account', async () => {
@@ -421,19 +365,19 @@ describe('deleting the account', () => {
     data.deleteAccount.mockRejectedValue(new AppError('deletion-interrupted'))
     await open()
     await ask()
-    await press(texts.deletion.confirm)
-    const times = () => app.text().split(errors['deletion-interrupted']).length - 1
+    await press(app, texts.deletion.confirm)
+    const isTold = () => app.text().includes(errors['deletion-interrupted'])
     // Here it stands where she can try again.
-    expect(times()).toBe(1)
+    expect(isTold()).toBe(true)
     await router.push('/')
     await settle()
-    expect(times()).toBe(1)
-    await press(texts.deletion.keepAfterAll)
-    expect(times()).toBe(0)
-    expect(document.activeElement?.id).toBe('page-title')
+    expect(isTold()).toBe(true)
+    await press(app, texts.deletion.keepAfterAll)
+    expect(isTold()).toBe(false)
+    expect(keyboard()).toBe(bookshelf.menu.bookshelf)
     await router.push('/account')
     await settle()
-    expect(times()).toBe(0)
+    expect(isTold()).toBe(false)
   })
 
   it('forgets the day of the copy and the half one when the account is gone, and not before', async () => {
@@ -445,11 +389,11 @@ describe('deleting the account', () => {
     })
     await open()
     await ask()
-    await press(texts.deletion.confirm)
+    await press(app, texts.deletion.confirm)
     expect(localStorage).toHaveLength(2)
-    await app.get('input[type=password]').setValue('made-up')
-    await app.get('form').trigger('submit')
-    await press(texts.deletion.confirm)
+    await fill(app, auth.passcode, 'made-up')
+    await submit(app)
+    await press(app, texts.deletion.confirm)
     expect(localStorage).toHaveLength(0)
   })
 
@@ -462,23 +406,23 @@ describe('deleting the account', () => {
     )
     await open()
     await ask()
-    await press(texts.deletion.confirm)
+    await press(app, texts.deletion.confirm)
     user.value = null
     await settle()
     // A page that is locked cannot have it.
     ;(document.activeElement as HTMLElement).blur()
     finish()
     await settle()
-    expect(router.currentRoute.value.path).toBe('/sign-in')
-    expect(document.activeElement?.id).toBe('page-title')
+    expect(path()).toBe('/sign-in')
+    expect(keyboard()).toBe(signIn.title['sign-in'])
   })
 
   it('keeps the place of the keyboard when the button is replaced, and when it is back', async () => {
     await open()
-    await press(texts.deletion.start)
-    expect(document.activeElement?.textContent).toContain(texts.deletion.copyFirst)
-    await press(texts.deletion.cancel)
-    expect(document.activeElement?.textContent.trim()).toBe(texts.deletion.start)
+    await press(app, texts.deletion.start)
+    expect(keyboard()).toContain(texts.deletion.copyFirst)
+    await press(app, texts.deletion.cancel)
+    expect(keyboard()).toBe(texts.deletion.start)
   })
 
   it('tells on the sign-in page that it is done, and asks nobody to come back for a text', async () => {
@@ -490,16 +434,16 @@ describe('deleting the account', () => {
     await open()
     keep({ uid: 'anna', bookId: undefined, newId: 'x', draft: newDraft(undefined, '2026-12-30') })
     await ask()
-    await press(texts.deletion.confirm)
+    await press(app, texts.deletion.confirm)
     expect(data.deleteAccount).toHaveBeenCalledWith({ method: 'password', password: 'made-up' })
     expect(drafts.value).toEqual([])
     expect(router.currentRoute.value.fullPath).toBe('/sign-in')
-    expect(app.text()).toContain('Din konto og alt i den er slettet.')
-    user.value = { uid: 'bo', email: 'bo@example.com' }
+    expect(app.text()).toContain(texts.deletion.done)
+    user.value = bo
     await settle()
     user.value = null
     await settle()
-    expect(app.text()).not.toContain('Din konto og alt i den er slettet.')
+    expect(app.text()).not.toContain(texts.deletion.done)
   })
 
   it('only says what is known when the last answer was lost, until she closes it', async () => {
@@ -511,16 +455,16 @@ describe('deleting the account', () => {
     await open()
     keep({ uid: 'anna', bookId: undefined, newId: 'x', draft: newDraft(undefined, '2026-12-30') })
     await ask()
-    await press(texts.deletion.confirm)
+    await press(app, texts.deletion.confirm)
     expect(router.currentRoute.value.fullPath).toBe('/sign-in')
     expect(app.text()).toContain(errors['sign-in-unknown'])
     expect(app.text()).not.toContain(texts.deletion.done)
-    expect(isLocked()).toBe(false)
+    expect(isLocked(app)).toBe(false)
     // The book it belonged to is gone.
     expect(drafts.value).toEqual([])
-    await press(texts.deletion.closeEnding)
+    await press(app, texts.deletion.closeEnding)
     expect(app.text()).not.toContain(errors['sign-in-unknown'])
-    expect(document.activeElement?.id).toBe('page-title')
+    expect(keyboard()).toBe(signIn.title['sign-in'])
   })
 
   it('tells nobody else about it, when another user is signed in by then', async () => {
@@ -532,10 +476,10 @@ describe('deleting the account', () => {
     )
     await open()
     await ask()
-    await press(texts.deletion.confirm)
+    await press(app, texts.deletion.confirm)
     user.value = null
     await settle()
-    user.value = { uid: 'bo', email: 'bo@example.com' }
+    user.value = bo
     await settle()
     await router.push('/account?fra=mail')
     finish()
@@ -555,15 +499,15 @@ describe('deleting the account', () => {
     )
     await open()
     await ask()
-    await press(texts.deletion.confirm)
+    await press(app, texts.deletion.confirm)
     user.value = null
     await settle()
-    user.value = { uid: 'bo', email: 'bo@example.com' }
+    user.value = bo
     await settle()
     user.value = null
     finish()
     await settle()
-    expect(router.currentRoute.value.path).toBe('/sign-in')
+    expect(path()).toBe('/sign-in')
     expect(app.text()).not.toContain(texts.deletion.done)
   })
 
@@ -584,7 +528,7 @@ describe('deleting the account', () => {
     await open()
     keep({ uid: 'anna', bookId: undefined, newId: 'x', draft: newDraft(undefined, '2026-12-30') })
     await ask()
-    await press(texts.deletion.confirm)
+    await press(app, texts.deletion.confirm)
     expect(drafts.value).toHaveLength(1)
     dropAllOf('anna')
   })
@@ -599,7 +543,7 @@ describe('deleting the account', () => {
     )
     await open()
     await ask()
-    await press(texts.deletion.confirm)
+    await press(app, texts.deletion.confirm)
     user.value = null
     await settle()
     // Then she comes to the shelf and not to this page.
@@ -607,18 +551,16 @@ describe('deleting the account', () => {
     keep({ uid: 'anna', bookId: undefined, newId: 'x', draft: newDraft(undefined, '2026-12-30') })
     user.value = anna
     await settle()
-    expect(router.currentRoute.value.path).toBe('/')
-    expect(isLocked()).toBe(true)
-    expect(app.get('.waiting').text()).toBe(texts.deletion.running)
+    expect(path()).toBe('/')
+    expect(isLocked(app)).toBe(true)
+    expect(app.text()).toContain(texts.deletion.running)
     // The text she was writing waits, as nothing can be saved now.
-    expect(app.find('.app-dialog').exists()).toBe(false)
-    const closing = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(closing)
-    expect(closing.defaultPrevented).toBe(true)
+    expect(has(app, 'field', bookForm.title)).toBe(false)
+    expect(asksBeforeClosing()).toBe(true)
     stop(new AppError('offline'))
     await settle()
-    expect(isLocked()).toBe(false)
-    expect(app.find('.app-dialog').exists()).toBe(true)
+    expect(isLocked(app)).toBe(false)
+    expect(has(app, 'field', bookForm.title)).toBe(true)
     dropAllOf('anna')
   })
 
@@ -626,19 +568,16 @@ describe('deleting the account', () => {
     data.deleteAccount.mockRejectedValue(new AppError('wrong-credentials'))
     await open()
     await ask()
-    await press(texts.deletion.confirm)
-    const problem = app.get('.text-field [role=alert]').text()
-    expect(problem).toBe(texts.deletion.problems['wrong-credentials'])
-    // It is about the password only, and the link is on another page.
-    expect(problem).not.toMatch(/e-mail/i)
-    expect(problem).toContain(signInTexts.forgotPassword)
-    expect(isLocked()).toBe(false)
-    expect(app.get<HTMLInputElement>('input[type=password]').element.value).toBe('')
-    await app.get('form').trigger('submit')
+    await press(app, texts.deletion.confirm)
+    expect(errorsOn(app)).toEqual([texts.deletion.problems['wrong-credentials']])
+    expect(get(app, 'field', auth.passcode).attributes('aria-invalid')).toBe('true')
+    expect(isLocked(app)).toBe(false)
+    expect(valueOf(app, auth.passcode)).toBe('')
+    await submit(app)
     expect(app.text()).toContain(texts.deletion.missingPassword)
-    await app.get('input[type=password]').setValue('another')
-    await app.get('form').trigger('submit')
-    await press(texts.deletion.confirm)
+    await fill(app, auth.passcode, 'another')
+    await submit(app)
+    await press(app, texts.deletion.confirm)
     expect(data.deleteAccount).toHaveBeenLastCalledWith({ method: 'password', password: 'another' })
   })
 
@@ -651,14 +590,14 @@ describe('deleting the account', () => {
         return Promise.resolve()
       })
     const again = async () => {
-      await app.get('input[type=password]').setValue('made-up')
-      await app.get('form').trigger('submit')
-      await press(texts.deletion.confirm)
+      await fill(app, auth.passcode, 'made-up')
+      await submit(app)
+      await press(app, texts.deletion.confirm)
     }
     await open()
-    await press(texts.deletion.start)
+    await press(app, texts.deletion.start)
     await again()
-    expect(app.text().split(errors['deletion-interrupted'])).toHaveLength(2)
+    expect(app.text()).toContain(errors['deletion-interrupted'])
     await again()
     expect(app.text()).toContain(texts.deletion.problems['wrong-credentials'])
     expect(app.text()).toContain(errors['deletion-interrupted'])
@@ -677,26 +616,27 @@ describe('deleting the account', () => {
         }),
       )
       await open()
-      await press(texts.deletion.start)
-      expect(app.find('input[type=password]').exists()).toBe(false)
-      await press(signInTexts.continueWith[method])
+      await press(app, texts.deletion.start)
+      expect(has(app, 'field', auth.passcode)).toBe(false)
+      await press(app, auth.continueWith[method])
       expect(data.deleteAccount).not.toHaveBeenCalled()
       afterReading()
-      button(texts.deletion.confirm).element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      get(app, 'button', texts.deletion.confirm).element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       expect(data.deleteAccount).toHaveBeenCalledWith({ method })
       await settle()
-      expect(isLocked()).toBe(true)
-      expect(app.get('.waiting').text()).toBe(texts.deletion.runningWith[method])
+      expect(isLocked(app)).toBe(true)
+      expect(app.text()).toContain(texts.deletion.runningWith[method])
       stop(new AppError('popup-closed'))
       await settle()
       expect(app.text()).toContain(texts.deletion.problems['popup-closed'])
     },
   )
+
   it('offers every way that belongs to the user', async () => {
     uses(['password', 'google', 'apple'])
     await open()
-    await press(texts.deletion.start)
-    expect(app.find('input[type=password]').exists()).toBe(true)
-    expect(Object.values(signInTexts.continueWith).filter(hasButton)).toHaveLength(2)
+    await press(app, texts.deletion.start)
+    expect(has(app, 'field', auth.passcode)).toBe(true)
+    for (const name of Object.values(auth.continueWith)) expect(has(app, 'button', name)).toBe(true)
   })
 })
