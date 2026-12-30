@@ -1,6 +1,6 @@
 # Never assume, always verify
 
-- **Find out before you speak.** Read the code, run the command or look it up. For a package or a service, use Context7 or the official documentation for the version in `package.json`, not your memory. If Context7 is down, use the official pages and say so.
+- **Find out before you speak.** Read the code, run the command or look it up. For a package or a service, use Context7 or the official documentation for the version in `package.json`, not your memory. For Firebase go straight to the source: `https://firebase.google.com/docs/firestore/llms.txt` lists the pages (also with `auth`, `rules` or `hosting` for `firestore`), each as plain text. What it says about `firebase deploy` and signing in is not for us. If Context7 is down, use the official pages and say so.
 - **Separate what is confirmed, and how, from what is not:** "Jeg har prøvet det i telefonbredde. Jeg har ikke kunnet prøve det på en rigtig iPhone."
 - **Output may be shortened** on its way to you. The checks, `git diff` and logs from `gh run view` come whole. If something else is missing or strange, write the output to a file in `.cache/` and read it there.
 
