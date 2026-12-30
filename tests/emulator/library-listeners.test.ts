@@ -7,8 +7,16 @@ import type { DogEar, StoredBook } from '../../src/logic/types'
 import { rules } from '../rules/database'
 import { closeClients, connect, eventually, onServer, rejectsWith, signUpNew, writeUnchecked } from './clients'
 
-/** While it is there, the answers about dog-ears stay in it, as over a slow connection. */
+/** While it is there, the answers about one of the lists stay in it, as over a slow connection. */
 let held: (() => void)[] | undefined
+let heldList = 'dogEars'
+function release() {
+  const answers = held ?? []
+  held = undefined
+  answers.forEach((answer) => {
+    answer()
+  })
+}
 
 vi.mock('firebase/firestore', async (load) => {
   const original = await load<typeof Firestore>()
@@ -21,7 +29,7 @@ vi.mock('firebase/firestore', async (load) => {
   const follow: Follow = original.onSnapshot
   const onSnapshot: Follow = (place, options, onNext, onError) => {
     const answer = (snapshot: Firestore.QuerySnapshot) => {
-      if (held && place.id === 'dogEars') held.push(() => onNext(snapshot))
+      if (held && place.id === heldList) held.push(() => onNext(snapshot))
       else onNext(snapshot)
     }
     return follow(place, options, answer, onError)
@@ -42,8 +50,13 @@ async function setRules(content: string) {
 }
 const CLOSED = `rules_version = '2';
 service cloud.firestore { match /databases/{database}/documents { match /{path=**} { allow read, write: if false; } } }`
+const NO_DOG_EARS = `rules_version = '2';
+service cloud.firestore { match /databases/{database}/documents { match /users/{uid}/books/{id} { allow read, write; } } }`
 
-afterEach(() => setRules(rules))
+afterEach(() => {
+  release()
+  return setRules(rules)
+})
 afterAll(closeClients)
 
 it('does not delete a book before its dog-ears have arrived', async () => {
@@ -57,15 +70,45 @@ it('does not delete a book before its dog-ears have arrived', async () => {
   expect(books.value).toEqual([garden])
 
   await eventually(() => expect(held).not.toEqual([]))
-  held.forEach((answer) => {
-    answer()
-  })
-  held = undefined
+  release()
   await eventually(() => expect(dogEars.value).toEqual([note]))
   expect(loaded.value).toBe(true)
 })
 
-it('takes no more changes when Firestore no longer tells what the server has', async () => {
+it('keeps a new book on the shelf when it hears late that something before it is saved', async () => {
+  const { uid } = await signUpNew()
+  await writeUnchecked(uid, 'books/garden', garden)
+  await eventually(() => expect([books.value.length, loaded.value]).toEqual([1, true]))
+  heldList = 'books'
+  held = []
+  await updateBook('garden', { rating: 4 })
+  // The change itself, and then only that it is saved.
+  await eventually(() => expect(held).toHaveLength(2))
+  const [showChange, tellSaved] = held.splice(0)
+  showChange?.()
+  await addBook({ ...garden, id: 'new' })
+  tellSaved?.()
+  expect(books.value.map(({ id }) => id)).toEqual(['garden', 'new'])
+  release()
+  await eventually(() => expect(hasUnsavedChanges.value).toBe(false))
+  expect(books.value.map(({ id }) => id)).toEqual(['garden', 'new'])
+})
+
+it('takes no more changes when only the dog-ears have stopped', async () => {
+  const { uid } = await signUpNew()
+  await writeUnchecked(uid, 'books/garden', garden)
+  await eventually(() => expect([books.value.length, loaded.value]).toEqual([1, true]))
+  await setRules(NO_DOG_EARS)
+  await disableNetwork(connect().database)
+  await enableNetwork(connect().database)
+  await eventually(() => expect(error.value).toEqual([{ kind: 'not-loaded', collection: 'dogEars', isWaiting: false }]))
+  expect([books.value, loaded.value]).toEqual([[garden], false])
+  await rejectsWith(updateBook('garden', { review: 'Afvist.' }), 'library-stopped')
+  await rejectsWith(deleteBook('garden'), 'library-stopped')
+  expect(await onServer(uid, 'books/garden')).toEqual(garden)
+})
+
+it('takes no more changes when Firestore Firestore no longer tells what the server has', async () => {
   const { uid } = await signUpNew()
   await writeUnchecked(uid, 'books/garden', garden)
   await writeUnchecked(uid, 'books/other', { ...garden, id: 'other' })

@@ -153,10 +153,8 @@ function follow<Item extends { id: string }>(
     (snapshot) => {
       state.isHeard = true
       const changed = new Set(snapshot.docChanges().map((change) => change.doc.id))
-      // Often it only tells that something is saved. The size differs when an addition was refused at once.
-      if (changed.size > 0 || snapshot.size !== items.value.size) {
-        items.value = takeOver(snapshot, changed, schema, items.value)
-      }
+      // Often it only tells that something is saved. A book added here since then is not in it yet.
+      if (changed.size > 0) items.value = takeOver(snapshot, changed, schema, items.value)
       // Without a connection Firestore says that the list is empty. Only the server knows.
       if (snapshot.metadata.fromCache) {
         if (isFromCache) return
