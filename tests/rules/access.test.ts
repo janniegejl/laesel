@@ -1,8 +1,14 @@
 // Nobody but the owner may reach a user's data, and nothing outside the known places can be used.
-import type { RulesTestContext, RulesTestEnvironment } from '@firebase/rules-unit-testing'
+import {
+  initializeTestEnvironment,
+  type RulesTestContext,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { USER_COLLECTIONS } from '../../src/data/collections'
+import oddRules from '../fixtures/rules/odd.rules?raw'
 import { book, documents, expectAllowed, expectDenied, openDatabase, rules } from './database'
+import { matchPaths } from './matchPaths'
 
 type Database = ReturnType<RulesTestContext['firestore']>
 type Sample = (typeof documents)[number]
@@ -25,22 +31,6 @@ afterAll(() => environment.cleanup())
 /** Writes without asking the rules. */
 const store = (path: string, data: object) =>
   environment.withSecurityRulesDisabled((context) => context.firestore().doc(path).set(data))
-
-/** Every place the rules mention, with the places around it: a match stands inside others. */
-function matchPaths(source: string) {
-  const code = source
-    .replace(/'[^'\n]*'|"[^"\n]*"|\/\/.*|\/\*[^]*?\*\//g, '')
-    // So that the only braces left are those around a block.
-    .replace(/\/\{([^}]*)\}/g, '/<$1>')
-  const paths: string[] = []
-  const around: string[] = []
-  for (const [found, path = ''] of code.matchAll(/\bmatch\s+([^\s{]+)\s*\{|[{}]/g)) {
-    if (found === '}') around.pop()
-    else around.push(path)
-    if (path) paths.push(around.join(''))
-  }
-  return paths
-}
 
 const operations = {
   get: (database: Database, { collection, id }: Sample) => database.doc(`${home}/${collection}/${id}`).get(),
@@ -102,5 +92,32 @@ describe('a new collection cannot be forgotten', () => {
       `${root}/users/<uid>`,
       ...USER_COLLECTIONS.map((collection) => `${root}/users/<uid>/${collection}/<id>`),
     ])
+  })
+
+  describe('however it is written', () => {
+    const root = '/databases/<database>/documents'
+
+    it('as long as the language allows it', async () => {
+      // The database reads them, so every form in the file is legal.
+      const odd = await initializeTestEnvironment({ projectId: 'demo-odd-rules', firestore: { rules: oddRules } })
+      await odd.cleanup()
+      expect(matchPaths(oddRules)).toEqual([
+        root,
+        ...['plain', 'glued', 'spaces', 'lines', 'comments', 'first', 'second'].map((name) => `${root}/${name}/<id>`),
+        `${root}/match/<id>/deep-er/<rest=**>`,
+        `${root}/match/<id>/deep-er/<rest=**>/inside/<x>`,
+        `${root}/strings/<id>`,
+        `${root}/last/<id>`,
+      ])
+    })
+
+    it.each([
+      ["match /'photos'/{id} { allow read; }"],
+      ['match /photos/{id} { allow read; }}'],
+      ['match /photos/{id} { allow read;'],
+      ["match /photos/{id} { allow read: if 'open; }"],
+    ])('and is red for what the test does not understand: %s', (code) => {
+      expect(() => matchPaths(code)).toThrow('does not understand')
+    })
   })
 })
