@@ -27,6 +27,7 @@ describe('years', () => {
     expect(shownYear(shelf, 'all', '2026-01-01')).toBe('all')
     expect(shownYear([book('wish', { status: 'want' })], null, '2026-01-01')).toBe(2026)
     expect(ids(booksInYear([book('wish', { status: 'want' })], 2026))).toEqual(['wish'])
+    expect(ids(booksInYear([book('undated')], 2026))).toEqual(['undated'])
   })
 
   it('shows a book in every year it was read, with that reading’s date', () => {

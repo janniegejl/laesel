@@ -94,6 +94,37 @@ describe('covers', () => {
     expect(spineSize(book('x', { pages: 0 }))).toEqual({ height: 170, width: 36 })
   })
 
+  // On each side of every limit. Also computed by the old app's own code.
+  it.each([
+    ['#787878', '#c2c2c2', '#ffffff'],
+    ['#797979', '#42353f', '#100a12'],
+  ])('writes on %s in a color that can be seen', (color, motifColor, text) => {
+    expect(coverLook(book('x', { color }))).toMatchObject({ motifColor, text })
+  })
+
+  it('makes the title smaller the longer it is, and when it has a long word', () => {
+    const sizeOf = (length: number) => coverTitleSize(`${'abcd '.repeat(20).slice(0, length - 1)}z`)
+    expect([14, 15, 28, 29, 55, 56].map(sizeOf)).toEqual([17, 13.5, 13.5, 10.5, 10.5, 8.5])
+    expect([9, 14, 15, 20].map((length) => coverTitleSize('a'.repeat(length)))).toEqual([14.4, 9.3, 9, 9])
+  })
+
+  it.each([
+    [{ pages: 1 }, 140, 32],
+    [{ pages: 101 }, 140.2, 32],
+    [{ pages: 151 }, 150.2, 32.04],
+    [{ pages: 475 }, 215, 45],
+    [{ pages: 799 }, 215, 57.96],
+    [{ pages: 5000 }, 215, 58],
+    [{ size: { w: 1, h: 100, d: 1 } }, 150, 28],
+    [{ size: { w: 1, h: 178, d: 12 } }, 150, 28.44],
+    [{ size: { w: 1, h: 236, d: 40 } }, 214.96, 59.8],
+    [{ size: { w: 1, h: 300, d: 100 } }, 215, 60],
+  ])('keeps the spine for %o on the shelf', (fields, height, width) => {
+    const size = spineSize(book('x', fields))
+    expect(size.height).toBeCloseTo(height)
+    expect(size.width).toBeCloseTo(width)
+  })
+
   it('gives short stories and graphic novels a slim spine, whatever their measurements', () => {
     for (const genre of ['shortStory', 'graphicNovel'] as const)
       expect(spineSize(book('x', { genre, size: { w: 135, h: 210, d: 22 } }))).toEqual({ height: 140, width: 16 })
@@ -103,7 +134,8 @@ describe('covers', () => {
     const withCover = (text: string) =>
       book('Bjerget', { color: '#123456', coverImage: 'forsider/b1.jpg', spineColors: { text, stripe: '#ff0000' } })
     expect(spineLook(withCover('#ffffee'))).toMatchObject({ text: '#ffffee', motifColor: '#ff0000' })
-    expect(spineLook(withCover('#223344'))).toEqual(coverLook(withCover('#223344')))
+    expect(spineLook(withCover('#9a9a9a')).text).toBe('#9a9a9a')
+    expect(spineLook(withCover('#999999'))).toEqual(coverLook(withCover('#999999')))
     expect(spineLook({ ...withCover('#ffffee'), showDrawnCover: true }).text).toBe('#ffffff')
   })
 })

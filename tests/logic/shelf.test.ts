@@ -47,6 +47,21 @@ describe('shelf order', () => {
     expect(sortBooks(twins, order).map(({ finished }) => finished)).toEqual(['2025', '2023'])
   })
 
+  it('sorts the same last name by the whole name, and the same author by title', () => {
+    const books = [
+      book('Bjerget', { author: 'Otto Falk', finished: '2025' }),
+      book('Åen', { author: 'Ida Falk', finished: '2027' }),
+      book('Zebra', { author: 'Ida Falk', finished: '2026' }),
+    ]
+    expect(titles(sortBooks(books, 'author'))).toEqual(['Zebra', 'Åen', 'Bjerget'])
+  })
+
+  it('sorts what is being read by when it was started, and the same day by title', () => {
+    const reading = (title: string, started: string) => book(title, { status: 'reading', started })
+    const books = [reading('Åen', '2025-01-01'), reading('Zebra', '2025-01-01'), reading('Abe', '2024'), book('Bi')]
+    expect(titles(sortBooks([...books, reading('Ørn', '2026')], 'date'))).toEqual(['Ørn', 'Zebra', 'Åen', 'Abe', 'Bi'])
+  })
+
   it('gives no progress without a page count and never more than 100 percent', () => {
     expect(progressPercent(book('x', { pages: 0, currentPage: 10 }))).toBeNull()
     expect(progressPercent(book('x'))).toBeNull()
