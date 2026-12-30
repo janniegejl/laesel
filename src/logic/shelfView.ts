@@ -11,7 +11,8 @@ export interface ShelfChoice {
   status: BookFilter['status']
   query: string
 }
-export const START: ShelfChoice = { year: null, status: 'all', query: '' }
+/** Copy it before it is changed: a page that wrote in it would show one user what another had searched for. */
+export const START: Readonly<ShelfChoice> = Object.freeze({ year: null, status: 'all', query: '' })
 
 /** Shows all of the year, whatever was searched for. */
 export const chooseYear = (books: readonly Book[], year: number | 'all'): ShelfChoice => ({

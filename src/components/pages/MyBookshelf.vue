@@ -46,7 +46,7 @@ lookAtClock()
 onMounted(() => document.addEventListener('visibilitychange', lookAtClock))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', lookAtClock))
 
-const choice = ref(START)
+const choice = ref({ ...START })
 const order = useSortOrder()
 const view = computed(() =>
   shelfView(books.value, choice.value, { order: order.value, today: today.value, genreNames }),
@@ -156,7 +156,7 @@ async function toggleFavorite(id: string) {
     is-title-hidden
     :lead="lead"
     :has-dialog="openForm !== undefined"
-    @restart="choice = START"
+    @restart="choice = { ...START }"
   >
     <template #shelf>
       <!-- An empty shelf says that the first book is missing, which nobody knows before the books are here. -->

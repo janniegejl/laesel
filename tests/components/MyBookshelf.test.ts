@@ -13,7 +13,8 @@ vi.mock('../../src/data/auth', async () => {
     user.value = null
     return Promise.resolve()
   })
-  return { useAuth: () => ({ user, ready: ref(true), signOut, signIn: vi.fn(), signUp: vi.fn() }) }
+  const ready = ref(true)
+  return { useAuth: () => ({ user, ready, signOut, signIn: vi.fn(), signUp: vi.fn() }) }
 })
 vi.mock('../../src/data/library', async () => {
   const { computed, ref } = await import('vue')
@@ -56,9 +57,14 @@ const { router } = await import('../../src/router')
 const { useAuth } = await import('../../src/data/auth')
 const { useLibrary } = await import('../../src/data/library')
 const { useKeptDrafts } = await import('../../src/composables/useKeptDrafts')
+const { useSafeExit } = await import('../../src/composables/useSafeExit')
+const { useSortOrder } = await import('../../src/composables/useSortOrder')
 const { useToast } = await import('../../src/composables/useToast')
 
-const { user } = useAuth() as unknown as { user: { value: { uid: string; email: string } | null } }
+const { user, ready } = useAuth() as unknown as {
+  user: { value: { uid: string; email: string } | null }
+  ready: { value: boolean }
+}
 const library = useLibrary() as unknown as {
   all: { value: StoredBook[] }
   loaded: { value: boolean }
@@ -176,6 +182,63 @@ describe('Min bogreol', () => {
   })
 })
 
+describe('what she has searched for and chosen', () => {
+  const search = () => app.get<HTMLInputElement>('input[type=search]')
+  const shown = () => app.findAll('main [data-book]').map((one) => one.attributes('data-book'))
+  const chosen = () => app.find('.filters [aria-pressed=true]').text()
+  const filter = (name: string) =>
+    app
+      .findAll('.filters button')
+      .find((one) => one.text().startsWith(name))
+      ?.trigger('click')
+
+  it('is never shown to the next user of the same tab', async () => {
+    await search().setValue('min hemmelige søgning')
+    expect(shown()).toEqual([])
+    user.value = null
+    await settle()
+    user.value = { uid: 'bo', email: 'bo@example.com' }
+    await settle()
+    expect(search().element.value).toBe('')
+    expect(shown()).toEqual(['b', 'a'])
+  })
+
+  it('is gone when she follows the link to the page she is on', async () => {
+    const everything = chosen()
+    await search().setValue('haven')
+    await filter('Vil læse')
+    expect(shown()).toEqual([])
+    await app.get('nav a').trigger('click')
+    await settle()
+    expect(search().element.value).toBe('')
+    expect(chosen()).toBe(everything)
+    expect(shown()).toEqual(['b', 'a'])
+  })
+
+  it('is gone when she chooses a year, which shows all of it', async () => {
+    library.all.value = [garden, fyret, { ...garden, id: 'c', title: 'Tågen', finished: '2025-01-01' }]
+    await settle()
+    const everything = chosen().split(/\d/)[0]
+    await filter('Læst')
+    expect(chosen()).toContain('Læst')
+    await press('2025')
+    expect(chosen().split(/\d/)[0]).toBe(everything)
+    expect(shown()).toEqual(['c'])
+  })
+
+  it('is remembered for the order of the books', async () => {
+    const order = useSortOrder()
+    order.value = 'title'
+    await nextTick()
+    try {
+      expect(useSortOrder().value).toBe('title')
+    } finally {
+      order.value = 'date'
+      await nextTick()
+    }
+  })
+})
+
 describe('what she is writing', () => {
   it('is offered back when the browser goes back, which closes the form and stays on the page', async () => {
     await openBook('a')
@@ -251,6 +314,61 @@ describe('what she is writing', () => {
 })
 
 describe('pages', () => {
+  it('wait until it is known whether she is signed in', async () => {
+    await router.push('/account')
+    ready.value = false
+    const asked = router.push('/')
+    await settle()
+    expect(router.currentRoute.value.path).toBe('/account')
+    ready.value = true
+    await asked
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('take the message of the one before away', async () => {
+    toast.show('“Haven” er slettet.')
+    await settle()
+    expect(messages()).toHaveLength(1)
+    user.value = null
+    await settle()
+    expect(messages()).toEqual([])
+  })
+
+  it('ask before they are closed while she is writing, and only then', async () => {
+    const isAsking = () => {
+      const closing = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(closing)
+      return closing.defaultPrevented
+    }
+    await openBook('a')
+    expect(isAsking()).toBe(false)
+    await fieldOf('Anmeldelse').setValue('En lang tanke')
+    expect(isAsking()).toBe(true)
+  })
+
+  it('load again when she asks for it', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    library.error.value = [{ kind: 'not-loaded', collection: 'books' }]
+    await settle()
+    await press('Genindlæs siden')
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    useSafeExit({ clearMessage: () => {}, hasDraft: () => false }).stay()
+  })
+
+  it('tell when something has waited to be saved', async () => {
+    vi.useFakeTimers()
+    try {
+      library.hasUnsavedChanges.value = true
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(app.text()).not.toContain('Ikke gemt endnu')
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(app.text()).toContain('Ikke gemt endnu')
+    } finally {
+      library.hasUnsavedChanges.value = false
+      vi.useRealTimers()
+    }
+  })
+
   it('ask her to sign in, and an unknown address leads to the shelf', async () => {
     await router.push('/findes/ikke')
     expect(router.currentRoute.value.fullPath).toBe('/')
