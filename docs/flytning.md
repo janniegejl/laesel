@@ -133,11 +133,13 @@ Alt gøres af Jannie under **Settings**.
    | Require approvals | Fra. Kun beskyttede filer skal godkendes |
    | Dismiss stale pull request approvals when new commits are pushed | Til |
    | Require review from Code Owners | Til |
-   | Require status checks to pass before merging | Til. Vælg `all-checks`, og kun den |
+   | Require status checks to pass before merging | Til. Vælg **Klar til main**, og kun den. Sæt kilden ved siden af til **GitHub Actions** i stedet for **any source** |
    | Require branches to be up to date before merging | Til |
    | **Do not allow bypassing the above settings** | **Til.** Ellers gælder reglerne ikke for ejeren |
    | Allow force pushes, Allow deletions | Fra |
 
+   - **Klar til main** kan først vælges, når den har kørt på en pull request inden for de seneste syv dage. ([GitHub](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks))
+   - Kontrollerne kører kun på pull requests til `main`. Skifter en pull request fra en anden branch til `main`, starter intet af sig selv, og `main` venter. Send en ny commit, eller luk pull requesten og åbn den igen.
    - At "Require review from Code Owners" kun gælder beskyttede filer, når "Require approvals" er slået fra, er **ikke bekræftet**. Virker det ikke sådan i forsøg 1 og 2 nedenfor, bliver godkendelsen lavet til en obligatorisk kontrol i `checks.yml` i stedet.
 3. **Begræns Actions:** **Actions → General**. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository))
 
@@ -152,7 +154,7 @@ Alt gøres af Jannie under **Settings**.
 4. **Slå sikkerhed til:** **Advanced Security**. Slå **Dependency graph**, **Dependabot alerts**, **Secret scanning** og **Push protection** til. ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository))
    - Slå ikke "default setup" til for CodeQL. `checks.yml` kører den.
 5. **Se efter:** Genindlæs hver side. Lav en ny pull request, og se, at jobbene **CodeQL** og **Nye pakker** nu kører.
-   - CodeQL har aldrig kunnet køre på koden, mens repoet var privat. Finder den noget, bliver `all-checks` rød, til det er rettet.
+   - CodeQL har aldrig kunnet køre på koden, mens repoet var privat. Finder den noget, bliver **Klar til main** rød, til det er rettet.
 
 ## 7. Claudes nøgle og SonarQube
 
@@ -200,7 +202,7 @@ Gratis for offentlige projekter. ([planer](https://docs.sonarsource.com/sonarqub
    - Skriv datoen for, hvornår den udløber, i kalenderen. Derefter bliver jobbet **SonarQube** rødt, til der ligger en ny begge steder.
    - Der findes også en adgang uden nøgle. Den er fravalgt, fordi den kræver `id-token: write`, og den rettighed må kun stå på det job, der udgiver.
 5. **Læg to variabler på repoet:** **Settings → Secrets and variables → Actions → Variables**: `SONAR_PROJECT_KEY` og `SONAR_ORGANIZATION`.
-   - Det virkede, når `all-checks` ikke længere skriver "Ikke slået til endnu" ved SonarQube, og resultatet vises på pull requesten.
+   - Det virkede, når **Klar til main** ikke længere skriver "Ikke slået til endnu" ved SonarQube, og resultatet vises på pull requesten.
 6. **Lad Claude læse fundene.** Tilføj serveren i `.mcp.json` gennem en pull request. ([SonarQube](https://docs.sonarsource.com/sonarqube-mcp-server/setup/sonarqube-cloud-hosted))
 
    ```json
@@ -226,6 +228,7 @@ Dokumentationen svarer ikke på, om det hele virker sammen. Skriv dato og result
 | 2 | Jannie laver en, der ændrer `firestore.rules` | Kan ikke lægges på `main`, før Lars har godkendt på GitHub |
 | 3 | Lars laver en, der ændrer et script | Kræver Jannies godkendelse |
 | 4 | Jannie laver en med en test, der fejler | Kan ikke lægges på `main`, heller ikke af ejeren |
+| 4b | En pull request fra branchen i forsøg 4 til en anden branch. Skift den derefter til `main` | Ingen kontroller kører før skiftet, og bagefter venter `main` på **Klar til main**. Den må ikke være grøn |
 | 5 | Ejeren sender en commit direkte: `git push --no-verify origin HEAD:main` fra en branch med en tom commit | GitHub afviser den |
 | 6 | [Google afviser andre](#forsøg-at-google-afviser-andre) | Branch og tag afvises |
 | 7 | Et workflow på en branch kalder `<ejer>/laesel/.github/workflows/deploy.yml@main` med `environment: qa`. Kopiér jobbet `deploy` fra `qa.yml` med alle rettigheder, men skriv nummeret på den nyeste commit på `main` i `commit` og et versionsnavn som `v2026.1` i `version` | GitHub stopper det, og fejlen handler om, at branchen ikke må bruge miljøet. En fejl om manglende input eller rettigheder tæller ikke |

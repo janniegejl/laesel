@@ -53,7 +53,7 @@ Repoet er privat på Lars' konto, og der er ingen Firebase-projekter.
 3. **Opret repoet som Private,** hvis det ikke findes, og send `main` op. Den lokale spærring tillader det første push til et tomt repo og afviser alle senere. ([GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/quickstart-for-repositories))
    - Det virkede, når der står **Private** ved navnet.
 4. **Se første kørsel under Actions.** Den hedder **QA** og kører alle kontroller. CodeQL, nye pakker og SonarQube skriver "Ikke slået til endnu", og udgivelsen springes over, fordi miljøet `qa` ikke findes.
-   - Det virkede, når jobbet `all-checks` er grønt. Kontrollerne er aldrig prøvet på GitHubs maskiner, som kører Linux, så regn med, at noget skal rettes første gang.
+   - Det virkede, når jobbet **Klar til main** er grønt. Kontrollerne er aldrig prøvet på GitHubs maskiner, som kører Linux, så regn med, at noget skal rettes første gang.
 
 Så længe repoet er privat, gælder dette:
 

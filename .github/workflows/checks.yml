@@ -1,9 +1,13 @@
-# Every check, for pull requests and as the first step of every deploy. main requires `all-checks`.
+# Every check, for pull requests and as the first step of every deploy. main requires `Klar til main`.
 # On main it runs through qa.yml, so nothing runs twice.
 name: Kontroller
 
 on:
+  # Only to main. A pull request to another branch is checked together with that branch, but its marks are put on
+  # the same commit and would count for main. If somebody changes the branch of a pull request to main, nothing
+  # starts and main waits for the mark: it comes with the next push, or when it is closed and opened again.
   pull_request:
+    branches: [main]
   workflow_call:
     inputs:
       commit:
@@ -156,9 +160,10 @@ jobs:
         env:
           PULL_REQUEST: ${{ github.event.pull_request.number }}
 
-  # The only check that main requires. Its name is written in GitHub's settings, so do not change it.
+  # The only check that main requires. Its name is written in GitHub's settings, so do not change it. It was
+  # called all-checks while this file looked at every pull request, so never use that name again.
   all-checks:
-    name: all-checks
+    name: Klar til main
     needs: [app, check-program, codeql, dependencies, sonarqube]
     if: always()
     runs-on: ubuntu-latest

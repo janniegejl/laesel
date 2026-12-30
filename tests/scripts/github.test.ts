@@ -7,7 +7,7 @@ import { JOBS, judge } from '../../scripts/github/all-checks.mjs'
 import { readFindings } from '../../scripts/github/codeql-findings.mjs'
 import { listFiles } from '../../scripts/lib/files.mjs'
 import { repo } from './project'
-import { allJobs, commandsOf, jobOf, jobsOf, read } from './workflow-files'
+import { allJobs, commandsOf, eventsOf, jobOf, jobsOf, read } from './workflow-files'
 
 describe('checks.yml', () => {
   // Written out here, so that a check cannot go without this list being changed too.
@@ -20,6 +20,20 @@ describe('checks.yml', () => {
     expect(Object.keys(JOBS)).toEqual(names)
     expect(last.if).toBe('always()')
     expect(commandsOf(last)).toContain('node scripts/github/all-checks.mjs')
+  })
+
+  // A pull request to another branch is checked together with that branch, which may have emptied the check
+  // program, but its marks are put on the same commit. They would then count for main too.
+  it('looks only at pull requests to main, and gives no mark after a change of branch', () => {
+    expect(eventsOf('checks').pull_request).toEqual({ branches: ['main'] })
+  })
+
+  // The first versions of the file looked at every pull request and called the job all-checks. A branch that
+  // starts from one of them must not be able to give the mark that main asks for.
+  it('has a name that no older version of the file can give', () => {
+    expect(last.name).toBe('Klar til main')
+    const others = allJobs().filter(({ name }) => name === last.name)
+    expect(others).toHaveLength(1)
   })
 
   it('runs every step of the check program', () => {

@@ -13,8 +13,10 @@ export interface Job {
 }
 
 export const read = (file: string) => readFileSync(join(repo, file), 'utf8')
-export const jobsOf = (name: string) =>
-  (parse(read(`.github/workflows/${name}.yml`)) as { jobs: Record<string, Job> }).jobs
+const workflowOf = (name: string) =>
+  parse(read(`.github/workflows/${name}.yml`)) as { on: Record<string, unknown>; jobs: Record<string, Job> }
+export const eventsOf = (name: string) => workflowOf(name).on
+export const jobsOf = (name: string) => workflowOf(name).jobs
 
 export function jobOf(workflow: string, name: string) {
   const job = jobsOf(workflow)[name]

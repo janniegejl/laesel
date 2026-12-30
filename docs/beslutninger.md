@@ -105,4 +105,5 @@ Mere om kontrollerne og målingerne står i [kontroller.md](kontroller.md).
 - Får browseren aldrig hentet appens script, bliver startteksten stående uden en knap.
 - En tilbagerulning kan blive stoppet af en sårbarhed, der er fundet i en gammel pakke, siden versionen kom ud. Så er en ny rettelse gennem QA den hurtigste vej.
 - En release, der venter på godkendelse, kan holde på pladsen, så en tilbagerulning må vente. Afvis den først. Godkend aldrig en ældre release, der stadig venter, når en nyere er ude: så kommer den gamle tilbage.
+- Den, der må ændre workflows på en branch, kan få GitHub til at sætte et grønt mærke på et hvilket som helst commit. Det kan Lars og Jannie selv, men ikke Claudes nøgle. Vi har ikke fundet en lås mod det til en almindelig konto.
 - Claudes nøgle handler som ejeren og kan teknisk set godkende den andens pull request. Se [flytning.md](flytning.md#8-forsøg).

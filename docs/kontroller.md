@@ -31,7 +31,7 @@
 
 ## Kontroller på GitHub
 
-`.github/workflows/checks.yml` kører på hver pull request, når noget lander på `main`, og før hver udgivelse. `main` kræver kun jobbet `all-checks`.
+`.github/workflows/checks.yml` kører på hver pull request, når noget lander på `main`, og før hver udgivelse. `main` kræver kun jobbet **Klar til main** (`all-checks` i filen).
 
 | Job | Ser på |
 |---|---|
@@ -39,10 +39,10 @@
 | **CodeQL** | Farlige mønstre i koden og i workflows. Ethvert fund gør jobbet rødt |
 | **Nye pakker** | Kendte sårbarheder i de pakker, en pull request tilføjer |
 | **SonarQube** | Kravet "Sonar way", og om nogen har accepteret et fund, der ikke står i `sonar-accepted.json` med en grund |
-| **all-checks** | Rød, hvis et af de andre er rødt, afbrudt, væk eller sprunget over uden en kendt grund |
+| **Klar til main** | Rød, hvis et af de andre er rødt, afbrudt, væk eller sprunget over uden en kendt grund |
 
 - **"Ikke slået til endnu"** er en kendt grund: CodeQL og nye pakker kræver et offentligt repo, og SonarQube kræver variablen `SONAR_PROJECT_KEY`. En release sammenlignes ikke med `main` og sendes ikke til SonarQube.
-- **`all-checks` kan ikke gøres grøn ved at fjerne et job.** Listen over job står både i workflowet, i `scripts/github/all-checks.mjs` og i `tests/scripts/github.test.ts`.
+- **Klar til main kan ikke gøres grøn ved at fjerne et job.** Listen over job står både i workflowet, i `scripts/github/all-checks.mjs` og i `tests/scripts/github.test.ts`.
 - **Et accepteret fund i SonarQube** skrives i `sonar-accepted.json` med regel, fil, besked og grund. Filen er beskyttet. To ens fund skal stå der to gange.
 - **Låsene i workflows** (`workflow-locks`): Kun jobbet, der udgiver, må bede Google om adgang. De tre workflows, der udgiver, kalder `deploy.yml` på `main` hos repoets ejer. `pull_request_target` og `workflow_run` er forbudt, og intet gemmes mellem kørsler.
 - **Beskyttede filer** står i `scripts/protected-files.json` og i `.github/CODEOWNERS`. En test fejler, hvis de er forskellige, eller hvis en ny indstillingsfil i roden mangler.
