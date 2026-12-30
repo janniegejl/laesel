@@ -82,6 +82,16 @@ it('never says that all is deleted when nobody knows whether the sign-in is gone
   expect(error.value).toBe('')
 })
 
+it('remembers that something is deleted when nobody knows about the sign-in, until the account is', async () => {
+  user.value = { uid: 'eva' }
+  data.deleteAccount.mockRejectedValueOnce(new AppError('sign-in-unknown'))
+  await start('eva').remove({ method: 'google' })
+  const back = start('eva')
+  expect(back.error.value).toBe(errors['deletion-interrupted'])
+  await back.remove({ method: 'google' })
+  expect(start('eva').error.value).toBe('')
+})
+
 it.each([
   ['succeeds', () => Promise.resolve(), true],
   ['ends without an answer', () => Promise.reject(new AppError('sign-in-unknown')), false],

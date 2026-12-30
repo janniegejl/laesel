@@ -33,3 +33,14 @@ it('names the books that were not saved, as far as they are still on the shelf',
   expect(one?.text).toBe(`${libraryProblems['not-saved']} Det gælder “Haven” og “Fyret”.`)
   expect(noticesOf([problem('gone')], titleOf)[0]?.text).toBe(libraryProblems['not-saved'])
 })
+
+it('only says that the books cannot be loaded when that is known, and otherwise that she can wait', () => {
+  const textOf = (...waiting: boolean[]) =>
+    noticesOf(
+      waiting.map((isWaiting, i) => ({ kind: 'not-loaded', collection: i === 0 ? 'books' : 'dogEars', isWaiting })),
+      () => undefined,
+    ).map(({ text }) => text)
+  expect(textOf(true)).toEqual([libraryProblems.waiting])
+  expect(textOf(true, true)).toEqual([libraryProblems.waiting])
+  expect(textOf(true, false)).toEqual([libraryProblems['not-loaded']])
+})

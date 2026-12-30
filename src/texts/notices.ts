@@ -23,6 +23,9 @@ export function noticesOf(
     const found = (problems ?? []).filter((problem) => problem.kind === kind)
     if (found.length === 0) return []
     if (kind === 'unreadable') return [{ kind, text: libraryProblems.unreadable(found.length) }]
+    // One list that has stopped is worse than one that is late.
+    const isWaiting = found.every((problem) => problem.kind === 'not-loaded' && problem.isWaiting)
+    if (isWaiting) return [{ kind, text: libraryProblems.waiting }]
     if (kind !== 'not-saved') return [{ kind, text: libraryProblems[kind] }]
     const titles = found.map((problem) => ('id' in problem ? titleOf(problem.id) : undefined))
     return [{ kind, text: `${libraryProblems[kind]}${concerns(titles.filter((title) => title !== undefined))}` }]

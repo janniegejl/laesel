@@ -127,6 +127,11 @@ const openBook = async (id: string) => {
   await app.get(`[data-book="${id}"]`).trigger('click')
   await settle()
 }
+const readAloud = () =>
+  app
+    .findAll('.app-toast[role=status]')
+    .map((one) => one.text())
+    .join('')
 const isAsking = () => {
   const closing = new Event('beforeunload', { cancelable: true })
   window.dispatchEvent(closing)
@@ -197,17 +202,59 @@ describe('Min bogreol', () => {
   })
 
   it('does not read a message aloud once more when the dialog that showed it is closed', async () => {
-    const readAloud = () => app.findAll('.app-toast[role=status]').map((one) => one.text())
     await openBook('a')
     toast.show('Noget gik galt.')
     await settle()
-    expect(readAloud()).toContain('Noget gik galt.')
+    expect(readAloud()).toBe('Noget gik galt.')
     await press('Annullér')
     expect(messages()).toEqual(['Noget gik galt.'])
-    expect(readAloud()).toEqual([''])
+    expect(readAloud()).toBe('')
     toast.show('Bogen er opdateret.')
     await settle()
-    expect(readAloud()).toEqual(['Bogen er opdateret.'])
+    expect(readAloud()).toBe('Bogen er opdateret.')
+  })
+
+  it('does not read it aloud again either when the dialog was opened while it showed', async () => {
+    toast.show('Noget gik galt.')
+    await settle()
+    expect(readAloud()).toBe('Noget gik galt.')
+    await openBook('a')
+    expect(messages()).toEqual(['Noget gik galt.'])
+    expect(readAloud()).toBe('')
+    toast.show('Prøv igen.')
+    await settle()
+    expect(readAloud()).toBe('Prøv igen.')
+    await press('Annullér')
+    expect(messages()).toEqual(['Prøv igen.'])
+    expect(readAloud()).toBe('')
+  })
+
+  it('reads a message aloud that comes just when the dialog is closed or opened', async () => {
+    await openBook('a')
+    await fieldOf('Anmeldelse').setValue('En lang tanke')
+    await press('Gem')
+    expect(readAloud()).toBe('Bogen er opdateret.')
+    toast.show('Prøv igen.')
+    await app.get('[data-book="a"]').trigger('click')
+    await settle()
+    expect(isFormOpen()).toBe(true)
+    expect(readAloud()).toBe('Prøv igen.')
+  })
+
+  it('gives the page room for the message below its end, and keeps it, so nothing moves', async () => {
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    box.mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, this.className === 'box' ? window.innerHeight - 90 : 0, 300, 70)
+    })
+    const room = () => app.get<HTMLElement>('.page-layout').element.style.paddingBottom
+    expect(room()).toBe('')
+    toast.show('Bogen er opdateret.')
+    await settle()
+    expect(room()).toBe('90px')
+    toast.clear()
+    await settle()
+    expect(room()).toBe('90px')
+    box.mockRestore()
   })
 
   it('shows a message in one place only, also when a dialog is open', async () => {
@@ -317,6 +364,32 @@ describe('what she is writing', () => {
     user.value = anna
     await settle()
   }
+
+  it('is not offered any more when something newer is saved in the same book', async () => {
+    await write('a', 'Den gamle tanke')
+    await press('Annullér')
+    await write('a', 'Den nye tanke')
+    await press('Gem')
+    // Otherwise Fortryd would open the old one, and Gem would put it over the new one.
+    expect(isAsking()).toBe(false)
+    expect(messages()).toEqual(['Bogen er opdateret.'])
+    await signOutElsewhere()
+    await signInAgain()
+    expect(isFormOpen()).toBe(false)
+  })
+
+  it('goes with its book when that is deleted, but not before it is too late to take it back', async () => {
+    await write('a', 'En lang tanke')
+    await press('Annullér')
+    await openBook('a')
+    await app.get('[aria-label="Slet bogen"]').trigger('click')
+    await press('Ja, slet')
+    expect(isAsking()).toBe(true)
+    // Another message ends the time for taking it back.
+    toast.show('Bogen er opdateret.')
+    await settle()
+    expect(isAsking()).toBe(false)
+  })
 
   it('is asked about before the page is closed, as long as it is only in the message', async () => {
     await write('a', 'En lang tanke')

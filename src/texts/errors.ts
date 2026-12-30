@@ -41,6 +41,9 @@ export const errors: Readonly<Record<AppErrorCode, string>> = {
 /** For the problems in `error` from useLibrary. */
 export const libraryProblems = {
   'not-loaded': 'Vi kan ikke hente alle dine bøger lige nu. Tjek nettet, eller genindlæs siden.',
+  /** Nothing has been heard yet, so it may only be slow. */
+  waiting:
+    'Det tager længere tid end ellers at hente dine bøger. Du kan roligt vente. Genindlæser du siden, begynder det forfra.',
   unreadable: (count: number) =>
     count === 1
       ? 'Én ting på din reol kan ikke vises. Den er ikke slettet.'
