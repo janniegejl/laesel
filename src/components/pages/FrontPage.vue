@@ -5,7 +5,7 @@ import { isFeatureOn } from '../../data/environment'
 import { SIGN_IN } from '../../logic/signInPath'
 import { welcome as texts } from '../../texts/welcome'
 import AppButton from '../atoms/AppButton.vue'
-import BookCover from '../molecules/BookCover.vue'
+import WavingDonkey from '../molecules/WavingDonkey.vue'
 import PageLayout from '../templates/PageLayout.vue'
 
 const router = useRouter()
@@ -16,72 +16,85 @@ const points = [
   ...(isFeatureOn('dogEars') ? [texts.points.dogEars] : []),
   ...(isFeatureOn('bookkeeping') ? [texts.points.bookkeeping] : []),
 ]
-// Wished for, so no heart invites a press that does nothing.
-const books = texts.books.map((book) => ({ ...book, status: 'want' as const }))
+
+function goOn(query: { mode?: 'sign-up' }) {
+  void router.push({ path: SIGN_IN, query })
+}
 </script>
 
 <template>
-  <PageLayout :title="texts.title" is-title-hidden>
-    <!-- Only to be looked at: nobody's books. -->
-    <template #shelf>
-      <ul class="shelf" inert aria-hidden="true">
-        <li v-for="book in books" :key="book.id"><BookCover :book="book" /></li>
-      </ul>
-    </template>
+  <PageLayout :title="texts.title" is-title-hidden is-plain>
     <div class="front-page">
-      <ul class="points" role="list">
+      <WavingDonkey />
+      <h1 class="name">{{ texts.name }}</h1>
+      <p class="lead">{{ texts.lead }}</p>
+      <ul role="list">
         <li v-for="point in points" :key="point.title">
-          <h3>{{ point.title }}</h3>
-          <p>{{ point.text }}</p>
+          <strong>{{ point.title }}</strong>
+          <span>{{ point.text }}</span>
         </li>
       </ul>
-      <AppButton variant="primary" @click="router.push(SIGN_IN)">{{ texts.enter }}</AppButton>
+      <AppButton variant="primary" @click="goOn({ mode: 'sign-up' })">{{ texts.join }}</AppButton>
+      <button type="button" class="enter" @click="goOn({})">{{ texts.enter }}</button>
     </div>
   </PageLayout>
 </template>
 
 <style scoped>
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shelf {
-  display: flex;
-  gap: var(--space-16);
-}
-
-.shelf li {
-  width: 120px;
-}
-
 .front-page {
   display: grid;
   justify-items: center;
-  gap: var(--space-24);
-}
-
-.points {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-16);
+  gap: var(--space-14);
   width: 100%;
-}
-
-.points li {
-  padding: var(--space-18) var(--space-20);
-  border-radius: var(--radius-card);
-  background: var(--card);
-}
-
-h3 {
-  margin: 0;
-  font: var(--text-panel-title);
+  max-width: 340px;
+  margin-inline: auto;
+  text-align: center;
 }
 
 p {
-  margin: var(--space-8) 0 0;
+  margin: 0;
+}
+
+.name {
+  font: 600 48px var(--font-title);
+}
+
+.lead,
+li span {
   color: var(--muted);
+}
+
+ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+li {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: var(--space-10);
+  padding: var(--space-10) 0;
+  border-top: 1px solid var(--line);
+}
+
+strong {
+  font-family: var(--font-title);
+}
+
+.enter {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.enter:hover {
+  color: var(--hover);
 }
 </style>
