@@ -36,6 +36,7 @@ import {
   settle,
   submit,
   valueOf,
+  namesOf,
 } from './user'
 
 vi.mock('../../src/data/auth', () => import('./fakeAuth'))
@@ -651,6 +652,19 @@ describe('a book she finishes', () => {
     dispatchEvent(new KeyboardEvent('keydown'))
     await settle()
     expect(saidDone()).toBe(false)
+  })
+
+  it('comes up on the shelf at the top when the high five is over', async () => {
+    // A spine is read aloud with its title and who wrote it, and this book has nobody.
+    const onSpineShelf = () => namesOf(app, 'button').includes(`${texts.book.by('Åen', '')}, ${texts.status.read}`)
+    await openBook(app, 'Åen')
+    await fill(app, bookForm.status, 'read')
+    await submit(app)
+    expect(onSpineShelf()).toBe(false)
+
+    dispatchEvent(new KeyboardEvent('keydown'))
+    await settle()
+    expect(onSpineShelf()).toBe(true)
   })
 
   it('gets none when something else is changed', async () => {
