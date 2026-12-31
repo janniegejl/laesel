@@ -271,4 +271,10 @@ h1 {
     outline-offset: -3px;
   }
 }
+
+@media (hover: hover) {
+  .link:not([aria-current='page']):hover {
+    color: var(--brand-highlight);
+  }
+}
 </style>

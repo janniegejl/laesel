@@ -23,6 +23,7 @@ import { coverLook } from '../../logic/covers'
 import { isOnlyYear, type DateField } from '../../logic/dates'
 import type { StoredBook } from '../../logic/types'
 import { companionsOf } from '../../logic/companions'
+import { rating as ratingTexts } from '../../texts/rating'
 import { bookForm as texts, genreNames } from '../../texts/bookForm'
 import { bookshelf } from '../../texts/bookshelf'
 import { useSuggestions } from '../../composables/useSuggestions'
@@ -33,7 +34,6 @@ import AppIcon from '../atoms/AppIcon.vue'
 import IconButton from '../atoms/IconButton.vue'
 import OptionToggle from '../atoms/OptionToggle.vue'
 import SelectField from '../atoms/SelectField.vue'
-import StarRating from '../atoms/StarRating.vue'
 import TextField from '../atoms/TextField.vue'
 import BookCover from '../molecules/BookCover.vue'
 import ColorPicker from '../molecules/ColorPicker.vue'
@@ -269,6 +269,14 @@ const preview = computed(() => ({
   isAudiobook: values.value.isAudiobook,
   isFavorite: values.value.isFavorite,
 }))
+const ratings = [0, 1, 2, 3, 4, 5].map((stars) => ({
+  value: String(stars),
+  label: stars === 0 ? ratingTexts.none : '★'.repeat(stars),
+}))
+const chosenRating = computed({
+  get: () => String(values.value.rating),
+  set: (stars) => (values.value.rating = Number(stars)),
+})
 const look = computed(() => coverLook(preview.value))
 </script>
 
@@ -353,8 +361,15 @@ const look = computed(() => coverLook(preview.value))
       :motif-color="look.motifColor"
     />
 
-    <SelectField :model-value="values.status" :label="texts.status" :options="statuses" @update:model-value="choose" />
-    <StarRating v-model="values.rating" :label="texts.rating" />
+    <div class="two">
+      <SelectField
+        :model-value="values.status"
+        :label="texts.status"
+        :options="statuses"
+        @update:model-value="choose"
+      />
+      <SelectField v-model="chosenRating" :label="texts.rating" :options="ratings" />
+    </div>
     <div class="options">
       <OptionToggle v-model="values.isFavorite" :label="texts.favorite">
         <template #icon="{ checked: isOn }"><AppIcon name="heart" :filled="isOn" /></template>
@@ -434,7 +449,27 @@ const look = computed(() => coverLook(preview.value))
       </button>
     </div>
 
-    <!-- Above the long texts, so its list has room to be seen. -->
+    <TextField
+      v-model="values.summary"
+      name="summary"
+      multiline
+      rows="5"
+      :label="texts.summary"
+      :placeholder="texts.summaryQuestion"
+      :error="errorOf('summary')"
+      @blur="check('summary')"
+    />
+    <TextField
+      v-model="values.review"
+      name="review"
+      multiline
+      rows="5"
+      :label="texts.review"
+      :placeholder="texts.reviewQuestion"
+      :error="errorOf('review')"
+      @blur="check('review')"
+    />
+
     <div v-if="onShelf().length > 0" class="companions">
       <div class="suggest" v-on="companionList.events" @keydown.enter.prevent>
         <TextField
@@ -462,27 +497,6 @@ const look = computed(() => coverLook(preview.value))
         </li>
       </ul>
     </div>
-    <TextField
-      v-model="values.summary"
-      name="summary"
-      multiline
-      rows="5"
-      :label="texts.summary"
-      :placeholder="texts.summaryQuestion"
-      :error="errorOf('summary')"
-      @blur="check('summary')"
-    />
-    <TextField
-      v-model="values.review"
-      name="review"
-      multiline
-      rows="5"
-      :label="texts.review"
-      :placeholder="texts.reviewQuestion"
-      :error="errorOf('review')"
-      @blur="check('review')"
-    />
-
     <!-- Pressing a button must not first leave the field: an error that shows up would move the button away. -->
     <div class="actions" @mousedown.prevent>
       <IconButton
@@ -567,7 +581,7 @@ const look = computed(() => coverLook(preview.value))
 .look {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: var(--space-18);
 }
 

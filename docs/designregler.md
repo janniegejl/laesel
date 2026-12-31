@@ -97,7 +97,7 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 
 ## Bevægelse
 
-Tiderne står i `src/design/tokens.css`, og det, koden sætter i gang, i `src/design/motion.ts`. En ny bevægelse skrives i tabellen her.
+Tiderne står i `src/design/tokens.css`, og det, koden sætter i gang, i `src/design/motion.ts`. En ny bevægelse skrives i tabellen her. Alt, der kan trykkes på, svarer i forvejen: det står i `src/design/base.css`.
 
 | Når | Sker der | Tid |
 |---|---|---|
@@ -111,6 +111,10 @@ Tiderne står i `src/design/tokens.css`, og det, koden sætter i gang, i `src/de
 | Et andet år vælges | Rygge kommer op på hylden en efter en | 0,3 s |
 | Menuen på telefonen | Den folder sig ud | 0,32 s |
 | En bog vendes | Den drejer om sig selv | 0,85 s |
+| Man peger på en knap med tekst | Den fyldte bliver lysere, den med kant skifter til `--hover` | 0,15 s |
+| Man peger på en farve eller et motiv | Den løfter sig 2 px | 0,15 s |
+| Man trykker på noget | Det giver sig lidt (0,97) | 0,15 s |
+| En dialog eller en besked kommer | Den kommer op nedefra | 0,18 s |
 
 - **Store bevægelser** kun, hvor en bog ville bevæge sig.
 - **Intet må vente på en bevægelse.** Et klik, et rul eller en tast afbryder den.

@@ -137,4 +137,8 @@ h2 {
 .content {
   padding: var(--space-14) var(--space-24) var(--space-24);
 }
+
+.app-dialog[open] {
+  animation: appear var(--motion-lift) ease-out;
+}
 </style>
