@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useAuth } from '../../data/auth'
 import { signInProviders } from '../../data/environment'
 import { AppError } from '../../logic/appError'
+import { WELCOME } from '../../logic/signInPath'
 import { auth as authTexts } from '../../texts/auth'
 import { errorText } from '../../texts/errorText'
 import { signIn as texts } from '../../texts/signIn'
 import AppButton from '../atoms/AppButton.vue'
 import ProviderButton from '../atoms/ProviderButton.vue'
 import TextField from '../atoms/TextField.vue'
+import WavingDonkey from '../molecules/WavingDonkey.vue'
 import PageLayout from '../templates/PageLayout.vue'
 
 // App.vue takes her to the page she wanted when she is signed in, also when that happens in another tab.
@@ -73,8 +76,13 @@ const WORK: Readonly<Record<Mode, () => Promise<void>>> = {
 </script>
 
 <template>
-  <PageLayout :title="texts.title[mode]">
+  <PageLayout :title="texts.title[mode]" is-title-hidden is-plain>
     <div class="sign-in">
+      <WavingDonkey />
+      <p class="name">
+        <RouterLink :to="WELCOME">{{ texts.name }}</RouterLink>
+      </p>
+      <p v-if="mode !== 'sign-in'" class="mode" aria-hidden="true">{{ texts.title[mode] }}</p>
       <p class="read-aloud" role="status">{{ told }}</p>
       <p v-if="mode === 'reset'" class="help">{{ texts.resetHelp }}</p>
       <form novalidate @submit.prevent="attempt(WORK[mode])">
@@ -109,7 +117,6 @@ const WORK: Readonly<Record<Mode, () => Promise<void>>> = {
       </form>
 
       <template v-if="mode !== 'reset' && signInProviders.length > 0">
-        <p class="or">{{ texts.or }}</p>
         <ProviderButton
           v-for="provider in signInProviders"
           :key="provider"
@@ -121,12 +128,8 @@ const WORK: Readonly<Record<Mode, () => Promise<void>>> = {
 
       <div class="others">
         <button v-if="mode === 'sign-in'" type="button" @click="change('reset')">{{ authTexts.forgotPassword }}</button>
-        <p v-if="mode === 'sign-in'">
-          {{ texts.noUser }} <button type="button" @click="change('sign-up')">{{ authTexts.signUp }}</button>
-        </p>
-        <p v-else>
-          {{ texts.hasUser }} <button type="button" @click="change('sign-in')">{{ authTexts.signIn }}</button>
-        </p>
+        <button v-if="mode === 'sign-in'" type="button" @click="change('sign-up')">{{ authTexts.signUp }}</button>
+        <button v-else type="button" @click="change('sign-in')">{{ authTexts.signIn }}</button>
       </div>
     </div>
   </PageLayout>
@@ -140,7 +143,24 @@ form {
 }
 
 .sign-in {
-  max-width: 420px;
+  width: 100%;
+  max-width: 340px;
+  margin-inline: auto;
+}
+
+.name {
+  font: 600 48px var(--font-title);
+  text-align: center;
+}
+
+.name a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.mode {
+  font: 600 22px var(--font-title);
+  text-align: center;
 }
 
 p {
@@ -156,14 +176,15 @@ p {
   clip-path: inset(50%);
 }
 
-.help,
-.or,
-.others {
+.help {
   color: var(--muted);
 }
 
-.or {
-  text-align: center;
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-10);
 }
 
 .error {

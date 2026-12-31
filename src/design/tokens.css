@@ -43,6 +43,8 @@
   --paper-line: #dccbd2;
   --paper-accent: #b8481a;
   --logo: #fff6ec;
+  /* Behind the donkey's portrait, light also in the dark, as he is dark himself. */
+  --portrait: #f4dfe6;
   /* On the plum top of the page: thin lines, and the outline of the books that are not there yet. */
   --plum-line: #6e3359;
   --plum-outline: rgba(251,239,244,.45);

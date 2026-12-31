@@ -135,6 +135,7 @@ export const gallery = {
     allYears: 'Alle år på én gang, med en overskrift for hvert.',
   },
   emptyState: { name: 'EmptyState', about: 'Når der ikke er noget at vise endnu, eller en søgning intet finder.' },
+  wavingDonkey: { name: 'WavingDonkey', about: 'Æslet, der siger hej over login.' },
   paperList: {
     name: 'PaperList',
     about: 'Forslag under et felt.',
