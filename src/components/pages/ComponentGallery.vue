@@ -49,6 +49,7 @@ import DogEarCollection from '../organisms/DogEarCollection.vue'
 import DogEarForm from '../organisms/DogEarForm.vue'
 import CharacterGallery from '../organisms/CharacterGallery.vue'
 import BookView from '../organisms/BookView.vue'
+import HighFive from '../organisms/HighFive.vue'
 import CompanionList from '../organisms/CompanionList.vue'
 import OrphanDogEars from '../organisms/OrphanDogEars.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
@@ -82,6 +83,7 @@ const dogEarDraft = ref({ ...EMPTY_DRAFT })
 const dogEarSearch = ref('')
 const dogEarBook = ref('')
 const exampleBooks: StoredBook[] = [{ id: 'example', title: texts.bookTitles.short, status: 'read' }]
+const isCelebrating = ref(false)
 const viewedExample: StoredBook = {
   id: 'viewed',
   title: texts.bookTitles.short,
@@ -454,6 +456,12 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
           <BookView :book="viewedExample" :icons="[{ kind: 'review' }]">
             <CompanionList :books="exampleBooks" />
           </BookView>
+        </section>
+        <section>
+          <h3>{{ texts.highFive.name }}</h3>
+          <p>{{ texts.highFive.about }}</p>
+          <button type="button" @click="isCelebrating = true">{{ texts.highFive.play }}</button>
+          <HighFive v-if="isCelebrating" :book="viewedExample" @done="isCelebrating = false" />
         </section>
 
         <section>
