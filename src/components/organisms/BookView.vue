@@ -86,6 +86,21 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
 </template>
 
 <style scoped>
+/* Here each icon has a ring of its own, and on the shelf none of them has. */
+.icons :deep(.book-icons) {
+  gap: var(--space-8);
+  margin: 0;
+}
+
+.icons :deep(.icon-button) {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--space-10);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+}
+
 .book-view {
   display: grid;
   gap: var(--space-24);

@@ -38,7 +38,7 @@ const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; another: []
         >
           <AppIcon name="heart" :filled="dogEar.isFavorite === true" />
         </IconButton>
-        <RoundButton v-if="hasOthers" class="another" :label="texts.another" @click="emit('another')">
+        <RoundButton v-if="hasOthers" class="another" variant="plum" :label="texts.another" @click="emit('another')">
           <AppIcon name="shuffle" />
         </RoundButton>
       </div>
@@ -54,8 +54,8 @@ const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; another: []
   gap: var(--space-18);
   margin-bottom: var(--space-24);
   padding: var(--space-24) var(--space-24) var(--space-16);
-  border-radius: var(--radius-card) 0 var(--radius-card) var(--radius-card);
-  background: linear-gradient(225deg, transparent 33px, var(--selected-surface) 33.5px);
+  border-radius: var(--radius-surface) 0 var(--radius-surface) var(--radius-surface);
+  background: linear-gradient(225deg, transparent 33px, var(--surface-pink) 33.5px);
 }
 
 .large-quote::before {
@@ -70,6 +70,7 @@ const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; another: []
 
 .cover {
   flex: none;
+  width: clamp(64px, 8vw, 84px);
 }
 
 .words {

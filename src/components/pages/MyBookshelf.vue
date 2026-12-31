@@ -138,9 +138,7 @@ const year = computed({
   set: (chosen) => (choice.value = chooseYear(books.value, chosen)),
 })
 const lead = computed(() => {
-  const found = leadOf(books.value, view.value.year, today.value)
-  if (found.kind === 'year') return texts.lead.year(found.year)
-  return found.kind === 'this-year' ? texts.lead.readThisYear(found.count) : texts.lead.start
+  return texts.leadOf(leadOf(books.value, view.value.year, today.value))
 })
 const readTitle = computed(() => {
   const { year: shown, years, isSearching } = view.value

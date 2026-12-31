@@ -29,6 +29,8 @@ const toast = useToast()
 const router = useRouter()
 // App.vue makes a new page for each user, so this one belongs to one user from beginning to end.
 const uid = useAuth().user.value?.uid ?? ''
+// A constant: a fixed address in the template would have to exist when the app is built.
+const DONKEY = '/aeslet-boeger.svg'
 const copy = useCopyOut({ uid, download: downloadFile, today: () => toDateText(new Date()) })
 const { savedOn, outcome } = copy
 const failed = ref(0)
@@ -104,7 +106,7 @@ async function setGoal(goal: number) {
 </script>
 
 <template>
-  <PageLayout :title="texts.title">
+  <PageLayout :title="texts.title" has-shelf>
     <template v-if="loaded">
       <EmptyState v-if="books.length === 0" :title="texts.empty.title" :message="texts.empty.message" />
       <template v-else>
@@ -182,11 +184,14 @@ async function setGoal(goal: number) {
         </div>
 
         <section class="panel backup">
-          <h3>{{ texts.backup.title }}</h3>
-          <p>{{ accountTexts.copy.help }}</p>
-          <p class="quiet">
-            {{ savedOn ? accountTexts.copy.savedOn(formatDate(savedOn)) : accountTexts.copy.notSavedYet }}
-          </p>
+          <img :src="DONKEY" alt="" />
+          <div>
+            <h3>{{ texts.backup.title }}</h3>
+            <p>{{ accountTexts.copy.help }}</p>
+            <p class="quiet">
+              {{ savedOn ? accountTexts.copy.savedOn(formatDate(savedOn)) : accountTexts.copy.notSavedYet }}
+            </p>
+          </div>
           <div class="choices">
             <SaveCopy :outcome="outcome" @save="copy.save()" />
             <!-- Putting a copy in is done on the page of the account, which asks first. -->
@@ -199,8 +204,31 @@ async function setGoal(goal: number) {
 </template>
 
 <style scoped>
+.panel.backup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-16) var(--space-24);
+  border-radius: var(--radius-surface);
+  background: var(--surface-pink);
+}
+
+.backup img {
+  flex: none;
+  width: 72px;
+}
+
+.backup > div:first-of-type {
+  flex: 1 1 260px;
+}
+
 .backup p {
   max-width: 60ch;
+  margin-block: var(--space-6) 0;
+}
+
+.backup h3 {
+  margin: 0;
 }
 
 .choices {
@@ -229,8 +257,8 @@ async function setGoal(goal: number) {
 
 .figures {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-16);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-12);
   margin-bottom: var(--space-16);
 }
 
@@ -246,10 +274,16 @@ async function setGoal(goal: number) {
   background: var(--card);
 }
 
+.figure {
+  container-type: inline-size;
+}
+
 .figure strong {
   display: block;
   font: var(--text-number-large);
-  overflow-wrap: anywhere;
+  /* A long number gets smaller rather than broken in two. */
+  font-size: min(clamp(34px, 3.8vw, 48px), 28cqi);
+  white-space: nowrap;
 }
 
 .figure span,
@@ -321,14 +355,13 @@ small {
   color: var(--selected);
 }
 
-@media (min-width: 700px) {
-  .figures {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 /* Three rows: the figures, then months, gender and genres, then countries and the best. */
 @media (min-width: 1100px) {
+  .figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-16);
+  }
+
   .figures.with-goal {
     grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
   }
