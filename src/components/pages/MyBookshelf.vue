@@ -20,6 +20,8 @@ import { afterSaving, chooseYear, leadOf, shelfView, START } from '../../logic/s
 import { readAgain } from '../../logic/reread'
 import { bookIcons, type BookIcon, type BookText } from '../../logic/bookIcons'
 import { sortBooks } from '../../logic/shelf'
+import { companionsOf } from '../../logic/companions'
+import type { StoredBook } from '../../logic/types'
 import { DOG_EARS, HOME } from '../../logic/signInPath'
 import { bookForm as formTexts, genreNames } from '../../texts/bookForm'
 import { bookshelf as texts } from '../../texts/bookshelf'
@@ -37,6 +39,7 @@ import AppDialog from '../organisms/AppDialog.vue'
 import BookForm from '../organisms/BookForm.vue'
 import BookShelf from '../organisms/BookShelf.vue'
 import BookView from '../organisms/BookView.vue'
+import CompanionList from '../organisms/CompanionList.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
 import YearStacks from '../organisms/YearStacks.vue'
@@ -70,10 +73,25 @@ const order = useSortOrder()
 const { filter, matching, title: filterTitle, others, show, choose, showAll, back } = useShelfFilter()
 const filtered = computed(() => sortBooks(matching.value, order.value))
 /** Dog-ears are only shown where their page is. */
+const companions = computed(() => companionsOf(books.value))
+const companionsFor = (id: string) => companions.value.get(id) ?? []
 const icons = computed(() => {
   const ears = isFeatureOn('dogEars') ? dogEars.value : []
-  return new Map(books.value.map((book) => [book.id, bookIcons(book, ears)]))
+  return new Map(books.value.map((book) => [book.id, bookIcons(book, ears, companions.value.has(book.id))]))
 })
+/** A book she chose as a companion may have said no to this one before. Her newest choice counts. */
+function saveBook(changes: Partial<StoredBook>, chosen: readonly string[]) {
+  const id = openForm.value?.bookId ?? openForm.value?.newId
+  void save(changes)
+  for (const other of books.value) {
+    const refused = other.excludedCompanionIds
+    if (!id || !chosen.includes(other.id) || !refused?.includes(id)) continue
+    const left = refused.filter((one) => one !== id)
+    updateBook(other.id, { excludedCompanionIds: left.length > 0 ? left : undefined }).catch((problem: unknown) =>
+      toast.show(errorText(problem)),
+    )
+  }
+}
 /** A text is read in a small window of its own, and dog-ears on their page. */
 const reading = ref<{ id: string; kind: BookText }>()
 const readingBook = computed(() => findBook(reading.value?.id))
@@ -81,6 +99,10 @@ function showIcon(id: string, kind: BookIcon['kind']) {
   if (kind === 'back') bookView.show(id, 'back')
   else if (kind === 'summary' || kind === 'review' || kind === 'companionNotes') reading.value = { id, kind }
   else void router.push({ path: DOG_EARS, query: { book: id } })
+}
+function showCompanion(id: string) {
+  reading.value = undefined
+  bookView.show(id)
 }
 const bookView = useBookView()
 const viewedBook = bookView.book
@@ -379,7 +401,7 @@ async function toggleFavorite(id: string) {
         :dog-ear-count="dogEarCount"
         :books="books"
         :starts-at-summary="isAtSummary"
-        @save="save"
+        @save="saveBook"
         @remove="removeOpened"
         @use-existing="goOnWith"
         @cancel="leave"
@@ -410,7 +432,9 @@ async function toggleFavorite(id: string) {
         @show-icon="showIcon(viewedBook.id, $event)"
         @write-summary="writeSummary(viewedBook.id)"
         @read-again="readOpenedAgain(viewedBook)"
-      />
+      >
+        <CompanionList :books="companionsFor(viewedBook.id)" @show="bookView.show" />
+      </BookView>
       <ConfirmDialog
         v-if="isAskingToDelete"
         :title="formTexts.delete.question(viewedBook.title)"
@@ -424,6 +448,11 @@ async function toggleFavorite(id: string) {
     <AppDialog v-if="reading && readingBook" :title="texts.icons[reading.kind]" @close="reading = undefined">
       <h3>{{ readingBook.title }}</h3>
       <p class="written">{{ readingBook[reading.kind] }}</p>
+      <CompanionList
+        v-if="reading.kind === 'companionNotes'"
+        :books="companionsFor(readingBook.id)"
+        @show="showCompanion"
+      />
     </AppDialog>
   </PageLayout>
 </template>

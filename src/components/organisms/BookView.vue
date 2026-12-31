@@ -80,6 +80,7 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
       <AppButton v-if="book.status === 'read'" variant="ghost" @click="emit('readAgain')">
         <AppIcon name="restart" />{{ bookForm.readAgain }}
       </AppButton>
+      <div class="more"><slot /></div>
     </div>
   </div>
 </template>
@@ -123,6 +124,10 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
 .about {
   justify-self: stretch;
   min-width: 0;
+}
+
+.more {
+  margin-top: var(--space-24);
 }
 
 .stars {

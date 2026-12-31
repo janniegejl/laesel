@@ -16,15 +16,18 @@ import {
   type BookDraft,
   type FormField,
   type FormProblems,
+  idsIn,
+  writeCompanion,
 } from '../../logic/bookForm'
 import { coverLook } from '../../logic/covers'
 import { isOnlyYear, type DateField } from '../../logic/dates'
 import type { StoredBook } from '../../logic/types'
+import { companionsOf } from '../../logic/companions'
 import { bookForm as texts, genreNames } from '../../texts/bookForm'
 import { bookshelf } from '../../texts/bookshelf'
 import { useSuggestions } from '../../composables/useSuggestions'
 import { formatDate } from '../../logic/dates'
-import { bookWithTitle, detailsOf, spelledOnShelf, suggestionsFor } from '../../logic/suggestions'
+import { booksFor, bookWithTitle, detailsOf, spelledOnShelf, suggestionsFor } from '../../logic/suggestions'
 import AppButton from '../atoms/AppButton.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import IconButton from '../atoms/IconButton.vue'
@@ -55,7 +58,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   /** Only the fields that are different from the stored book. One she has emptied is undefined. */
-  save: [changes: Partial<StoredBook>]
+  save: [changes: Partial<StoredBook>, chosenCompanions: string[]]
   /** She has said yes to deleting the book. */
   remove: []
   /** The book she is adding is on the shelf, and she would rather go on with that one. */
@@ -117,7 +120,7 @@ async function submit() {
   lookAtDates()
   const wrong = Object.keys(problems.value) as FormField[]
   if (wrong.length === 0) {
-    emit('save', changesToSave(current.value, stored.value))
+    emit('save', changesToSave(current.value, stored.value), idsIn(values.value.companionsAdded))
     return
   }
   checked.value = new Set(Object.keys(values.value) as FormField[])
@@ -187,6 +190,30 @@ const EXISTING = {
   reading: { how: 'show', label: texts.help.show },
   want: { how: 'begin', label: texts.help.begin },
 } as const
+
+/** The books that go with this one, as they will be when she saves. */
+const companions = computed(() => {
+  const own = stored.value?.id
+  const linked = own ? (companionsOf(onShelf()).get(own) ?? []) : []
+  const ids = new Set([...linked.map(({ id }) => id), ...idsIn(values.value.companionsAdded)])
+  for (const id of idsIn(values.value.companionsRemoved)) ids.delete(id)
+  return onShelf().filter(({ id }) => id !== own && ids.has(id))
+})
+const companionSearch = ref('')
+const companionItems = computed(() => {
+  const taken = new Set([stored.value?.id, ...companions.value.map(({ id }) => id)])
+  return booksFor(onShelf(), companionSearch.value)
+    .filter(({ id }) => !taken.has(id))
+    .map(({ id, title, author }) => ({ value: id, label: title, ...(author && { note: author }) }))
+})
+const companionList = useSuggestions(
+  () => companionItems.value.map(({ value }) => value),
+  (id) => {
+    current.value = writeCompanion(current.value, id, true)
+    companionSearch.value = ''
+  },
+)
+const removeCompanion = (id: string) => (current.value = writeCompanion(current.value, id, false))
 
 const startedId = useId()
 const startedYear = computed(() => (isOnlyYear(values.value.started) ? values.value.started : ''))
@@ -404,6 +431,34 @@ const look = computed(() => coverLook(preview.value))
       </button>
     </div>
 
+    <!-- Above the long texts, so its list has room to be seen. -->
+    <div v-if="onShelf().length > 0" class="companions">
+      <div class="suggest" v-on="companionList.events" @keydown.enter.prevent>
+        <TextField
+          v-model="companionSearch"
+          name="companion"
+          :label="texts.companions.label"
+          :placeholder="texts.companions.placeholder"
+          autocomplete="off"
+          v-bind="companionList.attributes.value"
+        />
+        <PaperList
+          v-if="companionList.isOpen.value"
+          :id="companionList.id"
+          :label="texts.companions.list"
+          :items="companionItems"
+          :active="companionList.active.value"
+          @choose="companionList.pick"
+        />
+      </div>
+      <ul v-if="companions.length > 0" class="chosen" role="list">
+        <li v-for="one in companions" :key="one.id">
+          <AppButton variant="ghost" :aria-label="texts.companions.remove(one.title)" @click="removeCompanion(one.id)">
+            {{ one.title }} <span aria-hidden="true">×</span>
+          </AppButton>
+        </li>
+      </ul>
+    </div>
     <TextField
       v-model="values.summary"
       name="summary"
@@ -455,6 +510,15 @@ const look = computed(() => coverLook(preview.value))
 </template>
 
 <style scoped>
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .suggest {
   position: relative;
 }

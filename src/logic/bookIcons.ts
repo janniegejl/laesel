@@ -7,10 +7,13 @@ export type BookIcon = { kind: BookText | 'back' } | { kind: DogEar['kind']; cou
 const TEXTS: readonly BookText[] = ['summary', 'review', 'companionNotes']
 const DOG_EARS: readonly DogEar['kind'][] = ['quote', 'note', 'character']
 
-export function bookIcons(book: Book, dogEars: readonly DogEar[]): BookIcon[] {
+/** The "&" is also there for a book with companions and nothing written about them. */
+export function bookIcons(book: Book, dogEars: readonly DogEar[], hasCompanions = false): BookIcon[] {
   const own = dogEars.filter(({ bookId }) => bookId === book.id)
   return [
-    ...TEXTS.filter((field) => book[field]?.trim()).map((kind) => ({ kind })),
+    ...TEXTS.filter((field) => book[field]?.trim() || (field === 'companionNotes' && hasCompanions)).map((kind) => ({
+      kind,
+    })),
     ...DOG_EARS.map((kind) => ({ kind, count: own.filter((ear) => ear.kind === kind).length })).filter(
       ({ count }) => count > 0,
     ),
