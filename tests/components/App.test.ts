@@ -30,6 +30,6 @@ it('says that it is opening, and after 10 seconds that something is wrong, with 
   await vi.advanceTimersByTimeAsync(100)
   expect(app.text()).not.toContain(layout.starting)
   expect(app.text()).not.toContain(layout.startingSlowly)
-  expect(router.currentRoute.value.path).toBe('/sign-in')
+  expect(router.currentRoute.value.path).toBe('/welcome')
   app.unmount()
 })

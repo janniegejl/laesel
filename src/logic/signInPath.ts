@@ -1,6 +1,8 @@
 // Which page she comes to: the sign-in page when a page asks for it, and back to the page she wanted afterwards.
 export const HOME = '/'
 export const SIGN_IN = '/sign-in'
+/** The front page, for someone who is not signed in. */
+export const WELCOME = '/welcome'
 export const ACCOUNT = '/account'
 export const DOG_EARS = '/dog-ears'
 export const BOOKKEEPING = '/bookkeeping'
@@ -28,11 +30,17 @@ export interface Destination {
   isPublic: boolean
   /** The page she wanted, from the address of the sign-in page. */
   next: unknown
+  /** She comes from outside, not from a page in the app, where she may just have signed out. */
+  isArrival?: boolean
 }
 
 /** Where to go instead, or null when she may see the page. */
-export function redirectFor({ fullPath, isSignIn, isPublic, next }: Destination, isSignedIn: boolean): string | null {
+export function redirectFor(
+  { fullPath, isSignIn, isPublic, next, isArrival }: Destination,
+  isSignedIn: boolean,
+): string | null {
   if (isSignIn) return isSignedIn ? ownPath(next) : null
   if (isSignedIn || isPublic) return null
-  return fullPath === HOME ? SIGN_IN : `${SIGN_IN}?${new URLSearchParams({ next: fullPath }).toString()}`
+  if (fullPath === HOME) return isArrival ? WELCOME : SIGN_IN
+  return `${SIGN_IN}?${new URLSearchParams({ next: fullPath }).toString()}`
 }

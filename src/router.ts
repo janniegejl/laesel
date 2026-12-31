@@ -2,12 +2,13 @@ import { nextTick, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import AccountSettings from './components/pages/AccountSettings.vue'
 import DogEars from './components/pages/DogEars.vue'
+import FrontPage from './components/pages/FrontPage.vue'
 import MyBookkeeping from './components/pages/MyBookkeeping.vue'
 import MyBookshelf from './components/pages/MyBookshelf.vue'
 import SignIn from './components/pages/SignIn.vue'
 import { useAuth } from './data/auth'
 import { isFeatureOn } from './data/environment'
-import { ACCOUNT, BOOKKEEPING, DOG_EARS, HOME, redirectFor, SIGN_IN } from './logic/signInPath'
+import { ACCOUNT, BOOKKEEPING, DOG_EARS, HOME, redirectFor, SIGN_IN, WELCOME } from './logic/signInPath'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -23,6 +24,7 @@ export const router = createRouter({
   routes: [
     { path: HOME, component: MyBookshelf },
     { path: SIGN_IN, name: 'sign-in', component: SignIn, meta: { isPublic: true } },
+    { path: WELCOME, name: 'welcome', component: FrontPage, meta: { isPublic: true } },
     { path: ACCOUNT, component: AccountSettings },
     ...(isFeatureOn('bookkeeping') ? [{ path: BOOKKEEPING, component: MyBookkeeping }] : []),
     ...(isFeatureOn('dogEars') ? [{ path: DOG_EARS, component: DogEars }] : []),
@@ -49,14 +51,18 @@ async function whenKnown(): Promise<void> {
   })
 }
 
-router.beforeEach(async ({ fullPath, name, meta, query }) => {
+router.beforeEach(async ({ fullPath, name, meta, query }, from) => {
   const isPublic = meta.isPublic ?? false
-  const isSignIn = name === 'sign-in'
+  // The front page is left when she is signed in, just as the sign-in page is.
+  const isSignIn = name === 'sign-in' || name === 'welcome'
   // The page with every component works without the database.
   if (isPublic && !isSignIn) return true
   await whenKnown()
   const isSignedIn = useAuth().user.value !== null
-  const instead = redirectFor({ fullPath, isSignIn, isPublic, next: query.next }, isSignedIn)
+  const instead = redirectFor(
+    { fullPath, isSignIn, isPublic, next: query.next, isArrival: from.matched.length === 0 },
+    isSignedIn,
+  )
   return instead === null || { ...router.resolve(instead), replace: true }
 })
 
