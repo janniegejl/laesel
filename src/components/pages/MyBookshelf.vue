@@ -133,6 +133,8 @@ const isRainbow = useShelfRainbow()
 const view = computed(() =>
   shelfView(books.value, choice.value, { order: order.value, today: today.value, genreNames }),
 )
+/** A book that gets a high five only comes up here when it is done. */
+const spines = computed(() => view.value.spines.filter(({ id }) => id !== celebrated.value?.id))
 const year = computed({
   get: () => view.value.year,
   set: (chosen) => (choice.value = chooseYear(books.value, chosen)),
@@ -309,7 +311,7 @@ async function toggleFavorite(id: string) {
     <template #shelf>
       <!-- An empty shelf says that the first book is missing, which nobody knows before the books are here. -->
       <div v-if="loaded || books.length > 0" class="shelf-row">
-        <SpineShelf class="spines" :books="view.spines" :year="view.year" :is-rainbow="isRainbow" @open="openBook" />
+        <SpineShelf class="spines" :books="spines" :year="view.year" :is-rainbow="isRainbow" @open="openBook" />
         <YearStacks :stacks="view.stacks" :is-rainbow="isRainbow" @choose="year = $event" />
       </div>
       <div v-else class="shelf-place" />
@@ -363,6 +365,7 @@ async function toggleFavorite(id: string) {
           :books="view.read"
           :icons="icons"
           :group-by-year="order === 'date'"
+          :arriving="celebrated?.id"
           @show-icon="showIcon"
           @open="openBook"
           @toggle-favorite="toggleFavorite"
