@@ -6,6 +6,7 @@ export const WELCOME = '/welcome'
 export const ACCOUNT = '/account'
 export const DOG_EARS = '/dog-ears'
 export const BOOKKEEPING = '/bookkeeping'
+export const SIDESPRING = '/sidespring'
 
 /** Only for reading an address with. No page is ever loaded from it. */
 const HERE = 'https://app.invalid'

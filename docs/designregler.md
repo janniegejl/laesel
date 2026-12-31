@@ -90,6 +90,7 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 - **Topmenuen bliver, som den er.** Andre udgaver er prøvet og valgt fra.
 - **Forsiden** (for dem, der ikke er logget ind) viser en reol med opdigtede bøger øverst, tre korte forklaringer og én orange knap. Kun det, appen kan, nævnes, og aldrig Bogomslag.
 - **Login** har ingen top. Øverst siger æslet "Hej! Godt at se dig." og vinker i en rund ramme på `--portrait`, derunder navnet "Læsel", felterne, én orange knap, Google og Apple, og nederst to links.
+- **Sidespring** er en billedbog på `--plum-fixed`: tegning til venstre, spørgsmål til højre, på telefon tegningen øverst. Siderne er papir i begge temaer. Hele bogen er én knap, og en bar pil går tilbage. Lyden er slået fra, til man vælger den.
 - **Den tomme reol:** det sovende æsel på hylden ved siden af en stiplet plads til den første bog, og derunder én orange knap.
 - **Reolen står øverst på alle sider** med rygge og årsstabler. Et tryk på en ryg åbner bogen, et tryk på en stabel går til reolen for det år. Det lilla går lige så langt ned under hylden, som det når op over navnet (24-48 px), og der er lige så meget luft ned til indholdet.
 - **Æselører** har ingen synlig overskrift, for fanerne siger, hvor man er. Søgefeltet står ved siden af den første overskrift, og på en telefon over den. Det store citat ligger på `--surface-pink` med en blommefarvet bland-knap, og omslagene i striben er dæmpede, til de vælges.
@@ -113,6 +114,7 @@ Tiderne står i `src/design/tokens.css`, og det, koden sætter i gang, i `src/de
 | Et æseløre er gemt | Kortet lander med et lille hop og lyser op | 0,56 s |
 | Et andet år vælges | Rygge kommer op på hylden en efter en | 0,3 s |
 | Menuen på telefonen | Den folder sig ud | 0,32 s |
+| Der bladres i Sidespring | Fire blade vendes, seks ved start forfra | 0,62 s pr. blad |
 | Login-siden | Æslet vinker i sin runde ramme | 1,4 s |
 | Reolen er tom | Æslet sover og trækker vejret roligt | 3,5 s |
 | En bog vendes | Den drejer om sig selv | 0,85 s |
@@ -173,7 +175,7 @@ Komponenterne ligger i `src/components/`. Et navn med **(ny)** findes ikke endnu
 | Persongalleri | `CharacterGallery` (ny) | |
 | NøgleTal, Diagrammer | `KeyFigure`, `Charts` (ny) | |
 | Læsertype | `ReaderType` (ny) | |
-| Sidespring | `ConversationPrompts` (ny) | |
+| Sidespring | `ConversationPrompts`, `PromptPage`, `PromptFold` | |
 
 ### Tokens
 

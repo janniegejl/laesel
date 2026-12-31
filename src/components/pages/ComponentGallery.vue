@@ -18,6 +18,9 @@ import AppChip from '../atoms/AppChip.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import SleepingDonkey from '../molecules/SleepingDonkey.vue'
 import WavingDonkey from '../molecules/WavingDonkey.vue'
+import PromptFold from '../molecules/PromptFold.vue'
+import PromptPage from '../molecules/PromptPage.vue'
+import ConversationPrompts from '../organisms/ConversationPrompts.vue'
 import CornerRibbon from '../atoms/CornerRibbon.vue'
 import IconButton from '../atoms/IconButton.vue'
 import OptionToggle from '../atoms/OptionToggle.vue'
@@ -602,6 +605,13 @@ const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
         </section>
 
         <section>
+          <h3>{{ texts.prompts.name }}</h3>
+          <p>{{ texts.prompts.about }}</p>
+          <PromptFold class="fold-sample" />
+          <PromptPage side="right" :index="0" />
+          <ConversationPrompts />
+        </section>
+        <section>
           <h3>{{ texts.wavingDonkey.name }}</h3>
           <p>{{ texts.wavingDonkey.about }}</p>
           <WavingDonkey />
@@ -741,6 +751,11 @@ const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
 </template>
 
 <style scoped>
+.fold-sample {
+  width: 92px;
+  height: 92px;
+}
+
 .sample {
   display: inline-block;
   font: var(--text-panel-title);

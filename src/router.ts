@@ -1,6 +1,7 @@
 import { nextTick, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import AccountSettings from './components/pages/AccountSettings.vue'
+import BookClubPrompts from './components/pages/BookClubPrompts.vue'
 import DogEars from './components/pages/DogEars.vue'
 import FrontPage from './components/pages/FrontPage.vue'
 import MyBookkeeping from './components/pages/MyBookkeeping.vue'
@@ -8,7 +9,7 @@ import MyBookshelf from './components/pages/MyBookshelf.vue'
 import SignIn from './components/pages/SignIn.vue'
 import { useAuth } from './data/auth'
 import { isFeatureOn } from './data/environment'
-import { ACCOUNT, BOOKKEEPING, DOG_EARS, HOME, redirectFor, SIGN_IN, WELCOME } from './logic/signInPath'
+import { ACCOUNT, BOOKKEEPING, DOG_EARS, HOME, redirectFor, SIDESPRING, SIGN_IN, WELCOME } from './logic/signInPath'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -28,6 +29,7 @@ export const router = createRouter({
     { path: ACCOUNT, component: AccountSettings },
     ...(isFeatureOn('bookkeeping') ? [{ path: BOOKKEEPING, component: MyBookkeeping }] : []),
     ...(isFeatureOn('dogEars') ? [{ path: DOG_EARS, component: DogEars }] : []),
+    ...(isFeatureOn('sidespring') ? [{ path: SIDESPRING, component: BookClubPrompts }] : []),
     { path: '/:unknown(.*)*', redirect: HOME },
   ],
 })
