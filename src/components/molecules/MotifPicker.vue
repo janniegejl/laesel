@@ -89,4 +89,11 @@ button[aria-pressed='true'] {
 button:focus-visible {
   outline-offset: 4px;
 }
+
+@media (hover: hover) {
+  .cover:hover,
+  .automatic:hover {
+    transform: translateY(-2px);
+  }
+}
 </style>

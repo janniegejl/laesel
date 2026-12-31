@@ -7,7 +7,6 @@ import type { BookDraft, FormProblem } from '../../src/logic/bookForm'
 import type { StoredBook } from '../../src/logic/types'
 import { bookForm as texts } from '../../src/texts/bookForm'
 import { common } from '../../src/texts/common'
-import { rating } from '../../src/texts/rating'
 import { errorsOn, fill, get, has, keyboard, press, submit, tick, valueOf } from './user'
 
 enableAutoUnmount(afterEach)
@@ -122,7 +121,7 @@ describe('only what she changed is sent', () => {
     await fill(form, texts.author, '')
     await fill(form, texts.pages, '')
     await fill(form, texts.finished, '')
-    await tick(form, rating.remove)
+    await fill(form, texts.rating, '0')
     // Nothing but spaces is as empty as it was.
     await fill(form, texts.country, '  ')
     expect(await save(form)).toStrictEqual([
@@ -217,7 +216,7 @@ describe('everything there is to fill in', () => {
     await fill(form, texts.review, 'Endnu bedre.')
     await fill(form, texts.summary, 'En have.')
     await fill(form, texts.finished, '2026-02-11')
-    await tick(form, rating.outOfFive(2))
+    await fill(form, texts.rating, '2')
     await tick(form, texts.favorite)
     await tick(form, texts.audiobook)
     expect(await save(form)).toStrictEqual([

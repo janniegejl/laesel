@@ -86,4 +86,11 @@ select:disabled {
   font: var(--text-small);
   overflow-wrap: anywhere;
 }
+
+@media (hover: hover) {
+  select:not(:disabled):hover {
+    border-color: var(--hover);
+    color: var(--hover);
+  }
+}
 </style>
