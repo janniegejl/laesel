@@ -16,6 +16,7 @@ const hello = ref(false)
         <label>Adgangskode<input v-model="password" type="password" /></label>
         <button type="submit" class="go">Log ind</button>
         <button type="button" class="google" @click="hello = true">Fortsæt med Google</button>
+        <button type="button" class="google" @click="hello = true">Fortsæt med Apple</button>
         <div class="links">
           <button type="button">Glemt adgangskode?</button>
           <button type="button">Opret bruger</button>
