@@ -5,7 +5,9 @@ import { toBackup, type StoredDocument } from '../logic/backup'
 import { toDateText } from '../logic/dates'
 import {
   createPlan,
+  hasOtherGoals,
   hasSameContent,
+  missingGoals,
   readFile,
   splitIntoBatches,
   toRecords,
@@ -106,8 +108,19 @@ async function saveBatch(uid: string, records: ImportRecord[]): Promise<ImportRe
       places.filter(({ found }) => !found.exists()),
     ]
     missing.forEach(({ record, found }) => transaction.set(found.ref, { ...record.data }))
+    // The goals are one document with a goal for each year, so what is missing in it is filled in.
+    const unfilled = there.filter(({ record, found }) => {
+      const own = record.kind === 'goal' ? readStoredGoals(found.data())?.item : undefined
+      if (!own) return true
+      const added = missingGoals(record.data, own)
+      if (added) transaction.set(found.ref, added, { merge: true })
+      // Told as being there already, when not all of the copy's goals could be taken.
+      return hasOtherGoals(record.data, own)
+    })
     // The same one is from this import, when the answer to an earlier attempt was lost.
-    return there.filter(({ record, found }) => !hasSameContent(record.data, found.data())).map(({ record }) => record)
+    return unfilled
+      .filter(({ record, found }) => record.kind === 'goal' || !hasSameContent(record.data, found.data()))
+      .map(({ record }) => record)
   }
   // Without a connection three attempts take a few seconds, and the usual five take ten.
   return send(runTransaction(connectToServer(), save, { maxAttempts: 3 }))

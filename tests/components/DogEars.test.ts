@@ -7,7 +7,7 @@ import { common } from '../../src/texts/common'
 import { dogEars as texts } from '../../src/texts/dogEars'
 import { anna, user } from './fakeAuth'
 import { calls, ears, refusedEars, startWith } from './fakeLibrary'
-import { errorsOn, fill, press, settle, submit, valueOf } from './user'
+import { errorsOn, fill, has, press, settle, submit, valueOf } from './user'
 
 vi.mock('../../src/data/auth', () => import('./fakeAuth'))
 vi.mock('../../src/data/library', () => import('./fakeLibrary'))
@@ -40,6 +40,22 @@ afterEach(async () => {
 })
 
 const bodyOf = () => app.text()
+
+describe('a dog-ear whose book is gone', () => {
+  it('is shown with its text, and is deleted only when she says so, with no offer that cannot be kept', async () => {
+    ears.value = [{ id: 'lost', bookId: 'gone', kind: 'note', text: 'Skrevet i toget.' }]
+    await settle()
+    expect(bodyOf()).toContain('Skrevet i toget.')
+    vi.useFakeTimers({ toFake: ['performance'] })
+    await press(app, texts.orphans.delete('Skrevet i toget.'))
+    expect(calls.deleteDogEar).not.toHaveBeenCalled()
+    // The question takes no yes before there has been time to read it.
+    vi.advanceTimersByTime(1000)
+    await press(app, texts.confirm.delete)
+    expect(calls.deleteDogEar).toHaveBeenCalledWith('lost')
+    expect(has(app, 'button', bookshelf.undo)).toBe(false)
+  })
+})
 
 describe('folding a dog-ear', () => {
   it('saves a quote on the chosen book, with its page', async () => {

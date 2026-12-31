@@ -79,6 +79,12 @@ export const dogEars = {
     keep: 'Behold',
     delete: 'Ja, slet',
   },
+  orphans: {
+    title: 'Æselører uden bog',
+    message: 'Bogen, de hører til, står ikke på din reol. Kopiér teksten, hvis du vil gemme den, før du sletter.',
+    delete: (text: string) => `Slet æseløret “${text}”`,
+    question: 'Teksten forsvinder, og det kan ikke fortrydes.',
+  },
   refused: {
     title: 'Smid teksten væk?',
     message: 'Den blev ikke gemt, og den findes kun her.',
