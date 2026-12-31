@@ -34,6 +34,7 @@ import {
   readAloudOn,
   roomBelow,
   settle,
+  submit,
   valueOf,
 } from './user'
 
@@ -628,5 +629,34 @@ describe('what the server refused after it was called saved', () => {
     expect(asksBeforeClosing()).toBe(true)
     await signInAs(anna)
     expect(app.text()).toContain(refusedTexts.again(HAVEN))
+  })
+})
+
+describe('a book she finishes', () => {
+  const celebration = texts.highFive('Åen')
+  const saidDone = () => placesRead(app).some((place) => place.textContent === celebration)
+
+  beforeEach(async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    startWith([garden, { id: 'c', title: 'Åen', status: 'reading' }])
+    await settle()
+  })
+
+  it('gets a high five, which a key stops', async () => {
+    await openBook(app, 'Åen')
+    await fill(app, bookForm.status, 'read')
+    await submit(app)
+    expect(saidDone()).toBe(true)
+
+    dispatchEvent(new KeyboardEvent('keydown'))
+    await settle()
+    expect(saidDone()).toBe(false)
+  })
+
+  it('gets none when something else is changed', async () => {
+    await openBook(app, 'Åen')
+    await fill(app, bookForm.review, THOUGHT)
+    await submit(app)
+    expect(saidDone()).toBe(false)
   })
 })
