@@ -218,6 +218,15 @@ describe('planImport', () => {
 })
 
 describe('runImport', () => {
+  it('fills in the goals that are missing, also when some were set after the plan', async () => {
+    const plan = await planImport(sampleJson)
+    await writeUnchecked(uid, 'settings/goals', { goalsByYear: { 2030: 7 } })
+    const result = await runImport(plan, ignore)
+    expect(result.alreadyThere).toEqual([])
+    const goals = (await allOnServer(uid, 'settings')).goals as { goalsByYear: Record<string, number> }
+    expect(goals.goalsByYear).toMatchObject({ ...plan.goals?.goalsByYear, 2030: 7 })
+  })
+
   it('takes nothing the second time, and never overwrites', async () => {
     const plan = await planImport(sampleJson)
     // Made on another device after the plan. The plan still says that they are new.
@@ -235,7 +244,8 @@ describe('runImport', () => {
     await writeUnchecked(uid, 'dogEars/e1', { id: 'e1', bookId: 'b1', kind: 'note', text: 'Rettet.' })
     const before = await Promise.all(['books', 'dogEars', 'settings'].map((name) => allOnServer(uid, name)))
     expect(before[0]?.b2).toEqual(own)
-    expect(before[2]?.goals).toEqual({ currentGoal: 5 })
+    // Her own goal stands, and the years she had none for are filled in.
+    expect(before[2]?.goals).toEqual({ currentGoal: 5, goalsByYear: plan.goals?.goalsByYear })
 
     const again = await planImport(sampleJson)
     expect(again).toMatchObject({ newBooks: [], newDogEars: [], skipped: 16, importsGoals: false, leftOut: ['goals'] })

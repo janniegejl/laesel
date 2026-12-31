@@ -50,6 +50,7 @@ import DogEarForm from '../organisms/DogEarForm.vue'
 import CharacterGallery from '../organisms/CharacterGallery.vue'
 import BookView from '../organisms/BookView.vue'
 import CompanionList from '../organisms/CompanionList.vue'
+import OrphanDogEars from '../organisms/OrphanDogEars.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import GoalCard from '../molecules/GoalCard.vue'
 import LargeQuote from '../organisms/LargeQuote.vue'
@@ -449,6 +450,7 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
         <section>
           <h3>{{ texts.bookView.name }}</h3>
           <p>{{ texts.bookView.about }}</p>
+          <OrphanDogEars :dog-ears="[exampleQuote]" />
           <BookView :book="viewedExample" :icons="[{ kind: 'review' }]">
             <CompanionList :books="exampleBooks" />
           </BookView>

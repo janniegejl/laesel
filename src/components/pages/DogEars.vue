@@ -25,6 +25,7 @@ import BookStrip from '../organisms/BookStrip.vue'
 import CharacterGallery from '../organisms/CharacterGallery.vue'
 import DogEarCollection from '../organisms/DogEarCollection.vue'
 import DogEarForm from '../organisms/DogEarForm.vue'
+import OrphanDogEars from '../organisms/OrphanDogEars.vue'
 import FavoriteQuotes from '../organisms/FavoriteQuotes.vue'
 import LargeQuote from '../organisms/LargeQuote.vue'
 import PageLayout from '../templates/PageLayout.vue'
@@ -36,6 +37,8 @@ const { keepDogEar, keptDogEar, dropDogEar } = useKeptDrafts()
 const toast = useToast()
 
 const titles = computed(() => new Map(books.value.map(({ id, title }) => [id, title])))
+/** Only when everything is here: a book that is still on its way is not gone. */
+const orphans = computed(() => dogEars.value.filter(({ bookId }) => !titles.value.has(bookId)))
 /** Those she is reading first, then by title. */
 const choices = computed(() =>
   books.value.toSorted(
@@ -241,6 +244,7 @@ const toRemove = shallowRef<DogEar>()
 /** When there is more about the same person, she is told that the person stays. */
 const question = computed(() => {
   const gone = toRemove.value
+  if (gone && !titles.value.has(gone.bookId)) return { ...texts.confirm, message: texts.orphans.question }
   if (gone?.kind !== 'character') return texts.confirm
   const isThere = dogEars.value.some(
     (one) =>
@@ -255,11 +259,15 @@ async function remove() {
   toRemove.value = undefined
   if (!gone) return
   try {
+    // Without its book it cannot be saved again, so there is nothing to offer afterwards.
+    const isOrphan = !titles.value.has(gone.bookId)
     await deleteDogEar(gone.id)
     dropDogEar(uid, gone.id)
     toast.show(texts.deleted, {
       seconds: SECONDS_AFTER_DELETING,
-      undo: () => void saveDogEar(gone).catch((problem: unknown) => toast.show(errorText(problem))),
+      ...(!isOrphan && {
+        undo: () => void saveDogEar(gone).catch((problem: unknown) => toast.show(errorText(problem))),
+      }),
     })
   } catch (problem) {
     toast.show(errorText(problem))
@@ -340,6 +348,7 @@ async function toggleFavorite(dogEar: DogEar) {
           </DogEarCollection>
           <FloatingFold v-if="isBarGone && tab === 'all' && !open" @click="fold" />
         </template>
+        <OrphanDogEars :dog-ears="orphans" @remove="toRemove = $event" />
       </template>
     </div>
 

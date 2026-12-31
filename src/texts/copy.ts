@@ -108,7 +108,7 @@ export const copy = {
     'Kopien indeholder også noget, som Læsel ikke kender. Det bliver gemt og kommer med i din næste kopi.',
   leftOut: {
     goals:
-      'Læsemålene i kopien kommer ikke med, fordi du allerede har andre læsemål her. Behold filen, hvis du vil have dem.',
+      'Nogle læsemål i kopien kommer ikke med, fordi du allerede har sat noget andet her. Behold filen, hvis du vil have dem.',
     unknownParts:
       'Kopien indeholder noget, som Læsel ikke kender. Det kommer ikke med, fordi der allerede er gemt noget andet af den slags. Behold filen, hvis du vil have det.',
   },
