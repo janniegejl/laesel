@@ -119,4 +119,12 @@ button:focus-visible,
 input:focus-visible {
   outline-offset: 4px;
 }
+
+@media (hover: hover) {
+  .swatch:hover,
+  .automatic:hover,
+  .own input:hover {
+    transform: translateY(-2px);
+  }
+}
 </style>

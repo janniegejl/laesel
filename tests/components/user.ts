@@ -106,9 +106,11 @@ export function coverOf(page: Page, title: string) {
   if (!found) throw new Error(`"${title}" is not on the shelf`)
   return found
 }
+/** The form of a book: straight away for one she is reading, and by way of its view for any other. */
 export async function openBook(page: Page, title: string) {
   await coverOf(page, title).trigger('click')
   await settle()
+  if (has(page, 'button', bookshelf.view.edit)) await press(page, bookshelf.view.edit)
 }
 /** The name of a filter is followed by how many books it finds. */
 const fullName = (page: Page, name: string) => namesOf(page, 'button').find((one) => one.startsWith(name)) ?? name

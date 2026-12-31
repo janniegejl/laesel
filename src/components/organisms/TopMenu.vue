@@ -102,6 +102,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .top-menu {
+  /* The plum goes on below the board, as far as it reaches above the name. */
+  padding-bottom: clamp(24px, 4vw, 48px);
   background: var(--plum);
   color: var(--on-plum);
 }
@@ -267,6 +269,12 @@ h1 {
   /* Inside the line, as the menu cuts off what is outside it. */
   .link:focus-visible {
     outline-offset: -3px;
+  }
+}
+
+@media (hover: hover) {
+  .link:not([aria-current='page']):hover {
+    color: var(--brand-highlight);
   }
 }
 </style>

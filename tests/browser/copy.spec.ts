@@ -1,6 +1,8 @@
 import { pathToFileURL } from 'node:url'
 import { account } from '../../src/texts/account'
 import { bookForm } from '../../src/texts/bookForm'
+import { bookshelf } from '../../src/texts/bookshelf'
+import { common } from '../../src/texts/common'
 import { copy } from '../../src/texts/copy'
 import { expect, test } from './fixtures'
 import { bookDialog, coverOf, openAccount, openShelf, signUpNew, type Page } from './steps'
@@ -27,9 +29,12 @@ test('a copy with a script in a review is loaded, shown as text and saved again'
   await page.getByRole('button', { name: account.copy.close }).click()
 
   await openShelf(page)
+  // A read book is looked at first, and changed from there.
   await coverOf(page, TITLE).click()
+  await page.getByRole('button', { name: bookshelf.view.edit }).click()
   await expect(bookDialog(page).getByLabel(bookForm.review)).toHaveValue(REVIEW)
   await bookDialog(page).getByRole('button', { name: bookForm.cancel }).click()
+  await page.getByRole('button', { name: common.back }).click()
 
   await openAccount(page)
   const sent = page.waitForEvent('download')

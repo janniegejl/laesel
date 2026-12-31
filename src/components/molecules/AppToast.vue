@@ -132,4 +132,8 @@ button {
 button:focus-visible {
   outline-color: var(--bg);
 }
+
+.box {
+  animation: appear var(--motion-lift) ease-out;
+}
 </style>

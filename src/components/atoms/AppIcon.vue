@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { iconParts, type IconName } from '../../design/icons'
+import { useTemplateRef, watch } from 'vue'
 
-withDefaults(
+import { iconParts, type IconName } from '../../design/icons'
+import { play } from '../../design/motion'
+
+const props = withDefaults(
   defineProps<{
     name: IconName
     /** For the heart of a favourite: filled with the colour for something chosen. */
@@ -11,11 +14,18 @@ withDefaults(
   }>(),
   { filled: false, size: undefined },
 )
+
+const icon = useTemplateRef('icon')
+// Only when it is filled while she looks: not when the page comes.
+watch(
+  () => props.filled,
+  (filled) => filled && play(icon.value, 'heart'),
+)
 </script>
 
 <!-- Hidden from screen readers: the text or button around the icon says what it means. -->
 <template>
-  <svg viewBox="0 0 24 24" aria-hidden="true" class="icon" :class="{ filled }" :width="size" :height="size">
+  <svg ref="icon" viewBox="0 0 24 24" aria-hidden="true" class="icon" :class="{ filled }" :width="size" :height="size">
     <path
       v-for="part in iconParts(name)"
       :key="part.d"

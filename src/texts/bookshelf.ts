@@ -1,6 +1,9 @@
+import type { Lead } from '../logic/shelfView'
+
 const books = (count: number) => `${count.toLocaleString('da-DK')} ${count === 1 ? 'bog' : 'bøger'}`
 
 /** The texts on Min bogreol and in the top of every page. Dates are given as they are to be shown. */
+
 export const bookshelf = {
   /** "1 bog", "2 bøger". */
   books,
@@ -8,6 +11,7 @@ export const bookshelf = {
   status: { all: 'Alle', reading: 'Læser nu', read: 'Læst', want: 'Vil læse' },
   readIn: (year: number) => `Læst i ${year}`,
 
+  highFive: (title: string) => `High five! ${title} er læst færdig.`,
   loading: 'Henter din reol…',
   empty: {
     title: 'Reolen er tom',
@@ -50,7 +54,21 @@ export const bookshelf = {
     quote: 'Citater',
     note: 'Noter',
     character: 'Persongalleri',
+    back: 'Bagsiden',
     open: (what: string, title: string) => `${what}: ${title}`,
+  },
+  view: {
+    title: (name: string) => `Bogen ${name}`,
+    edit: 'Redigér bog',
+    turn: 'Vend bogen',
+    read: (date: string) => `Læst ${date}`,
+    reread: (date: string) => `Genlæst ${date}`,
+    started: (date: string) => `Startet ${date}`,
+    ask: 'Hvad handlede den om?',
+    companions: 'Bogfæller',
+    writeSummary: 'Skriv resume',
+    pages: (count: number) => `${count.toLocaleString('da-DK')} sider`,
+    size: (width: number, height: number) => `${width} × ${height} mm`,
   },
   years: { label: 'Vælg år', all: 'Alle år', noDate: 'Uden dato' },
 
@@ -91,6 +109,10 @@ export const bookshelf = {
     start: 'Hold styr på det, du læser.',
     year: (year: number) => `Du kigger på ${year}.`,
     readThisYear: (count: number) => `Du har læst ${books(count)} i år. Godt gået.`,
+  },
+  leadOf: (lead: Lead) => {
+    if (lead.kind === 'year') return bookshelf.lead.year(lead.year)
+    return lead.kind === 'this-year' ? bookshelf.lead.readThisYear(lead.count) : bookshelf.lead.start
   },
 
   undo: 'Fortryd',

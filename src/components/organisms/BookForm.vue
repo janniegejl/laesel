@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import {
   changesToSave,
   chooseStatus,
@@ -16,21 +16,24 @@ import {
   type BookDraft,
   type FormField,
   type FormProblems,
+  idsIn,
+  writeCompanion,
 } from '../../logic/bookForm'
 import { coverLook } from '../../logic/covers'
 import { isOnlyYear, type DateField } from '../../logic/dates'
 import type { StoredBook } from '../../logic/types'
+import { companionsOf } from '../../logic/companions'
+import { rating as ratingTexts } from '../../texts/rating'
 import { bookForm as texts, genreNames } from '../../texts/bookForm'
 import { bookshelf } from '../../texts/bookshelf'
 import { useSuggestions } from '../../composables/useSuggestions'
 import { formatDate } from '../../logic/dates'
-import { bookWithTitle, detailsOf, spelledOnShelf, suggestionsFor } from '../../logic/suggestions'
+import { booksFor, bookWithTitle, detailsOf, spelledOnShelf, suggestionsFor } from '../../logic/suggestions'
 import AppButton from '../atoms/AppButton.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import IconButton from '../atoms/IconButton.vue'
 import OptionToggle from '../atoms/OptionToggle.vue'
 import SelectField from '../atoms/SelectField.vue'
-import StarRating from '../atoms/StarRating.vue'
 import TextField from '../atoms/TextField.vue'
 import BookCover from '../molecules/BookCover.vue'
 import ColorPicker from '../molecules/ColorPicker.vue'
@@ -50,14 +53,14 @@ const props = defineProps<{
   draft?: BookDraft
   /** The books on the shelf, for suggestions and for seeing that a book is there already. */
   books?: readonly StoredBook[]
+  /** Start in the field of the summary, when she came to write it. */
+  startsAtSummary?: boolean
 }>()
 const emit = defineEmits<{
   /** Only the fields that are different from the stored book. One she has emptied is undefined. */
-  save: [changes: Partial<StoredBook>]
+  save: [changes: Partial<StoredBook>, chosenCompanions: string[]]
   /** She has said yes to deleting the book. */
   remove: []
-  /** Read it again. Only when nothing waits to be saved. */
-  readAgain: []
   /** The book she is adding is on the shelf, and she would rather go on with that one. */
   useExisting: [id: string, how: 'readAgain' | 'show' | 'begin']
   /** Dirty when there is something that would be lost. */
@@ -117,7 +120,7 @@ async function submit() {
   lookAtDates()
   const wrong = Object.keys(problems.value) as FormField[]
   if (wrong.length === 0) {
-    emit('save', changesToSave(current.value, stored.value))
+    emit('save', changesToSave(current.value, stored.value), idsIn(values.value.companionsAdded))
     return
   }
   checked.value = new Set(Object.keys(values.value) as FormField[])
@@ -148,9 +151,11 @@ async function changeYear() {
   lookAtDates()
   inputOf('finished')?.focus()
 }
-const canReadAgain = computed(
-  () => stored.value?.status === 'read' && !isDraftDirty(draftToKeep(current.value, unfinished.value)),
-)
+onMounted(async () => {
+  // After the dialog around has put the keyboard in the first field.
+  await nextTick()
+  if (props.startsAtSummary) inputOf('summary')?.focus()
+})
 const onShelf = () => props.books ?? []
 const toItems = (field: 'author' | 'country') =>
   suggestionsFor(onShelf(), field, values.value[field]).map(({ value, count }) => ({
@@ -185,6 +190,30 @@ const EXISTING = {
   reading: { how: 'show', label: texts.help.show },
   want: { how: 'begin', label: texts.help.begin },
 } as const
+
+/** The books that go with this one, as they will be when she saves. */
+const companions = computed(() => {
+  const own = stored.value?.id
+  const linked = own ? (companionsOf(onShelf()).get(own) ?? []) : []
+  const ids = new Set([...linked.map(({ id }) => id), ...idsIn(values.value.companionsAdded)])
+  for (const id of idsIn(values.value.companionsRemoved)) ids.delete(id)
+  return onShelf().filter(({ id }) => id !== own && ids.has(id))
+})
+const companionSearch = ref('')
+const companionItems = computed(() => {
+  const taken = new Set([stored.value?.id, ...companions.value.map(({ id }) => id)])
+  return booksFor(onShelf(), companionSearch.value)
+    .filter(({ id }) => !taken.has(id))
+    .map(({ id, title, author }) => ({ value: id, label: title, ...(author && { note: author }) }))
+})
+const companionList = useSuggestions(
+  () => companionItems.value.map(({ value }) => value),
+  (id) => {
+    current.value = writeCompanion(current.value, id, true)
+    companionSearch.value = ''
+  },
+)
+const removeCompanion = (id: string) => (current.value = writeCompanion(current.value, id, false))
 
 const startedId = useId()
 const startedYear = computed(() => (isOnlyYear(values.value.started) ? values.value.started : ''))
@@ -240,6 +269,14 @@ const preview = computed(() => ({
   isAudiobook: values.value.isAudiobook,
   isFavorite: values.value.isFavorite,
 }))
+const ratings = [0, 1, 2, 3, 4, 5].map((stars) => ({
+  value: String(stars),
+  label: stars === 0 ? ratingTexts.none : '★'.repeat(stars),
+}))
+const chosenRating = computed({
+  get: () => String(values.value.rating),
+  set: (stars) => (values.value.rating = Number(stars)),
+})
 const look = computed(() => coverLook(preview.value))
 </script>
 
@@ -324,8 +361,15 @@ const look = computed(() => coverLook(preview.value))
       :motif-color="look.motifColor"
     />
 
-    <SelectField :model-value="values.status" :label="texts.status" :options="statuses" @update:model-value="choose" />
-    <StarRating v-model="values.rating" :label="texts.rating" />
+    <div class="two">
+      <SelectField
+        :model-value="values.status"
+        :label="texts.status"
+        :options="statuses"
+        @update:model-value="choose"
+      />
+      <SelectField v-model="chosenRating" :label="texts.rating" :options="ratings" />
+    </div>
     <div class="options">
       <OptionToggle v-model="values.isFavorite" :label="texts.favorite">
         <template #icon="{ checked: isOn }"><AppIcon name="heart" :filled="isOn" /></template>
@@ -336,13 +380,13 @@ const look = computed(() => coverLook(preview.value))
       <OptionToggle v-model="values.isBookClub" :label="texts.bookClub">
         <template #icon><AppIcon name="bookClub" /></template>
       </OptionToggle>
+      <OptionToggle v-model="values.isLibraryBook" :label="texts.library">
+        <template #icon><AppIcon name="library" /></template>
+      </OptionToggle>
       <OptionToggle v-model="values.readBefore" :label="texts.readBefore">
         <template #icon><AppIcon name="restart" /></template>
       </OptionToggle>
     </div>
-
-    <!-- Only when nothing waits to be saved, since the form is left. -->
-    <AppButton v-if="canReadAgain" variant="ghost" @click="emit('readAgain')">{{ texts.readAgain }}</AppButton>
 
     <!-- Not type="number": there the browser gives "312,5" and "abc" as empty, and the number would be deleted. -->
     <div class="two">
@@ -426,6 +470,33 @@ const look = computed(() => coverLook(preview.value))
       @blur="check('review')"
     />
 
+    <div v-if="onShelf().length > 0" class="companions">
+      <div class="suggest" v-on="companionList.events" @keydown.enter.prevent>
+        <TextField
+          v-model="companionSearch"
+          name="companion"
+          :label="texts.companions.label"
+          :placeholder="texts.companions.placeholder"
+          autocomplete="off"
+          v-bind="companionList.attributes.value"
+        />
+        <PaperList
+          v-if="companionList.isOpen.value"
+          :id="companionList.id"
+          :label="texts.companions.list"
+          :items="companionItems"
+          :active="companionList.active.value"
+          @choose="companionList.pick"
+        />
+      </div>
+      <ul v-if="companions.length > 0" class="chosen" role="list">
+        <li v-for="one in companions" :key="one.id">
+          <AppButton variant="ghost" :aria-label="texts.companions.remove(one.title)" @click="removeCompanion(one.id)">
+            {{ one.title }} <span aria-hidden="true">×</span>
+          </AppButton>
+        </li>
+      </ul>
+    </div>
     <!-- Pressing a button must not first leave the field: an error that shows up would move the button away. -->
     <div class="actions" @mousedown.prevent>
       <IconButton
@@ -456,6 +527,15 @@ const look = computed(() => coverLook(preview.value))
 </template>
 
 <style scoped>
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 .suggest {
   position: relative;
 }
@@ -501,7 +581,7 @@ const look = computed(() => coverLook(preview.value))
 .look {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: var(--space-18);
 }
 

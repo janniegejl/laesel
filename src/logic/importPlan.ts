@@ -88,8 +88,20 @@ function isDifferent(item: Book | DogEar, stored: ReadonlyMap<string, unknown>, 
   return stored.has(item.id) && !isEqual(inCopy(item), inCopy(stored.get(item.id)))
 }
 
-const sameGoals = (a: Goals | null, b: Goals | null) =>
-  JSON.stringify([a?.currentGoal, a?.goalsByYear]) === JSON.stringify([b?.currentGoal, b?.goalsByYear])
+/** What the copy has and she has not. Null when it has nothing to add. */
+export function missingGoals(copy: Goals, own: Goals): Goals | null {
+  const years = Object.entries(copy.goalsByYear ?? {}).filter(([year]) => own.goalsByYear?.[year] === undefined)
+  const missing: Goals = {
+    ...(own.currentGoal === undefined && copy.currentGoal !== undefined && { currentGoal: copy.currentGoal }),
+    ...(years.length > 0 && { goalsByYear: Object.fromEntries(years) }),
+  }
+  return Object.keys(missing).length > 0 ? missing : null
+}
+
+/** Whether the copy says something else than she does about a goal that both have. */
+export const hasOtherGoals = (copy: Goals, own: Goals) =>
+  (own.currentGoal !== undefined && copy.currentGoal !== undefined && own.currentGoal !== copy.currentGoal) ||
+  Object.entries(copy.goalsByYear ?? {}).some(([year, goal]) => (own.goalsByYear?.[year] ?? goal) !== goal)
 
 /** The old app writes an empty list of years when there are no goals. */
 const goalsIn = ({ goals }: CopyContent['library']) =>
@@ -143,11 +155,13 @@ export function createPlan(text: string, values: LegacyValues, shelf: Shelf): Im
   const goals = goalsIn(library)
   const { extra } = library
   const leftOut: ImportPlan['leftOut'] = []
-  if (goals && shelf.hasGoals && !sameGoals(goals, shelf.goals)) leftOut.push('goals')
+  // Goals of hers that cannot be read are not added to.
+  if (goals && shelf.hasGoals && (!shelf.goals || hasOtherGoals(goals, shelf.goals))) leftOut.push('goals')
   if (extra !== null && shelf.unknownParts !== null && !isEqual(parseLegacy(extra), parseLegacy(shelf.unknownParts)))
     leftOut.push('unknownParts')
 
-  const importsGoals = goals !== null && !shelf.hasGoals
+  const added = goals && (shelf.hasGoals ? shelf.goals && missingGoals(goals, shelf.goals) : goals)
+  const importsGoals = added !== null
   return {
     savedOn,
     newBooks,
@@ -155,7 +169,7 @@ export function createPlan(text: string, values: LegacyValues, shelf: Shelf): Im
     skipped: found - newBooks.length - newDogEars.length,
     differing,
     importsGoals,
-    goals: importsGoals ? goals : null,
+    goals: added,
     unknownParts: shelf.unknownParts === null ? extra : null,
     leftOut,
     rejected,

@@ -161,6 +161,13 @@ describe('createPlan', () => {
     expect(plan({ goals: {} })).toMatchObject(nothing)
   })
 
+  it('fills in the goals of the years she has none for, and leaves her own as they are', () => {
+    const goals = { goalsByYear: { 2026: 30 } }
+    const made = plan({ goal: 12, goals: { 2025: 10, 2026: 24 } }, { goals, hasGoals: true })
+    expect(made.goals).toEqual({ currentGoal: 12, goalsByYear: { 2025: 10 } })
+    expect(made).toMatchObject({ importsGoals: true, leftOut: ['goals'] })
+  })
+
   it('shows what cannot come along, but stops when unknown data would be lost', () => {
     const long = book('b1', { review: 'x'.repeat(20_001) })
     expect(plan({ books: [long, book('b2')] })).toMatchObject({

@@ -21,6 +21,7 @@ export interface FormValues {
   isAudiobook: boolean
   isBookClub: boolean
   readBefore: boolean
+  isLibraryBook: boolean
   pages: string
   currentPage: string
   /** One of our genres, or customGenreValue of the user's own words. */
@@ -32,13 +33,20 @@ export interface FormValues {
   knowsOnlyYear: boolean
   summary: string
   review: string
+  /** The ids of the books she has chosen or said no to as companions, with a space between. */
+  companionsAdded: string
+  companionsRemoved: string
 }
 export type FormField = keyof FormValues
 type StringField = { [Field in FormField]: string extends FormValues[Field] ? Field : never }[FormField]
 /** Where she writes freely. A new field with text is one of these, unless it is named here because it has its own rules. */
-export type TextFormField = Exclude<StringField, 'color' | 'pages' | 'currentPage' | 'genre' | DateField>
+export type TextFormField = Exclude<
+  StringField,
+  'color' | 'pages' | 'currentPage' | 'genre' | DateField | CompanionField
+>
 /** What is not saved field by field, but together with others. */
-type JointField = 'status' | 'genre' | 'knowsOnlyYear' | DateField
+type CompanionField = 'companionsAdded' | 'companionsRemoved'
+type JointField = 'status' | 'genre' | 'knowsOnlyYear' | DateField | CompanionField
 
 type Dates = Pick<FormValues, DateField>
 export const DATES: readonly DateField[] = ['started', 'finished']
@@ -88,6 +96,7 @@ export function toFormValues(book?: StoredBook): FormValues {
     isAudiobook: book?.isAudiobook ?? false,
     isBookClub: book?.isBookClub ?? false,
     readBefore: book?.readBefore ?? false,
+    isLibraryBook: book?.isLibraryBook ?? false,
     pages: numberText(book?.pages),
     currentPage: numberText(book?.currentPage),
     genre: genre === 'other' ? customGenreValue(customGenre) : genre,
@@ -96,6 +105,8 @@ export function toFormValues(book?: StoredBook): FormValues {
     knowsOnlyYear: isOnlyYear(finished),
     summary: book?.summary ?? '',
     review: book?.review ?? '',
+    companionsAdded: '',
+    companionsRemoved: '',
   }
 }
 
@@ -274,6 +285,35 @@ function readingToSave(draft: BookDraft, book: StoredBook | undefined): Partial<
   }
 }
 
+export const idsIn = (value: string): string[] => value.split(' ').filter(Boolean)
+
+/** She has chosen a companion, or said no to one. */
+export function writeCompanion(draft: BookDraft, id: string, isChosen: boolean): BookDraft {
+  const { companionsAdded, companionsRemoved } = draft.values
+  const without = (value: string) => idsIn(value).filter((one) => one !== id)
+  const added = isChosen ? [...without(companionsAdded), id] : without(companionsAdded)
+  const removed = isChosen ? without(companionsRemoved) : [...without(companionsRemoved), id]
+  return {
+    ...draft,
+    values: { ...draft.values, companionsAdded: added.join(' '), companionsRemoved: removed.join(' ') },
+  }
+}
+
+/** The two lists of the book, when she has chosen or said no to any. */
+function companionsToSave(draft: BookDraft, book: StoredBook | undefined): Partial<StoredBook> {
+  if (!isTouched(draft, 'companionsAdded') && !isTouched(draft, 'companionsRemoved')) return {}
+  const added = idsIn(draft.values.companionsAdded)
+  const removed = idsIn(draft.values.companionsRemoved)
+  const merged = (before: readonly string[], more: string[], less: string[]) => {
+    const ids = [...new Set([...before, ...more])].filter((id) => !less.includes(id))
+    return ids.length > 0 ? ids : undefined
+  }
+  return {
+    companionIds: merged(book?.companionIds ?? [], added, removed),
+    excludedCompanionIds: merged(book?.excludedCompanionIds ?? [], removed, added),
+  }
+}
+
 /**
  * Only what she has touched, and only where it is different from `book`, which is the book as it is stored now. One
  * that she has emptied is undefined, which removes it. Use it when findProblems finds nothing.
@@ -292,6 +332,7 @@ export function changesToSave(draft: BookDraft, book: StoredBook | undefined): P
     isAudiobook: values.isAudiobook,
     isBookClub: values.isBookClub,
     readBefore: values.readBefore,
+    isLibraryBook: values.isLibraryBook,
     pages: numberOf(values.pages),
     currentPage: numberOf(values.currentPage),
     summary: textOf(values.summary),
@@ -302,8 +343,11 @@ export function changesToSave(draft: BookDraft, book: StoredBook | undefined): P
     ...Object.fromEntries(Object.entries(fields).filter(([field]) => isTouched(draft, field as keyof typeof fields))),
     ...(isTouched(draft, 'genre') && genreToSave(values.genre)),
     ...(isReadingTouched(draft) && readingToSave(draft, book)),
+    ...companionsToSave(draft, book),
   }
   // Empty and missing look the same to her, so going from one to the other is no change.
-  const isChanged = ([field, value]: [string, unknown]) => (value ?? '') !== (book?.[field as keyof StoredBook] ?? '')
+  // A list is the same when what is in it is, so lists are compared as text.
+  const isChanged = ([field, value]: [string, unknown]) =>
+    JSON.stringify(value ?? '') !== JSON.stringify(book?.[field as keyof StoredBook] ?? '')
   return Object.fromEntries(Object.entries(wanted).filter(isChanged))
 }

@@ -52,4 +52,15 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   opacity: 0.55;
   cursor: default;
 }
+
+@media (hover: hover) {
+  .primary:not(:disabled):hover {
+    filter: brightness(1.08);
+  }
+
+  .ghost:not(:disabled):hover {
+    border-color: currentcolor;
+    color: var(--hover);
+  }
+}
 </style>

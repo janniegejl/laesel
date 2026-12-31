@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useTemplateRef, watch } from 'vue'
+
+import { play } from '../../design/motion'
 import { dogEars as texts } from '../../texts/dogEars'
 import type { Book, DogEar } from '../../logic/types'
 import AppIcon from '../atoms/AppIcon.vue'
@@ -6,17 +9,28 @@ import IconButton from '../atoms/IconButton.vue'
 import RoundButton from '../atoms/RoundButton.vue'
 import MiniCover from '../molecules/MiniCover.vue'
 
-defineProps<{
+const props = defineProps<{
   dogEar: DogEar
   book: Book
   /** There are other quotes to find. */
   hasOthers: boolean
 }>()
 const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; another: []; openBook: [] }>()
+
+const quote = useTemplateRef('quote')
+watch(
+  () => props.dogEar.id,
+  () => {
+    play(quote.value?.querySelector('.words'), 'quote')
+    play(quote.value?.querySelector('.cover'), 'cover')
+    play(quote.value?.querySelector('.another .icon'), 'shuffle')
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
-  <article class="large-quote">
+  <article ref="quote" class="large-quote">
     <MiniCover class="cover" :book="book" />
     <div class="words">
       <p class="text">“{{ dogEar.text }}”</p>
@@ -38,7 +52,7 @@ const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; another: []
         >
           <AppIcon name="heart" :filled="dogEar.isFavorite === true" />
         </IconButton>
-        <RoundButton v-if="hasOthers" class="another" :label="texts.another" @click="emit('another')">
+        <RoundButton v-if="hasOthers" class="another" variant="plum" :label="texts.another" @click="emit('another')">
           <AppIcon name="shuffle" />
         </RoundButton>
       </div>
@@ -54,8 +68,8 @@ const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; another: []
   gap: var(--space-18);
   margin-bottom: var(--space-24);
   padding: var(--space-24) var(--space-24) var(--space-16);
-  border-radius: var(--radius-card) 0 var(--radius-card) var(--radius-card);
-  background: linear-gradient(225deg, transparent 33px, var(--selected-surface) 33.5px);
+  border-radius: var(--radius-surface) 0 var(--radius-surface) var(--radius-surface);
+  background: linear-gradient(225deg, transparent 33px, var(--surface-pink) 33.5px);
 }
 
 .large-quote::before {
@@ -70,6 +84,7 @@ const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; another: []
 
 .cover {
   flex: none;
+  width: clamp(64px, 8vw, 84px);
 }
 
 .words {

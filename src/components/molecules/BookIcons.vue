@@ -10,7 +10,14 @@ defineProps<{
 }>()
 const emit = defineEmits<{ choose: [kind: BookIcon['kind']] }>()
 
-const PICTURES = { summary: 'summary', review: 'star', quote: 'quote', note: 'note', character: 'person' } as const
+const PICTURES = {
+  summary: 'summary',
+  review: 'star',
+  quote: 'quote',
+  note: 'note',
+  character: 'person',
+  back: 'backCover',
+} as const
 const texts = bookshelf.icons
 </script>
 

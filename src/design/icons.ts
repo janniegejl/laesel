@@ -19,6 +19,7 @@ export const ICONS = {
   close: [{ d: 'M6 6l12 12M18 6 6 18' }],
   menu: [{ d: 'M4 7h16M4 12h16M4 17h16' }],
   chevronDown: [{ d: 'm6 9.5 6 6 6-6' }],
+  library: [{ d: 'M3.5 9.5 12 4.5l8.5 5zM4.5 20h15M6.5 12.5V17M10.2 12.5V17M13.8 12.5V17M17.5 12.5V17' }],
   restart: [{ d: 'M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 3.5v5h5' }],
   fullScreen: [{ d: 'M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5' }],
   leaveFullScreen: [{ d: 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5' }],

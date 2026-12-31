@@ -105,6 +105,13 @@ export const bookForm = {
   },
 
   readBefore: 'Genlæst',
+  library: 'Bibliotek',
+  companions: {
+    label: 'Bogfæller',
+    placeholder: 'Vælg en bog fra din reol',
+    list: 'Bøger på din reol',
+    remove: (title: string) => `Fjern bogfællen ${title}`,
+  },
   readAgain: 'Læs den igen',
   readingAgain: (title: string) => `“${title}” ligger på Læser nu igen.`,
   help: {

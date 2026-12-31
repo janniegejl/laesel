@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MOTIONS, play } from '../../design/motion'
 import { computed, ref, useTemplateRef } from 'vue'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { OWN_COLOR_START } from '../../design/bookColors'
@@ -48,6 +49,10 @@ import FavoriteQuotes from '../organisms/FavoriteQuotes.vue'
 import DogEarCollection from '../organisms/DogEarCollection.vue'
 import DogEarForm from '../organisms/DogEarForm.vue'
 import CharacterGallery from '../organisms/CharacterGallery.vue'
+import BookView from '../organisms/BookView.vue'
+import HighFive from '../organisms/HighFive.vue'
+import CompanionList from '../organisms/CompanionList.vue'
+import OrphanDogEars from '../organisms/OrphanDogEars.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import GoalCard from '../molecules/GoalCard.vue'
 import LargeQuote from '../organisms/LargeQuote.vue'
@@ -79,6 +84,15 @@ const dogEarDraft = ref({ ...EMPTY_DRAFT })
 const dogEarSearch = ref('')
 const dogEarBook = ref('')
 const exampleBooks: StoredBook[] = [{ id: 'example', title: texts.bookTitles.short, status: 'read' }]
+const isCelebrating = ref(false)
+const viewedExample: StoredBook = {
+  id: 'viewed',
+  title: texts.bookTitles.short,
+  author: texts.bookAuthors[0],
+  status: 'read',
+  finished: '2026-02-01',
+  rating: 4,
+}
 const exampleQuote: DogEar = {
   id: 'example',
   bookId: 'example',
@@ -230,6 +244,10 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
   openForm.value = undefined
   if (isDirty) toast.show(bookForm.messages.unsaved('Haven'), { undo: () => showForm(bookId, draft) })
 }
+
+const motionNames = Object.keys(MOTIONS) as (keyof typeof MOTIONS)[]
+const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
+  play((event.currentTarget as HTMLElement).closest('section')?.querySelector('.sample'), name)
 </script>
 
 <template>
@@ -437,6 +455,21 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
         </section>
 
         <section>
+          <h3>{{ texts.bookView.name }}</h3>
+          <p>{{ texts.bookView.about }}</p>
+          <OrphanDogEars :dog-ears="[exampleQuote]" />
+          <BookView :book="viewedExample" :icons="[{ kind: 'review' }]">
+            <CompanionList :books="exampleBooks" />
+          </BookView>
+        </section>
+        <section>
+          <h3>{{ texts.highFive.name }}</h3>
+          <p>{{ texts.highFive.about }}</p>
+          <button type="button" @click="isCelebrating = true">{{ texts.highFive.play }}</button>
+          <HighFive v-if="isCelebrating" :book="viewedExample" @done="isCelebrating = false" />
+        </section>
+
+        <section>
           <h3>{{ texts.dogEar.name }}</h3>
           <p>{{ texts.dogEar.about }}</p>
           <DogEarCard
@@ -515,6 +548,19 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
           </TopMenu>
           <p>{{ texts.spineShelf.emptyAbout }}</p>
           <TopMenu :items="menuItems" :lead="bookshelf.lead.start"><SpineShelf :books="[]" :year="year" /></TopMenu>
+        </section>
+
+        <section>
+          <h3>{{ texts.motion.name }}</h3>
+          <p>{{ texts.motion.about }}</p>
+          <p>
+            <strong class="sample">{{ texts.motion.sample }}</strong>
+          </p>
+          <div class="row">
+            <AppButton v-for="name in motionNames" :key="name" variant="ghost" @click="playSample($event, name)">
+              {{ texts.motion.names[name] }}
+            </AppButton>
+          </div>
         </section>
 
         <section>
@@ -687,6 +733,11 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
 </template>
 
 <style scoped>
+.sample {
+  display: inline-block;
+  font: var(--text-panel-title);
+}
+
 .floating {
   position: relative;
   height: 120px;

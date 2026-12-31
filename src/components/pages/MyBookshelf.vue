@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useShelfFilter } from '../../composables/useShelfFilter'
+import { useBookView } from '../../composables/useBookView'
 import { useBackCloses } from '../../composables/useBackCloses'
 import { useBookDeletion } from '../../composables/useBookDeletion'
 import { useBookForm } from '../../composables/useBookForm'
@@ -19,6 +20,8 @@ import { afterSaving, chooseYear, leadOf, shelfView, START } from '../../logic/s
 import { readAgain } from '../../logic/reread'
 import { bookIcons, type BookIcon, type BookText } from '../../logic/bookIcons'
 import { sortBooks } from '../../logic/shelf'
+import { companionsOf } from '../../logic/companions'
+import type { Book, StoredBook } from '../../logic/types'
 import { DOG_EARS, HOME } from '../../logic/signInPath'
 import { bookForm as formTexts, genreNames } from '../../texts/bookForm'
 import { bookshelf as texts } from '../../texts/bookshelf'
@@ -26,6 +29,7 @@ import { errorText } from '../../texts/errorText'
 import AppButton from '../atoms/AppButton.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import IconButton from '../atoms/IconButton.vue'
+import ConfirmDialog from '../molecules/ConfirmDialog.vue'
 import EmptyState from '../molecules/EmptyState.vue'
 import OtherChoices from '../molecules/OtherChoices.vue'
 import SearchAndSort from '../molecules/SearchAndSort.vue'
@@ -34,7 +38,10 @@ import YearPicker from '../molecules/YearPicker.vue'
 import AppDialog from '../organisms/AppDialog.vue'
 import BookForm from '../organisms/BookForm.vue'
 import BookShelf from '../organisms/BookShelf.vue'
+import BookView from '../organisms/BookView.vue'
+import CompanionList from '../organisms/CompanionList.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
+import HighFive from '../organisms/HighFive.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
 import YearStacks from '../organisms/YearStacks.vue'
 import PageLayout from '../templates/PageLayout.vue'
@@ -67,17 +74,56 @@ const order = useSortOrder()
 const { filter, matching, title: filterTitle, others, show, choose, showAll, back } = useShelfFilter()
 const filtered = computed(() => sortBooks(matching.value, order.value))
 /** Dog-ears are only shown where their page is. */
+const companions = computed(() => companionsOf(books.value))
+const companionsFor = (id: string) => companions.value.get(id) ?? []
 const icons = computed(() => {
   const ears = isFeatureOn('dogEars') ? dogEars.value : []
-  return new Map(books.value.map((book) => [book.id, bookIcons(book, ears)]))
+  return new Map(books.value.map((book) => [book.id, bookIcons(book, ears, companions.value.has(book.id))]))
 })
+/** The one that gets a high five when it is saved. */
+let finishing: string | undefined
+const celebrated = ref<Book>()
+/** A book she chose as a companion may have said no to this one before. Her newest choice counts. */
+function saveBook(changes: Partial<StoredBook>, chosen: readonly string[]) {
+  const id = openForm.value?.bookId ?? openForm.value?.newId
+  const isFinishing = changes.status === 'read' && findBook(id)?.status === 'reading'
+  finishing = isFinishing ? id : undefined
+  void save(changes)
+  for (const other of books.value) {
+    const refused = other.excludedCompanionIds
+    if (!id || !chosen.includes(other.id) || !refused?.includes(id)) continue
+    const left = refused.filter((one) => one !== id)
+    updateBook(other.id, { excludedCompanionIds: left.length > 0 ? left : undefined }).catch((problem: unknown) =>
+      toast.show(errorText(problem)),
+    )
+  }
+}
 /** A text is read in a small window of its own, and dog-ears on their page. */
 const reading = ref<{ id: string; kind: BookText }>()
 const readingBook = computed(() => findBook(reading.value?.id))
 function showIcon(id: string, kind: BookIcon['kind']) {
-  if (kind === 'summary' || kind === 'review' || kind === 'companionNotes') reading.value = { id, kind }
+  if (kind === 'back') bookView.show(id, 'back')
+  else if (kind === 'summary' || kind === 'review' || kind === 'companionNotes') reading.value = { id, kind }
   else void router.push({ path: DOG_EARS, query: { book: id } })
 }
+function showCompanion(id: string) {
+  reading.value = undefined
+  bookView.show(id)
+}
+const bookView = useBookView()
+const viewedBook = bookView.book
+/** A book she is reading is changed, and every other one is looked at. */
+function openBook(id: string) {
+  if (findBook(id)?.status === 'reading') edit(id)
+  else bookView.show(id)
+}
+const isAtSummary = ref(false)
+function writeSummary(id: string) {
+  edit(id)
+  isAtSummary.value = true
+}
+const isAskingToDelete = ref(false)
+const viewedEars = computed(() => dogEars.value.filter(({ bookId }) => bookId === viewedBook.value?.id).length)
 /** The logo leads to the whole shelf as it was first. */
 function restart() {
   choice.value = { ...START }
@@ -87,14 +133,14 @@ const isRainbow = useShelfRainbow()
 const view = computed(() =>
   shelfView(books.value, choice.value, { order: order.value, today: today.value, genreNames }),
 )
+/** A book that gets a high five only comes up here when it is done. */
+const spines = computed(() => view.value.spines.filter(({ id }) => id !== celebrated.value?.id))
 const year = computed({
   get: () => view.value.year,
   set: (chosen) => (choice.value = chooseYear(books.value, chosen)),
 })
 const lead = computed(() => {
-  const found = leadOf(books.value, view.value.year, today.value)
-  if (found.kind === 'year') return texts.lead.year(found.year)
-  return found.kind === 'this-year' ? texts.lead.readThisYear(found.count) : texts.lead.start
+  return texts.leadOf(leadOf(books.value, view.value.year, today.value))
 })
 const readTitle = computed(() => {
   const { year: shown, years, isSearching } = view.value
@@ -114,6 +160,7 @@ const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
   keep,
   offer: offerBack,
   onSaved: async (book) => {
+    if (book.id === finishing && isFeatureOn('highFive')) celebrated.value = book
     withdrawOffers(uid, book.id)
     choice.value = afterSaving(choice.value, book)
     await nextTick()
@@ -124,6 +171,7 @@ const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
 const openedBook = computed(() => findBook(openForm.value?.bookId))
 const dogEarCount = computed(() => dogEars.value.filter(({ bookId }) => bookId === openForm.value?.bookId).length)
 function edit(bookId?: string) {
+  isAtSummary.value = false
   lookAtClock()
   open({ bookId })
 }
@@ -198,7 +246,7 @@ async function readOpenedAgain(book = openedBook.value) {
 async function goOnWith(id: string, how: 'readAgain' | 'show' | 'begin') {
   const book = findBook(id)
   if (!book) return
-  if (how === 'show') edit(id)
+  if (how === 'show') openBook(id)
   else if (how === 'readAgain') await readOpenedAgain(book)
   else {
     close()
@@ -208,6 +256,17 @@ async function goOnWith(id: string, how: 'readAgain' | 'show' | 'begin') {
       toast.show(errorText(problem))
     }
   }
+}
+
+async function removeViewed() {
+  const book = viewedBook.value
+  isAskingToDelete.value = false
+  if (!book) return
+  await remove(book, viewedEars.value, {
+    onHidden: bookView.close,
+    onRestored: () => void focusBook(book.id),
+    onGone: () => withdrawOffers(uid, book.id),
+  })
 }
 
 async function removeOpened() {
@@ -246,13 +305,13 @@ async function toggleFavorite(id: string) {
     :title="texts.menu.bookshelf"
     is-title-hidden
     :lead="lead"
-    :has-dialog="openForm !== undefined"
+    :has-dialog="openForm !== undefined || viewedBook !== undefined || reading !== undefined"
     @restart="restart"
   >
     <template #shelf>
       <!-- An empty shelf says that the first book is missing, which nobody knows before the books are here. -->
       <div v-if="loaded || books.length > 0" class="shelf-row">
-        <SpineShelf class="spines" :books="view.spines" :year="view.year" :is-rainbow="isRainbow" @open="edit" />
+        <SpineShelf class="spines" :books="spines" :year="view.year" :is-rainbow="isRainbow" @open="openBook" />
         <YearStacks :stacks="view.stacks" :is-rainbow="isRainbow" @choose="year = $event" />
       </div>
       <div v-else class="shelf-place" />
@@ -280,7 +339,7 @@ async function toggleFavorite(id: string) {
           :icons="icons"
           :hide-club-ribbon="filter.by === 'club'"
           @show-icon="showIcon"
-          @open="edit"
+          @open="openBook"
           @toggle-favorite="toggleFavorite"
           @show-author="show('author', $event)"
           @show-club="show('club', '')"
@@ -296,7 +355,7 @@ async function toggleFavorite(id: string) {
         <EmptyState v-if="view.isEmpty" :message="texts.noMatches" />
         <CurrentlyReading
           :books="view.reading"
-          @open="edit"
+          @open="openBook"
           @toggle-favorite="toggleFavorite"
           @show-author="show('author', $event)"
           @show-club="show('club', '')"
@@ -306,8 +365,9 @@ async function toggleFavorite(id: string) {
           :books="view.read"
           :icons="icons"
           :group-by-year="order === 'date'"
+          :arriving="celebrated?.id"
           @show-icon="showIcon"
-          @open="edit"
+          @open="openBook"
           @toggle-favorite="toggleFavorite"
           @show-author="show('author', $event)"
           @show-club="show('club', '')"
@@ -322,7 +382,7 @@ async function toggleFavorite(id: string) {
           :books="view.want"
           :icons="icons"
           @show-icon="showIcon"
-          @open="edit"
+          @open="openBook"
           @toggle-favorite="toggleFavorite"
           @show-author="show('author', $event)"
           @show-club="show('club', '')"
@@ -348,17 +408,61 @@ async function toggleFavorite(id: string) {
         :today="today"
         :dog-ear-count="dogEarCount"
         :books="books"
-        @save="save"
+        :starts-at-summary="isAtSummary"
+        @save="saveBook"
         @remove="removeOpened"
-        @read-again="readOpenedAgain()"
         @use-existing="goOnWith"
         @cancel="leave"
+      />
+    </AppDialog>
+    <!-- Out of the way while the form is open, and back when it is closed. -->
+    <AppDialog
+      v-if="viewedBook && !openForm"
+      :key="viewedBook.id"
+      :title="texts.view.title(viewedBook.title)"
+      is-title-hidden
+      is-wide
+      @close="bookView.close"
+    >
+      <template #actions>
+        <IconButton :label="texts.view.edit" @click="edit(viewedBook.id)"><AppIcon name="edit" /></IconButton>
+        <IconButton :label="formTexts.delete.button" @click="isAskingToDelete = true">
+          <AppIcon name="delete" />
+        </IconButton>
+      </template>
+      <BookView
+        :book="viewedBook"
+        :icons="icons.get(viewedBook.id) ?? []"
+        :is-turned="bookView.isTurned.value"
+        @toggle-favorite="toggleFavorite(viewedBook.id)"
+        @show-club="show('club', '')"
+        @show-author="show('author', $event)"
+        @show-icon="showIcon(viewedBook.id, $event)"
+        @write-summary="writeSummary(viewedBook.id)"
+        @read-again="readOpenedAgain(viewedBook)"
+      >
+        <CompanionList :books="companionsFor(viewedBook.id)" @show="bookView.show" />
+      </BookView>
+      <ConfirmDialog
+        v-if="isAskingToDelete"
+        :title="formTexts.delete.question(viewedBook.title)"
+        :message="formTexts.delete.consequence(viewedEars)"
+        :confirm-label="formTexts.delete.confirm"
+        :cancel-label="formTexts.delete.keep"
+        @confirm="removeViewed"
+        @cancel="isAskingToDelete = false"
       />
     </AppDialog>
     <AppDialog v-if="reading && readingBook" :title="texts.icons[reading.kind]" @close="reading = undefined">
       <h3>{{ readingBook.title }}</h3>
       <p class="written">{{ readingBook[reading.kind] }}</p>
+      <CompanionList
+        v-if="reading.kind === 'companionNotes'"
+        :books="companionsFor(readingBook.id)"
+        @show="showCompanion"
+      />
     </AppDialog>
+    <HighFive v-if="celebrated" :key="celebrated.id" :book="celebrated" @done="celebrated = undefined" />
   </PageLayout>
 </template>
 

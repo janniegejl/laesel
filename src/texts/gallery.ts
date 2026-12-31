@@ -177,6 +177,15 @@ export const gallery = {
     name: 'BookIcons og OtherChoices',
     about: 'Ikonerne under en bog, og den stille linje under en overskrift.',
   },
+  bookView: {
+    name: 'BookView og BackCover',
+    about: 'En bog set for sig selv. Tryk på bogen for at vende den.',
+  },
+  highFive: {
+    name: 'HighFive',
+    about: 'Æslet siger tillykke, når en bog er læst færdig. Et tryk stopper det.',
+    play: 'Vis high five',
+  },
   bookForm: {
     name: 'AppDialog og BookForm',
     about: 'Formularen til en ny bog og til en, der er på reolen. Knapperne åbner den i dialogen, som siden gør.',
@@ -198,6 +207,19 @@ export const gallery = {
     motif: { moon: 'Månens bagside', house: 'Huset for enden', none: 'Helt stille' },
   },
   bookAuthors: ['Ida Lund', 'Otto Falk', 'Lea Skov'],
+
+  motion: {
+    name: 'Bevægelser',
+    about: 'Tryk for at se hver bevægelse. Hjertet ovenfor vokser også, når du giver det.',
+    sample: 'Læsel',
+    names: {
+      heart: 'Et hjerte gives',
+      quote: 'Et andet citat',
+      cover: 'Omslaget retter sig op',
+      shuffle: 'Bland',
+      land: 'Et æseløre er gemt',
+    },
+  },
 
   long: {
     heading: 'Meget lange tekster',
