@@ -85,3 +85,11 @@ it('says that it is signing in, and goes back to the field when the password was
   expect(keyboard()).toBe(auth.passcode)
   expect(has(page, 'button', texts.title['sign-in'])).toBe(true)
 })
+
+it('opens on the form for a new account when the address asks for it', async () => {
+  await router.push('/sign-in?mode=sign-up')
+  await submit(show())
+  expect(calls.signUp).toHaveBeenCalledOnce()
+  expect(calls.signIn).not.toHaveBeenCalled()
+  await router.push('/sign-in')
+})

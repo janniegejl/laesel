@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useAuth } from '../../data/auth'
 import { signInProviders } from '../../data/environment'
 import { AppError } from '../../logic/appError'
@@ -18,7 +18,8 @@ import PageLayout from '../templates/PageLayout.vue'
 type Mode = 'sign-in' | 'sign-up' | 'reset'
 
 const { signIn, signUp, signInWith, sendPasswordReset } = useAuth()
-const mode = ref<Mode>('sign-in')
+// The front page asks for the form for a new account in the address.
+const mode = ref<Mode>(useRoute().query.mode === 'sign-up' ? 'sign-up' : 'sign-in')
 const email = ref('')
 const passcode = ref('')
 const error = ref('')
@@ -79,9 +80,9 @@ const WORK: Readonly<Record<Mode, () => Promise<void>>> = {
   <PageLayout :title="texts.title[mode]" is-title-hidden is-plain>
     <div class="sign-in">
       <WavingDonkey />
-      <p class="name">
+      <h1 class="name">
         <RouterLink :to="WELCOME">{{ texts.name }}</RouterLink>
-      </p>
+      </h1>
       <p v-if="mode !== 'sign-in'" class="mode" aria-hidden="true">{{ texts.title[mode] }}</p>
       <p class="read-aloud" role="status">{{ told }}</p>
       <p v-if="mode === 'reset'" class="help">{{ texts.resetHelp }}</p>

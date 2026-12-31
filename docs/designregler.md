@@ -88,7 +88,7 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 ## Sider
 
 - **Topmenuen bliver, som den er.** Andre udgaver er prøvet og valgt fra.
-- **Forsiden** (for dem, der ikke er logget ind) viser en reol med opdigtede bøger øverst, tre korte forklaringer og én orange knap. Kun det, appen kan, nævnes, og aldrig Bogomslag.
+- **Forsiden** (for dem, der ikke er logget ind) har ingen top. Øverst det vinkende æsel, derunder navnet "Læsel", én linje om, hvad det er, højst tre korte linjer med skillestreger, én orange knap til en ny reol og et link til login. Kun det, appen kan, nævnes, og aldrig Bogomslag.
 - **Login** har ingen top. Øverst siger æslet "Hej! Godt at se dig." og vinker i en rund ramme på `--portrait`, derunder navnet "Læsel", felterne, én orange knap, Google og Apple, og nederst to links.
 - **Sidespring** er en billedbog på `--plum-fixed`: tegning til venstre, spørgsmål til højre, på telefon tegningen øverst. Siderne er papir i begge temaer. Hele bogen er én knap, og en bar pil går tilbage. Lyden er slået fra, til man vælger den.
 - **Den tomme reol:** det sovende æsel på hylden ved siden af en stiplet plads til den første bog, og derunder én orange knap.
