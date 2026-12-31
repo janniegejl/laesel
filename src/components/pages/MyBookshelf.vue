@@ -21,7 +21,7 @@ import { readAgain } from '../../logic/reread'
 import { bookIcons, type BookIcon, type BookText } from '../../logic/bookIcons'
 import { sortBooks } from '../../logic/shelf'
 import { companionsOf } from '../../logic/companions'
-import type { StoredBook } from '../../logic/types'
+import type { Book, StoredBook } from '../../logic/types'
 import { DOG_EARS, HOME } from '../../logic/signInPath'
 import { bookForm as formTexts, genreNames } from '../../texts/bookForm'
 import { bookshelf as texts } from '../../texts/bookshelf'
@@ -41,6 +41,7 @@ import BookShelf from '../organisms/BookShelf.vue'
 import BookView from '../organisms/BookView.vue'
 import CompanionList from '../organisms/CompanionList.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
+import HighFive from '../organisms/HighFive.vue'
 import SpineShelf from '../organisms/SpineShelf.vue'
 import YearStacks from '../organisms/YearStacks.vue'
 import PageLayout from '../templates/PageLayout.vue'
@@ -79,9 +80,14 @@ const icons = computed(() => {
   const ears = isFeatureOn('dogEars') ? dogEars.value : []
   return new Map(books.value.map((book) => [book.id, bookIcons(book, ears, companions.value.has(book.id))]))
 })
+/** The one that gets a high five when it is saved. */
+let finishing: string | undefined
+const celebrated = ref<Book>()
 /** A book she chose as a companion may have said no to this one before. Her newest choice counts. */
 function saveBook(changes: Partial<StoredBook>, chosen: readonly string[]) {
   const id = openForm.value?.bookId ?? openForm.value?.newId
+  const isFinishing = changes.status === 'read' && findBook(id)?.status === 'reading'
+  finishing = isFinishing ? id : undefined
   void save(changes)
   for (const other of books.value) {
     const refused = other.excludedCompanionIds
@@ -154,6 +160,7 @@ const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
   keep,
   offer: offerBack,
   onSaved: async (book) => {
+    if (book.id === finishing && isFeatureOn('highFive')) celebrated.value = book
     withdrawOffers(uid, book.id)
     choice.value = afterSaving(choice.value, book)
     await nextTick()
@@ -454,6 +461,7 @@ async function toggleFavorite(id: string) {
         @show="showCompanion"
       />
     </AppDialog>
+    <HighFive v-if="celebrated" :key="celebrated.id" :book="celebrated" @done="celebrated = undefined" />
   </PageLayout>
 </template>
 

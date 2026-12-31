@@ -8,6 +8,7 @@ export const bookshelf = {
   status: { all: 'Alle', reading: 'Læser nu', read: 'Læst', want: 'Vil læse' },
   readIn: (year: number) => `Læst i ${year}`,
 
+  highFive: (title: string) => `High five! ${title} er læst færdig.`,
   loading: 'Henter din reol…',
   empty: {
     title: 'Reolen er tom',
