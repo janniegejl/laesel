@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { onMounted, useTemplateRef, watch } from 'vue'
+
+import { play } from '../../design/motion'
 import { dogEars as texts } from '../../texts/dogEars'
 import type { DogEar } from '../../logic/types'
 import AppIcon from '../atoms/AppIcon.vue'
 import IconButton from '../atoms/IconButton.vue'
 
-defineProps<{
+const props = defineProps<{
   dogEar: DogEar
   /** The title of its book. */
   title: string
@@ -12,10 +15,15 @@ defineProps<{
   isNew?: boolean
 }>()
 const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; openBook: [] }>()
+
+const card = useTemplateRef('card')
+const land = () => props.isNew && play(card.value, 'land')
+onMounted(land)
+watch(() => props.isNew, land, { flush: 'post' })
 </script>
 
 <template>
-  <article class="dog-ear-card" :class="{ fresh: isNew }">
+  <article ref="card" class="dog-ear-card" :class="{ fresh: isNew }">
     <p class="book">
       <button type="button" class="link" :aria-label="texts.openBook(title)" @click="emit('openBook')">
         {{ title }}

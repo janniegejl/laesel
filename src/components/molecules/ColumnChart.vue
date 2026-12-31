@@ -75,6 +75,14 @@ button {
   cursor: pointer;
 }
 
+i {
+  transition: filter var(--motion-quick);
+}
+
+li:has(button:hover) i {
+  filter: brightness(1.1) saturate(1.2);
+}
+
 li:has(button:hover) .name {
   color: var(--selected);
 }

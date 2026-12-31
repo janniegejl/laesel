@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useTemplateRef, watch } from 'vue'
+
+import { play } from '../../design/motion'
 import { dogEars as texts } from '../../texts/dogEars'
 import type { Book, DogEar } from '../../logic/types'
 import AppIcon from '../atoms/AppIcon.vue'
@@ -6,17 +9,28 @@ import IconButton from '../atoms/IconButton.vue'
 import RoundButton from '../atoms/RoundButton.vue'
 import MiniCover from '../molecules/MiniCover.vue'
 
-defineProps<{
+const props = defineProps<{
   dogEar: DogEar
   book: Book
   /** There are other quotes to find. */
   hasOthers: boolean
 }>()
 const emit = defineEmits<{ edit: []; remove: []; toggleFavorite: []; another: []; openBook: [] }>()
+
+const quote = useTemplateRef('quote')
+watch(
+  () => props.dogEar.id,
+  () => {
+    play(quote.value?.querySelector('.words'), 'quote')
+    play(quote.value?.querySelector('.cover'), 'cover')
+    play(quote.value?.querySelector('.another .icon'), 'shuffle')
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
-  <article class="large-quote">
+  <article ref="quote" class="large-quote">
     <MiniCover class="cover" :book="book" />
     <div class="words">
       <p class="text">“{{ dogEar.text }}”</p>

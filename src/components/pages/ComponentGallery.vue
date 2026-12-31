@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MOTIONS, play } from '../../design/motion'
 import { computed, ref, useTemplateRef } from 'vue'
 import { SECONDS_AFTER_DELETING, useToast } from '../../composables/useToast'
 import { OWN_COLOR_START } from '../../design/bookColors'
@@ -243,6 +244,10 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
   openForm.value = undefined
   if (isDirty) toast.show(bookForm.messages.unsaved('Haven'), { undo: () => showForm(bookId, draft) })
 }
+
+const motionNames = Object.keys(MOTIONS) as (keyof typeof MOTIONS)[]
+const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
+  play((event.currentTarget as HTMLElement).closest('section')?.querySelector('.sample'), name)
 </script>
 
 <template>
@@ -546,6 +551,19 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
         </section>
 
         <section>
+          <h3>{{ texts.motion.name }}</h3>
+          <p>{{ texts.motion.about }}</p>
+          <p>
+            <strong class="sample">{{ texts.motion.sample }}</strong>
+          </p>
+          <div class="row">
+            <AppButton v-for="name in motionNames" :key="name" variant="ghost" @click="playSample($event, name)">
+              {{ texts.motion.names[name] }}
+            </AppButton>
+          </div>
+        </section>
+
+        <section>
           <h3>{{ texts.searchAndSort.name }}</h3>
           <p>{{ texts.searchAndSort.about }}</p>
           <SearchAndSort v-model:status="statusFilter" v-model:query="query" :counts="counts">
@@ -715,6 +733,11 @@ function leaveForm(isDirty: boolean, draft: BookDraft) {
 </template>
 
 <style scoped>
+.sample {
+  display: inline-block;
+  font: var(--text-panel-title);
+}
+
 .floating {
   position: relative;
   height: 120px;
