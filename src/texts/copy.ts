@@ -24,6 +24,7 @@ const FIELDS: Readonly<Record<FieldName, string>> = {
   isFavorite: 'Favorit',
   isAudiobook: 'Lydbog',
   isBookClub: 'Bogklub',
+  isLibraryBook: 'Bibliotek',
   summary: 'Resume',
   review: 'Anmeldelse',
   blurb: 'Bagsidetekst',

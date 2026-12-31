@@ -105,6 +105,7 @@ export const bookForm = {
   },
 
   readBefore: 'Genlæst',
+  library: 'Bibliotek',
   companions: {
     label: 'Bogfæller',
     placeholder: 'Vælg en bog fra din reol',

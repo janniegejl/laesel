@@ -23,6 +23,7 @@ export const copyFormatValues: LegacyValues = {
     isFavorite: 'fav',
     isAudiobook: 'audio',
     isBookClub: 'club',
+    isLibraryBook: 'source',
     summary: 'note',
     review: 'review',
     blurb: 'blurb',
@@ -79,6 +80,7 @@ export const copyFormatValues: LegacyValues = {
     none: 'tom',
     auto: '',
   },
+  librarySource: 'Bib',
   dogEarKinds: { quote: 'citat', note: 'note', character: 'person' },
   page: {
     title: 'Mine bøger',

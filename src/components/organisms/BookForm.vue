@@ -365,6 +365,9 @@ const look = computed(() => coverLook(preview.value))
       <OptionToggle v-model="values.isBookClub" :label="texts.bookClub">
         <template #icon><AppIcon name="bookClub" /></template>
       </OptionToggle>
+      <OptionToggle v-model="values.isLibraryBook" :label="texts.library">
+        <template #icon><AppIcon name="library" /></template>
+      </OptionToggle>
       <OptionToggle v-model="values.readBefore" :label="texts.readBefore">
         <template #icon><AppIcon name="restart" /></template>
       </OptionToggle>

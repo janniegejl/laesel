@@ -98,6 +98,21 @@ export interface Format {
   special: ReadonlyMap<string, Divide>
 }
 
+/** Empty is no. Any other note from the old app is neither, and is kept without a word about it. */
+function divideSource(librarySource: string): Divide {
+  return (old) => {
+    if (old === librarySource) return { usable: true, setAside: 0 }
+    return old === '' ? { usable: false, setAside: 0 } : { kept: old, setAside: 0 }
+  }
+}
+
+/** A no is only written where the old field has nothing else in it, or a note from the old app would be lost. */
+function toSource(isLibraryBook: boolean | undefined, legacy: string | undefined, librarySource: string) {
+  if (isLibraryBook) return librarySource
+  const { source = librarySource } = parseLegacy(legacy)
+  return isLibraryBook === false && source === librarySource ? '' : undefined
+}
+
 export function bookFormat(values: LegacyValues): Format {
   const { shape } = bookSchema
   const special = new Map<string, Divide>([
@@ -109,6 +124,8 @@ export function bookFormat(values: LegacyValues): Format {
     ['genre', divideValue(shape.genre, (old) => toGenre(old, values.genres))],
     ['motif', divideValue(shape.motif, (old) => toOurs(values.motifs, old))],
     ['previousReads', divideList(previousReadSchema, (old) => toPreviousRead(old, values.previousReadFields))],
+    // Only one value of the old field means something here. The others are kept as they are.
+    ['isLibraryBook', divideSource(values.librarySource)],
     ['companionIds', divideList(idSchema)],
     ['excludedCompanionIds', divideList(idSchema)],
     ['spineColors', divideObject(shape.spineColors, values.spineColorFields)],
@@ -208,6 +225,7 @@ export function writeBook({ legacy, customGenre, ...book }: Book, values: Legacy
     authorGender: toOld(values.authorGenders, book.authorGender),
     genre: genre === 'other' ? (customGenre ?? '') : toOld(values.genres, genre),
     motif: toOld(values.motifs, book.motif),
+    isLibraryBook: toSource(book.isLibraryBook, legacy, values.librarySource),
     previousReads: previousReads?.map((reading) => rename(reading, values.previousReadFields)),
     spineColors: spineColors && rename(spineColors, values.spineColorFields),
     size: size && rename(size, values.sizeFields),

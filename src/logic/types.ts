@@ -68,6 +68,8 @@ export interface LegacyValues {
   authorGenders: Codes<Book['authorGender']>
   genres: Codes<Exclude<Book['genre'], 'other'>>
   motifs: Codes<Book['motif']>
+  /** The one value of the old field "source" that has a box of its own. */
+  librarySource: string
   dogEarKinds: Codes<DogEar['kind']>
   /** The words on the page that the html copy shows. */
   page: {
