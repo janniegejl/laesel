@@ -4,12 +4,17 @@ import { signIn as texts } from '../../texts/signIn'
 
 // A constant: a fixed address in the template would have to exist when the app is built.
 const DONKEY = '/aeslet-vinker.svg'
+// A picture of its own: the site forbids a style inside an SVG, so he is moved from here.
+const ARM = '/aeslet-vinker-arm.svg'
 </script>
 
 <template>
   <div class="waving-donkey">
     <p class="bubble">{{ texts.hello }}</p>
-    <img :src="DONKEY" :alt="texts.donkey" />
+    <div class="portrait">
+      <img :src="DONKEY" :alt="texts.donkey" />
+      <img class="arm" :src="ARM" alt="" />
+    </div>
   </div>
 </template>
 
@@ -44,10 +49,31 @@ const DONKEY = '/aeslet-vinker.svg'
   rotate: 45deg;
 }
 
-img {
+.portrait {
+  position: relative;
   width: 140px;
   height: 140px;
+  overflow: hidden;
   border-radius: 50%;
   background: var(--portrait);
+}
+
+img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Round his shoulder, which is (320, 490) in the drawing's viewBox "-10 14 532 532". */
+.arm {
+  transform-origin: 62% 89.5%;
+  animation: wave 1.4s ease-in-out infinite;
+}
+
+@keyframes wave {
+  50% {
+    transform: rotate(-6deg);
+  }
 }
 </style>
