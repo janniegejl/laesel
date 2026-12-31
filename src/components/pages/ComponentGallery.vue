@@ -16,6 +16,7 @@ import AppButton from '../atoms/AppButton.vue'
 import ProviderButton from '../atoms/ProviderButton.vue'
 import AppChip from '../atoms/AppChip.vue'
 import AppIcon from '../atoms/AppIcon.vue'
+import SleepingDonkey from '../molecules/SleepingDonkey.vue'
 import CornerRibbon from '../atoms/CornerRibbon.vue'
 import IconButton from '../atoms/IconButton.vue'
 import OptionToggle from '../atoms/OptionToggle.vue'
@@ -603,6 +604,7 @@ const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
           <h3>{{ texts.emptyState.name }}</h3>
           <p>{{ texts.emptyState.about }}</p>
           <EmptyState :title="bookshelf.empty.title" :message="bookshelf.empty.message">
+            <template #art><SleepingDonkey /></template>
             <AppButton variant="primary">{{ bookshelf.empty.add }}</AppButton>
           </EmptyState>
           <EmptyState :message="bookshelf.noMatches" />

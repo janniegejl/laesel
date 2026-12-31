@@ -14,9 +14,8 @@ export const bookshelf = {
   highFive: (title: string) => `High five! ${title} er læst færdig.`,
   loading: 'Henter din reol…',
   empty: {
-    title: 'Reolen er tom',
-    message:
-      'Tilføj den bog, du læser lige nu, eller en du har læst for nylig. Så begynder reolen og statistikken at fylde sig op.',
+    title: 'Her er helt stille',
+    message: 'Sæt din første bog på hylden, så vågner æslet.',
     /** Another way of signing in can give another user, for example when Apple hides the address. */
     otherUser:
       'Har du allerede bøger i Læsel? Så er du måske logget ind på en anden måde end sidst. Log ud, og prøv en af de andre.',

@@ -10,6 +10,8 @@ defineProps<{
 
 <template>
   <div class="empty-state">
+    <!-- A drawing over the words. -->
+    <slot name="art" />
     <h2 v-if="title">{{ title }}</h2>
     <p>{{ message }}</p>
     <p v-if="hint">{{ hint }}</p>
