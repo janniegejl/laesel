@@ -54,7 +54,7 @@ onBeforeUnmount(() => {
 <template>
   <dialog ref="dialog" class="app-dialog" :class="{ wide: isWide }" :aria-labelledby="id" @close="tell">
     <div class="top">
-      <RoundButton :label="common.back" @click="close"><AppIcon name="back" /></RoundButton>
+      <RoundButton class="leave" :label="common.back" @click="close"><AppIcon name="back" /></RoundButton>
       <h2 :id="id" :class="{ 'out-of-sight': isTitleHidden }">{{ title }}</h2>
       <!-- Stays in sight while the rest is scrolled, so the button that saves belongs here. -->
       <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
@@ -67,6 +67,18 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .leave :deep(.icon) {
+    transition: transform var(--motion-quick);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .leave:hover :deep(.icon) {
+    transform: translateX(-3px);
+  }
+}
+
 .out-of-sight {
   position: absolute;
   width: 1px;

@@ -208,6 +208,19 @@ export const gallery = {
   },
   bookAuthors: ['Ida Lund', 'Otto Falk', 'Lea Skov'],
 
+  motion: {
+    name: 'Bevægelser',
+    about: 'Tryk for at se hver bevægelse. Hjertet ovenfor vokser også, når du giver det.',
+    sample: 'Læsel',
+    names: {
+      heart: 'Et hjerte gives',
+      quote: 'Et andet citat',
+      cover: 'Omslaget retter sig op',
+      shuffle: 'Bland',
+      land: 'Et æseløre er gemt',
+    },
+  },
+
   long: {
     heading: 'Meget lange tekster',
     about: 'Et ord på over 500 tegn må aldrig få siden til at rulle sidelæns.',

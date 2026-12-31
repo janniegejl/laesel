@@ -57,6 +57,7 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 - **Alt, man kan trykke på, er mindst 44 px højt** (`--space-44`), også når ikonet er mindre.
 - **Tekst i felter er mindst 16 px.** Ellers zoomer en iPhone ind.
 - **Indholdet er højst 1240 px bredt** med 5 % luft i siderne og mindst 16 px.
+- **Ikoner om en bog** har hver sin ring i bogvisningen og ingen ring på reolen.
 - **Kort har ingen skygge.** Skygger er til ting, der findes i virkeligheden, og til det, der ligger ovenpå.
 
 ## Ikoner og tegninger
@@ -87,14 +88,31 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 ## Sider
 
 - **Topmenuen bliver, som den er.** Andre udgaver er prøvet og valgt fra.
+- **Reolen står øverst på alle sider** med rygge og årsstabler. Et tryk på en ryg åbner bogen, et tryk på en stabel går til reolen for det år. Det lilla går lige så langt ned under hylden, som det når op over navnet (24-48 px), og der er lige så meget luft ned til indholdet.
+- **Æselører** har ingen synlig overskrift, for fanerne siger, hvor man er. Søgefeltet står ved siden af den første overskrift, og på en telefon over den. Det store citat ligger på `--surface-pink` med en blommefarvet bland-knap, og omslagene i striben er dæmpede, til de vælges.
+- **Tal i Bogholderi** står i én kolonne på en smal telefon, og et langt tal bliver mindre i stedet for at knække.
 - **Tilbagepilen** ved overskriften vises kun, når man kom fra et andet sted i appen, og fører tilbage til samme plads.
 - **Reolen:** rygge følger bogens mål, ellers sidetallet. Noveller og grafiske romaner er tynde hæfter. Den nyeste står til venstre.
 - **Under en bog** står titel, forfatter og dato og ikke land, genre eller sidetal.
 
 ## Bevægelse
 
-- **Små ryk:** farve på 0,15 sekund, og en bog løfter sig 6 px på 0,18 sekund.
-- **Store bevægelser** kun, hvor en bog ville bevæge sig, for eksempel når en side vendes (0,85 sekund).
+Tiderne står i `src/design/tokens.css`, og det, koden sætter i gang, i `src/design/motion.ts`. En ny bevægelse skrives i tabellen her.
+
+| Når | Sker der | Tid |
+|---|---|---|
+| Man peger på et ikon, et link eller en knap | Farven skifter til `--hover` | 0,15 s |
+| Man peger på en bog | Den løfter sig 6 px, og hjertet følger med | 0,18 s |
+| Man peger på en pil (reolen, tilbage) | Pilen går 3 px i sin egen retning | 0,15 s |
+| Man peger på en søjle | Den bliver lysere | 0,15 s |
+| Et hjerte gives | Det vokser fra 0,6 over 1,3 til sin størrelse | 0,32 s |
+| Et andet citat trækkes | Ordene glider ind fra højre, omslaget retter sig op, og knappen drejer en halv omgang | 0,3 s |
+| Et æseløre er gemt | Kortet lander med et lille hop og lyser op | 0,56 s |
+| Et andet år vælges | Rygge kommer op på hylden en efter en | 0,3 s |
+| Menuen på telefonen | Den folder sig ud | 0,32 s |
+| En bog vendes | Den drejer om sig selv | 0,85 s |
+
+- **Store bevægelser** kun, hvor en bog ville bevæge sig.
 - **Intet må vente på en bevægelse.** Et klik, et rul eller en tast afbryder den.
 - **Alt står stille,** når brugeren har slået "Reducer bevægelse" til.
 

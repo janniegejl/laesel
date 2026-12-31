@@ -199,7 +199,7 @@ h3 {
 
 @media (prefers-reduced-motion: no-preference) {
   .sides {
-    transition: transform 0.5s;
+    transition: transform var(--motion-turn) cubic-bezier(0.45, 0.05, 0.3, 1);
   }
 }
 </style>

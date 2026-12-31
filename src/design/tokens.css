@@ -124,6 +124,12 @@
   --radius-dialog: 20px;
   --radius-empty: 18px;
   --radius-panel: 16px;
+  /* Movement. The rules are in docs/designregler.md, and what code starts is in motion.ts. */
+  --motion-quick: 0.15s;
+  --motion-lift: 0.18s;
+  --motion-slide: 0.32s;
+  --motion-turn: 0.85s;
+
   --radius-card: 14px;
   --radius-field: 10px;
   --radius-book: 7px;
