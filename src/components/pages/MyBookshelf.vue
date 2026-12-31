@@ -39,6 +39,7 @@ import AppDialog from '../organisms/AppDialog.vue'
 import BookForm from '../organisms/BookForm.vue'
 import BookShelf from '../organisms/BookShelf.vue'
 import BookView from '../organisms/BookView.vue'
+import SleepingDonkey from '../molecules/SleepingDonkey.vue'
 import CompanionList from '../organisms/CompanionList.vue'
 import CurrentlyReading from '../organisms/CurrentlyReading.vue'
 import HighFive from '../organisms/HighFive.vue'
@@ -325,6 +326,7 @@ async function toggleFavorite(id: string) {
         :message="texts.empty.message"
         :hint="texts.empty.otherUser"
       >
+        <template #art><SleepingDonkey /></template>
         <AppButton variant="primary" @click="edit()">{{ texts.empty.add }}</AppButton>
       </EmptyState>
       <div v-else-if="filter">
