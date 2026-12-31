@@ -17,6 +17,8 @@ const props = defineProps<{
   hideClubRibbon?: boolean
   /** The icons under each book, by its id. */
   icons?: ReadonlyMap<string, readonly BookIcon[]>
+  /** A book that is on its way here: its place is kept, and it is not seen yet. */
+  arriving?: string
 }>()
 /** Only the id: the books here are display copies of readings, so look the stored one up before saving. */
 const emit = defineEmits<{
@@ -61,7 +63,11 @@ const readOn = ({ status, finished, rereadNumber }: Reading) =>
         {{ group.heading }} <small>{{ texts.books(group.books.length) }}</small>
       </h3>
       <ul class="books" role="list">
-        <li v-for="book in group.books" :key="`${book.id}-${book.rereadNumber}`">
+        <li
+          v-for="book in group.books"
+          :key="`${book.id}-${book.rereadNumber}`"
+          :data-arriving="(book.id === arriving && book.rereadNumber === 0) || undefined"
+        >
           <div class="stand">
             <BookCover
               :book="book"
@@ -97,6 +103,10 @@ const readOn = ({ status, finished, rereadNumber }: Reading) =>
 </template>
 
 <style scoped>
+[data-arriving] .stand {
+  visibility: hidden;
+}
+
 button.author {
   display: block;
   padding: 0;

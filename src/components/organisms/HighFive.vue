@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The donkey gives a finished book a high five. The book is already saved, and nothing waits for this.
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import type { Book } from '../../logic/types'
 import { bookshelf as texts } from '../../texts/bookshelf'
 import BookCover from '../molecules/BookCover.vue'
@@ -15,24 +15,70 @@ const ARM = '/highfive-arm.svg'
 const LASTS = 3400
 const INTERRUPTS = ['pointerdown', 'wheel', 'touchmove', 'keydown'] as const
 
+/** When the page goes to where it lands: after the dialog is gone, or closing it would go back again. */
+const LOOKS = 600
+/** When the book leaves the donkey for its place on the shelf, and how long it is on the way. */
+const LEAVES = 2300
+const FLIGHT = 800
+/** The place that is kept for it in the list of books. */
+const place = () => document.querySelector('[data-arriving] .stand > *')
+
+const root = useTemplateRef('root')
 const done = () => emit('done')
 let timer: ReturnType<typeof setTimeout>
+let leaving: ReturnType<typeof setTimeout>
+let looking: ReturnType<typeof setTimeout>
+
+function showPlace() {
+  const goal = place()
+  if (goal && typeof goal.scrollIntoView === 'function') goal.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
+/** A copy of the cover flies from where it is now, since the donkey's own moves down. */
+function fly() {
+  const cover = root.value?.querySelector<HTMLElement>('.cover')
+  const goal = place()
+  if (!cover || !goal) return
+  const from = cover.getBoundingClientRect()
+  const to = goal.getBoundingClientRect()
+  const book = cover.cloneNode(true) as HTMLElement
+  Object.assign(book.style, {
+    position: 'fixed',
+    top: `${from.top}px`,
+    left: `${from.left}px`,
+    width: `${from.width}px`,
+    transformOrigin: 'top left',
+    animation: 'none',
+  })
+  cover.style.visibility = 'hidden'
+  root.value?.append(book)
+  const move = `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width || 1})`
+  book.animate([{ transform: 'none' }, { transform: move }], {
+    duration: FLIGHT,
+    easing: 'cubic-bezier(.45,.05,.35,1)',
+    fill: 'forwards',
+  })
+}
 onMounted(() => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     done()
     return
   }
   timer = setTimeout(done, LASTS)
+  leaving = setTimeout(fly, LEAVES)
+  looking = setTimeout(showPlace, LOOKS)
   for (const name of INTERRUPTS) addEventListener(name, done, true)
 })
 onBeforeUnmount(() => {
   clearTimeout(timer)
+  clearTimeout(leaving)
+  clearTimeout(looking)
   for (const name of INTERRUPTS) removeEventListener(name, done, true)
 })
 </script>
 
 <template>
-  <div class="high-five">
+  <div ref="root" class="high-five">
     <span class="said" role="status">{{ texts.highFive(book.title) }}</span>
     <div class="stage" aria-hidden="true" inert>
       <div class="cover"><BookCover :book="book" /></div>
