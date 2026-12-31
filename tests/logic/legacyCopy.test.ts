@@ -667,6 +667,12 @@ describe('a book from the library', () => {
     expect(writeBook(book, values).source).toBe('Bib')
   })
 
+  it('does not get the box back from a note left by an earlier version', () => {
+    const legacy = '{"source":"Bib"}'
+    const book = { id: 'b', title: 'Haven', status: 'read', isLibraryBook: false, legacy } as const
+    expect(writeBook(book, values).source).toBe('')
+  })
+
   it('keeps another note in the same field, and writes it again', () => {
     expect(read('Reol')).toStrictEqual({ id: 'b', title: 'Haven', legacy: '{"source":"Reol"}' })
     const book = { id: 'b', title: 'Haven', status: 'read', isLibraryBook: false, legacy: '{"source":"Reol"}' } as const

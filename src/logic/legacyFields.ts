@@ -109,7 +109,8 @@ function divideSource(librarySource: string): Divide {
 /** A no is only written where the old field has nothing else in it, or a note from the old app would be lost. */
 function toSource(isLibraryBook: boolean | undefined, legacy: string | undefined, librarySource: string) {
   if (isLibraryBook) return librarySource
-  return isLibraryBook === false && !Object.hasOwn(parseLegacy(legacy), 'source') ? '' : undefined
+  const { source = librarySource } = parseLegacy(legacy)
+  return isLibraryBook === false && source === librarySource ? '' : undefined
 }
 
 export function bookFormat(values: LegacyValues): Format {
