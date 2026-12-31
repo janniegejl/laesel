@@ -22,6 +22,7 @@ const hello = ref(false)
           <p class="or">eller</p>
           <button type="button" class="google" @click="hello = true">Fortsæt med Google</button>
           <button type="button" class="google" @click="hello = true">Fortsæt med Apple</button>
+          <div class="links"><button type="button">Opret bruger</button></div>
         </template>
         <template v-else>
           <p class="or">{{ email || 'din@mail.dk' }}</p>
