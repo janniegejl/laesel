@@ -92,6 +92,7 @@ const fullBook = {
   finished: '2026-02-03',
   previousReads: readings(2),
   readBefore: true,
+  isLibraryBook: true,
   isFavorite: true,
   isAudiobook: false,
   isBookClub: true,

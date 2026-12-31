@@ -21,6 +21,7 @@ export interface FormValues {
   isAudiobook: boolean
   isBookClub: boolean
   readBefore: boolean
+  isLibraryBook: boolean
   pages: string
   currentPage: string
   /** One of our genres, or customGenreValue of the user's own words. */
@@ -95,6 +96,7 @@ export function toFormValues(book?: StoredBook): FormValues {
     isAudiobook: book?.isAudiobook ?? false,
     isBookClub: book?.isBookClub ?? false,
     readBefore: book?.readBefore ?? false,
+    isLibraryBook: book?.isLibraryBook ?? false,
     pages: numberText(book?.pages),
     currentPage: numberText(book?.currentPage),
     genre: genre === 'other' ? customGenreValue(customGenre) : genre,
@@ -330,6 +332,7 @@ export function changesToSave(draft: BookDraft, book: StoredBook | undefined): P
     isAudiobook: values.isAudiobook,
     isBookClub: values.isBookClub,
     readBefore: values.readBefore,
+    isLibraryBook: values.isLibraryBook,
     pages: numberOf(values.pages),
     currentPage: numberOf(values.currentPage),
     summary: textOf(values.summary),

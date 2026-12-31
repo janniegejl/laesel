@@ -68,6 +68,7 @@ const bookFields = z.strictObject({
   previousReads: optional(z.array(previousReadSchema).max(LIMITS.previousReads)),
   /** Also read once before the user began to use Læsel. */
   readBefore: optional(z.boolean()),
+  isLibraryBook: optional(z.boolean()),
   isFavorite: optional(z.boolean()),
   isAudiobook: optional(z.boolean()),
   isBookClub: optional(z.boolean()),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { copyFormatValues as values } from '../../src/data/copyFormatValues'
 import { NotACopyError, readCopy, writeCopy } from '../../src/logic/legacyCopy'
+import { bookFormat, translateRecord, writeBook } from '../../src/logic/legacyFields'
 import { bookSchema } from '../../src/logic/schemas'
 import type { Book, DogEar, UserLibrary } from '../../src/logic/types'
 import sampleHtml from '../fixtures/copy/sample.html?raw'
@@ -653,5 +654,22 @@ describe('many made-up libraries', () => {
         if (isRecordWith(before.size, 'unit')) expect(after?.size).toMatchObject({ unit: 'mm' })
       }
     }
+  })
+})
+
+describe('a book from the library', () => {
+  const format = bookFormat(values)
+  const read = (source: string) => translateRecord({ id: 'b', title: 'Haven', source }, format).fields
+
+  it('has the box ticked, and is written as it was', () => {
+    expect(read('Bib')).toStrictEqual({ id: 'b', title: 'Haven', isLibraryBook: true })
+    const book = { id: 'b', title: 'Haven', status: 'read', isLibraryBook: true } as const
+    expect(writeBook(book, values).source).toBe('Bib')
+  })
+
+  it('keeps another note in the same field, and writes it again', () => {
+    expect(read('Reol')).toStrictEqual({ id: 'b', title: 'Haven', legacy: '{"source":"Reol"}' })
+    const book = { id: 'b', title: 'Haven', status: 'read', isLibraryBook: false, legacy: '{"source":"Reol"}' } as const
+    expect(writeBook(book, values).source).toBe('Reol')
   })
 })
