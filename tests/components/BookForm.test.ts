@@ -32,9 +32,9 @@ const garden: StoredBook = {
 }
 const TOO_LONG = 'a'.repeat(20_001)
 
-const open = (book?: StoredBook, draft?: BookDraft) =>
+const open = (book?: StoredBook, draft?: BookDraft, books: StoredBook[] = []) =>
   mount(BookForm, {
-    props: { ...(book && { book }), ...(draft && { draft }), today, dogEarCount: 0 },
+    props: { ...(book && { book }), ...(draft && { draft }), today, dogEarCount: 0, books },
     attachTo: document.body,
   })
 type Form = ReturnType<typeof open>
@@ -173,8 +173,8 @@ describe('everything there is to fill in', () => {
     const before = leave(open(reading)).draft.values
     const fields = Object.keys(before) as (keyof typeof before)[]
     const changed = new Set<string>()
-    const tryOne = async (name: string, act: (form: Form) => Promise<unknown>) => {
-      const form = open(reading)
+    const tryOne = async (name: string, act: (form: Form) => Promise<unknown>, books?: StoredBook[]) => {
+      const form = open(reading, undefined, books)
       await act(form)
       const seen = seenIn(form)
       const { isDirty, draft } = leave(form)
@@ -182,7 +182,7 @@ describe('everything there is to fill in', () => {
       for (const field of fields) if (draft.values[field] !== before[field]) changed.add(field)
       const [saved] = await save(form)
       expect(Object.keys(saved ?? {}), `${name} is saved`).not.toEqual([])
-      const again = open(reading, draft)
+      const again = open(reading, draft, books)
       expect(seenIn(again), `${name} is shown again`).toEqual(seen)
       expect(await save(again), `${name} comes back`).toStrictEqual([saved])
       form.unmount()
@@ -194,6 +194,18 @@ describe('everything there is to fill in', () => {
       await tryOne(control.html(), (form) => change(controlsOf(form)[index] ?? control))
     }
     await tryOne(texts.onlyYear, (form) => press(form, texts.onlyYear))
+    // A companion is chosen from a list, and removed with a button, when there are other books on the shelf.
+    const other: StoredBook = { id: 'other', title: 'Fyret', status: 'read' }
+    const choose = async (form: Form) => {
+      const search = get(form, 'field', texts.companions.label)
+      await search.trigger('focusin')
+      await search.setValue('Fyr')
+      await form.get('[role=option]').trigger('click')
+    }
+    await tryOne(texts.companions.label, choose, [reading, other])
+    const named = { ...other, companionNotes: reading.title }
+    const unchoose = (form: Form) => press(form, texts.companions.remove(other.title))
+    await tryOne(texts.companions.remove(other.title), unchoose, [reading, named])
     // A field that is missing here is stored in the book, but there is nowhere to fill it in.
     expect(fields.filter((field) => !changed.has(field))).toEqual([])
   })

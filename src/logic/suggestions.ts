@@ -47,5 +47,13 @@ export function spelledOnShelf(books: readonly Book[], author: string): string |
   return books.find((book) => fold(book.author ?? '') === wanted)?.author ?? null
 }
 
+/** The books where a word in the title or in the author's name begins as what is typed, by title. */
+export function booksFor<Item extends Book>(books: readonly Item[], typed: string): Item[] {
+  const needle = fold(typed)
+  return books
+    .filter((book) => ` ${fold(book.title)} ${fold(book.author ?? '')}`.includes(` ${needle}`))
+    .toSorted((a, b) => a.title.localeCompare(b.title, 'da'))
+}
+
 export const bookWithTitle = <Item extends Book>(books: readonly Item[], title: string): Item | undefined =>
   fold(title) === '' ? undefined : books.find((book) => fold(book.title) === fold(title))

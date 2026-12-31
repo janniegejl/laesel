@@ -152,6 +152,20 @@ describe('the view of a read book', () => {
     expect(has(app, 'button', texts.view.edit)).toBe(true)
   })
 
+  it('shows a companion chosen in the form, opens it, and leads back', async () => {
+    await view()
+    await press(app, texts.view.edit)
+    await app.get('input[name=companion]').trigger('focusin')
+    await app.get('input[name=companion]').setValue('Fyr')
+    await app.get('[role=option]').trigger('click')
+    await press(app, bookForm.save)
+    expect(calls.updateBook).toHaveBeenCalledWith('a', { companionIds: ['b'] })
+    await press(app, texts.book.open(texts.book.by(FYRET, 'Otto Falk')))
+    expect(router.currentRoute.value.query.view).toBe('b')
+    await press(app, common.back)
+    expect(router.currentRoute.value.query.view).toBe('a')
+  })
+
   it('is passed by for a book she is reading, which opens its form at once', async () => {
     stored.value = [{ ...garden, status: 'reading' }]
     await settle()

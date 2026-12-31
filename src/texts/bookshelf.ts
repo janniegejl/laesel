@@ -61,6 +61,7 @@ export const bookshelf = {
     reread: (date: string) => `Genlæst ${date}`,
     started: (date: string) => `Startet ${date}`,
     ask: 'Hvad handlede den om?',
+    companions: 'Bogfæller',
     writeSummary: 'Skriv resume',
     pages: (count: number) => `${count.toLocaleString('da-DK')} sider`,
     size: (width: number, height: number) => `${width} × ${height} mm`,
