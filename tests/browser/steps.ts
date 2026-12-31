@@ -27,7 +27,7 @@ export async function expectSignedIn(page: Page, email: string) {
 /** Every test has its own user, so they can run side by side. */
 export async function signUpNew(page: Page): Promise<string> {
   const email = `${randomUUID()}@example.com`
-  await page.goto('/')
+  await page.goto('/sign-in')
   await page.getByRole('button', { name: auth.signUp, exact: true }).click()
   await sendSignIn(page, email, 'sign-up')
   await expectSignedIn(page, email)

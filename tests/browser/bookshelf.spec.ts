@@ -1,6 +1,7 @@
 import { auth } from '../../src/texts/auth'
 import { bookForm } from '../../src/texts/bookForm'
 import { bookshelf } from '../../src/texts/bookshelf'
+import { welcome } from '../../src/texts/welcome'
 import { expect, test } from './fixtures'
 import {
   addFirstBook,
@@ -22,6 +23,11 @@ const REVIEW = 'Bedre end i maj.'
 test('a new user signs out and in, adds a book, and still has it when the page is loaded again', async ({ page }) => {
   const email = await signUpNew(page)
   await page.getByRole('button', { name: auth.signOut }).click()
+  // Signing out leads to the front page, and from there to the sign-in page.
+  // The page is loaded again, so wait for it before it is examined.
+  await expect(page.getByRole('button', { name: welcome.enter })).toBeVisible()
+  await expectAccessible(page)
+  await page.getByRole('button', { name: welcome.enter }).click()
   await expect(page.getByRole('button', { name: auth.forgotPassword })).toBeVisible()
   await expectAccessible(page)
   await sendSignIn(page, email)

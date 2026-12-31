@@ -88,6 +88,7 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 ## Sider
 
 - **Topmenuen bliver, som den er.** Andre udgaver er prøvet og valgt fra.
+- **Forsiden** (for dem, der ikke er logget ind) viser en reol med opdigtede bøger øverst, tre korte forklaringer og én orange knap. Kun det, appen kan, nævnes, og aldrig Bogomslag.
 - **Reolen står øverst på alle sider** med rygge og årsstabler. Et tryk på en ryg åbner bogen, et tryk på en stabel går til reolen for det år. Det lilla går lige så langt ned under hylden, som det når op over navnet (24-48 px), og der er lige så meget luft ned til indholdet.
 - **Æselører** har ingen synlig overskrift, for fanerne siger, hvor man er. Søgefeltet står ved siden af den første overskrift, og på en telefon over den. Det store citat ligger på `--surface-pink` med en blommefarvet bland-knap, og omslagene i striben er dæmpede, til de vælges.
 - **Tal i Bogholderi** står i én kolonne på en smal telefon, og et langt tal bliver mindre i stedet for at knække.
