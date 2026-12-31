@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import donkey from './vinker.gif'
+import donkey from './vinker.svg'
 
 const email = ref('')
 const password = ref('')
@@ -43,5 +43,5 @@ input { min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line); bord
 .bubble::after { content: ''; position: absolute; bottom: -8px; left: calc(50% - 7px); width: 14px; height: 14px; background: var(--card); border-right: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); rotate: 45deg; }
 /* Only his upper half is seen, as on a profile picture. */
 .portrait { position: relative; align-self: center; flex: none; width: 140px; height: 140px; overflow: hidden; border-radius: 50%; background: #f4dfe6; }
-.portrait img { position: absolute; top: -5px; left: -29px; width: 195px; max-width: none; }
+.portrait img { position: absolute; top: 0; left: 0; width: 140px; height: 140px; max-width: none; }
 </style>
