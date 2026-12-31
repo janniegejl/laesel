@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { useChosenYear } from '../../composables/useChosenYear'
+import { useShelfRainbow, useSortOrder } from '../../composables/useSortOrder'
+import { toDateText } from '../../logic/dates'
+import { leadOf, shelfView, START } from '../../logic/shelfView'
+import { genreNames } from '../../texts/bookForm'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAccountEnding } from '../../composables/useAccountDeletion'
@@ -28,7 +33,9 @@ import PageTitle from '../atoms/PageTitle.vue'
 import AppToast from '../molecules/AppToast.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
 import PageNotice from '../molecules/PageNotice.vue'
+import SpineShelf from '../organisms/SpineShelf.vue'
 import TopMenu from '../organisms/TopMenu.vue'
+import YearStacks from '../organisms/YearStacks.vue'
 
 // Around every page, also the one for signing in: the top, what she has to be told, and signing out at the bottom.
 const props = defineProps<{
@@ -41,6 +48,8 @@ const props = defineProps<{
   hasDialog?: boolean
   /** What is waited for. Nothing on the page can be used meanwhile. */
   waiting?: string
+  /** The shelf with the read books stands at the top. A page that fills the slot "shelf" has its own. */
+  hasShelf?: boolean
 }>()
 /** She has followed a link to the page that is open already, so it starts afresh. */
 const emit = defineEmits<{ restart: [] }>()
@@ -71,6 +80,24 @@ const exit = useSafeExit({
 })
 const { isWaiting, question } = exit
 const { ending, runningText } = useAccountEnding()
+
+const chosenYear = useChosenYear()
+const order = useSortOrder()
+const isRainbow = useShelfRainbow()
+/** The same as on Min bogreol, without its filter and search. */
+const shelf = computed(() => {
+  if (!props.hasShelf || books.value.length === 0) return
+  const today = toDateText(new Date())
+  const view = shelfView(books.value, { ...START, year: chosenYear.value }, { order: order.value, today, genreNames })
+  return { ...view, lead: bookshelf.leadOf(leadOf(books.value, view.year, today)) }
+})
+function openBook(id: string) {
+  void router.push({ path: HOME, query: { view: id } })
+}
+function openYear(year: number) {
+  chosenYear.value = year
+  void router.push(HOME)
+}
 
 const isNotSaved = useDelayed(() => hasUnsavedChanges.value, MS_BEFORE_NOT_SAVED)
 const titleOf = (id: string) => books.value.find((book) => book.id === id)?.title
@@ -204,8 +231,21 @@ async function stay() {
     <div class="page" :inert="isWaiting || Boolean(waitingFor)">
       <a class="skip" href="#content" @click.prevent="content?.focus()">{{ texts.skipToContent }}</a>
       <p v-if="environment === 'qa'" class="qa">{{ texts.qa(appVersion) }}</p>
-      <TopMenu :items="user ? PAGES : []" :lead="lead ?? bookshelf.lead.start" @navigate="followLink">
-        <template v-if="$slots.shelf" #default><slot name="shelf" /></template>
+      <TopMenu :items="user ? PAGES : []" :lead="lead ?? shelf?.lead ?? bookshelf.lead.start" @navigate="followLink">
+        <template v-if="$slots.shelf || shelf" #default>
+          <slot name="shelf">
+            <div v-if="shelf" class="shelf-row">
+              <SpineShelf
+                class="spines"
+                :books="shelf.spines"
+                :year="shelf.year"
+                :is-rainbow="isRainbow"
+                @open="openBook"
+              />
+              <YearStacks :stacks="shelf.stacks" :is-rainbow="isRainbow" @choose="openYear" />
+            </div>
+          </slot>
+        </template>
       </TopMenu>
 
       <main id="content" ref="content" tabindex="-1">
@@ -273,6 +313,17 @@ async function stay() {
 </template>
 
 <style scoped>
+.shelf-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-24);
+}
+
+.spines {
+  flex: 1;
+  min-width: 0;
+}
+
 .page {
   display: flex;
   flex-direction: column;
@@ -312,7 +363,7 @@ footer {
 
 main {
   flex: 1;
-  padding-block: var(--space-36) var(--space-48);
+  padding-block: clamp(24px, 4vw, 48px) var(--space-48);
 }
 
 /* They only get the keyboard from a link, to read on from there. */

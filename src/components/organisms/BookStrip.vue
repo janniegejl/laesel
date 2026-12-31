@@ -58,6 +58,17 @@ button {
 
 .book {
   border-radius: 3px 7px 7px 3px;
+  opacity: 0.6;
+}
+
+.book:hover,
+.book[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.book-strip {
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
 }
 
 .book[aria-pressed='true'] {

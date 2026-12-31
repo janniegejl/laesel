@@ -1,6 +1,9 @@
+import type { Lead } from '../logic/shelfView'
+
 const books = (count: number) => `${count.toLocaleString('da-DK')} ${count === 1 ? 'bog' : 'bøger'}`
 
 /** The texts on Min bogreol and in the top of every page. Dates are given as they are to be shown. */
+
 export const bookshelf = {
   /** "1 bog", "2 bøger". */
   books,
@@ -106,6 +109,10 @@ export const bookshelf = {
     start: 'Hold styr på det, du læser.',
     year: (year: number) => `Du kigger på ${year}.`,
     readThisYear: (count: number) => `Du har læst ${books(count)} i år. Godt gået.`,
+  },
+  leadOf: (lead: Lead) => {
+    if (lead.kind === 'year') return bookshelf.lead.year(lead.year)
+    return lead.kind === 'this-year' ? bookshelf.lead.readThisYear(lead.count) : bookshelf.lead.start
   },
 
   undo: 'Fortryd',

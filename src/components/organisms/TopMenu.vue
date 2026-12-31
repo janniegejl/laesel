@@ -102,6 +102,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .top-menu {
+  /* The plum goes on below the board, as far as it reaches above the name. */
+  padding-bottom: clamp(24px, 4vw, 48px);
   background: var(--plum);
   color: var(--on-plum);
 }

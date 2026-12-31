@@ -251,8 +251,27 @@ const isOpenFor = (items: readonly { id: string }[]) =>
 }
 
 .search {
-  max-width: 320px;
+  max-width: 250px;
   margin: 0 0 var(--space-18) auto;
+}
+
+/* Where there is room, it stands on the same line as the first heading. */
+@media (min-width: 641px) {
+  .search {
+    float: right;
+    width: 250px;
+    margin-left: var(--space-16);
+  }
+
+  .group ul,
+  .group :deep(.people) {
+    clear: both;
+  }
+}
+
+.group > h3,
+summary h3 {
+  font-size: clamp(24px, 3vw, 30px);
 }
 
 .group {

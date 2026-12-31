@@ -284,7 +284,7 @@ async function toggleFavorite(dogEar: DogEar) {
 </script>
 
 <template>
-  <PageLayout :title="texts.title" :has-dialog="open !== undefined">
+  <PageLayout :title="texts.title" has-shelf is-title-hidden :has-dialog="open !== undefined">
     <div class="dog-ears">
       <template v-if="loaded">
         <EmptyState v-if="books.length === 0" :title="texts.empty.title" :message="texts.empty.noBooks" />
