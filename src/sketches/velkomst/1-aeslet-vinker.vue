@@ -11,9 +11,9 @@ const said = ref('')
     <h1>Læsel</h1>
     <p class="lead">Din læsedagbog. Alt, du har læst, samlet på én reol.</p>
     <ul>
-      <li><strong>Reolen</strong> År for år.</li>
-      <li><strong>Æselører</strong> Citater og noter, du vil huske.</li>
-      <li><strong>Bogholderi</strong> Sider, lande og dit eget mål.</li>
+      <li><strong>Reolen</strong> År for år</li>
+      <li><strong>Æselører</strong> Gem citater og noter</li>
+      <li><strong>Bogholderi</strong> Din læsestatistik</li>
     </ul>
     <button type="button" class="go" @click="said = 'Her opretter man sig.'">Lav din reol</button>
     <button type="button" class="quiet" @click="said = 'Her logger man ind.'">
