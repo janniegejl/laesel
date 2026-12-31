@@ -51,8 +51,9 @@ input { min-height: 48px; padding: 0 14px; border: 1.5px solid var(--line); bord
 img { width: 200px; border-radius: 50%; animation: pop 0.4s ease-out; }
 /* On a phone he comes in at the right edge, over the bottom of the page. */
 @media (max-width: 699px) {
-  .hello { position: fixed; right: 4px; bottom: 4px; width: 150px; min-height: 0; pointer-events: none; }
-  .hello img { width: 130px; }
+  .row { flex-direction: column; gap: 8px; width: min(340px, 100%); }
+  .hello { align-self: flex-end; width: 150px; min-height: 0; }
+  .hello img { width: 110px; }
   .bubble { font-size: 15px; padding: 8px 12px; }
 }
 @keyframes pop { from { opacity: 0; translate: 16px 0; scale: 0.9; } }
