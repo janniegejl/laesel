@@ -17,6 +17,7 @@ import ProviderButton from '../atoms/ProviderButton.vue'
 import AppChip from '../atoms/AppChip.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import SleepingDonkey from '../molecules/SleepingDonkey.vue'
+import WavingDonkey from '../molecules/WavingDonkey.vue'
 import CornerRibbon from '../atoms/CornerRibbon.vue'
 import IconButton from '../atoms/IconButton.vue'
 import OptionToggle from '../atoms/OptionToggle.vue'
@@ -600,6 +601,11 @@ const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
           </BookShelf>
         </section>
 
+        <section>
+          <h3>{{ texts.wavingDonkey.name }}</h3>
+          <p>{{ texts.wavingDonkey.about }}</p>
+          <WavingDonkey />
+        </section>
         <section>
           <h3>{{ texts.emptyState.name }}</h3>
           <p>{{ texts.emptyState.about }}</p>

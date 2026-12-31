@@ -50,6 +50,8 @@ const props = defineProps<{
   waiting?: string
   /** The shelf with the read books stands at the top. A page that fills the slot "shelf" has its own. */
   hasShelf?: boolean
+  /** No top at all, for a page that carries the name itself. */
+  isPlain?: boolean
 }>()
 /** She has followed a link to the page that is open already, so it starts afresh. */
 const emit = defineEmits<{ restart: [] }>()
@@ -231,7 +233,12 @@ async function stay() {
     <div class="page" :inert="isWaiting || Boolean(waitingFor)">
       <a class="skip" href="#content" @click.prevent="content?.focus()">{{ texts.skipToContent }}</a>
       <p v-if="environment === 'qa'" class="qa">{{ texts.qa(appVersion) }}</p>
-      <TopMenu :items="user ? PAGES : []" :lead="lead ?? shelf?.lead ?? bookshelf.lead.start" @navigate="followLink">
+      <TopMenu
+        v-if="!isPlain"
+        :items="user ? PAGES : []"
+        :lead="lead ?? shelf?.lead ?? bookshelf.lead.start"
+        @navigate="followLink"
+      >
         <template v-if="$slots.shelf || shelf" #default>
           <slot name="shelf">
             <div v-if="shelf" class="shelf-row">
