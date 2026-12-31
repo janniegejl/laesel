@@ -40,6 +40,13 @@
   --on-ribbon: #ffffff;
   --highlight-new: light-dark(#ffe6d3, #4a2c20);
   --paper: #fffaf5;
+  /* The book in Sidespring is paper in the dark too. */
+  --paper-ink: #1d1520;
+  --paper-muted: #6b5a66;
+  --paper-under: #f8ede4;
+  --page-edges: repeating-linear-gradient(90deg, #d9c7bc 0 1px, #fbf3ec 1px 4px);
+  --gutter-left: linear-gradient(to left, rgba(74, 31, 61, 0.3), rgba(74, 31, 61, 0.08) 9%, transparent 30%);
+  --gutter-right: linear-gradient(to right, rgba(74, 31, 61, 0.3), rgba(74, 31, 61, 0.08) 9%, transparent 30%);
   --paper-line: #dccbd2;
   --paper-accent: #b8481a;
   --logo: #fff6ec;

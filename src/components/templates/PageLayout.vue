@@ -17,7 +17,7 @@ import { useAuth } from '../../data/auth'
 import { appVersion, environment, isFeatureOn } from '../../data/environment'
 import { interruptedDeletionOf } from '../../data/interruptedDeletions'
 import { useLibrary, type RefusedChange } from '../../data/library'
-import { ACCOUNT, BOOKKEEPING, DOG_EARS, HOME } from '../../logic/signInPath'
+import { ACCOUNT, BOOKKEEPING, DOG_EARS, HOME, SIDESPRING } from '../../logic/signInPath'
 import { account } from '../../texts/account'
 import { auth } from '../../texts/auth'
 import { bookshelf } from '../../texts/bookshelf'
@@ -28,6 +28,7 @@ import { errorText } from '../../texts/errorText'
 import { layout as texts } from '../../texts/layout'
 import { noticesOf } from '../../texts/notices'
 import { refused as refusedTexts } from '../../texts/refused'
+import { sidespring as sidespringTexts } from '../../texts/sidespring'
 import AppButton from '../atoms/AppButton.vue'
 import PageTitle from '../atoms/PageTitle.vue'
 import AppToast from '../molecules/AppToast.vue'
@@ -61,6 +62,7 @@ const PAGES = [
   { label: bookshelf.menu.bookshelf, to: HOME },
   ...(isFeatureOn('bookkeeping') ? [{ label: bookkeepingTexts.title, to: BOOKKEEPING }] : []),
   ...(isFeatureOn('dogEars') ? [{ label: dogEarTexts.title, to: DOG_EARS }] : []),
+  ...(isFeatureOn('sidespring') ? [{ label: sidespringTexts.title, to: SIDESPRING }] : []),
 ]
 const MS_BEFORE_NOT_SAVED = 2000
 
