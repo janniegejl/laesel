@@ -34,6 +34,13 @@ describe('who may see a page', () => {
     expect(redirectFor(signIn, false)).toBeNull()
   })
 
+  it('shows the front page first to someone who comes to the shelf from outside', () => {
+    const shelf = { ...account, fullPath: '/' }
+    expect(redirectFor({ ...shelf, isArrival: true }, false)).toBe('/welcome')
+    expect(redirectFor({ ...shelf, isArrival: true }, true)).toBeNull()
+    expect(redirectFor({ ...account, isArrival: true }, false)).toBe('/sign-in?next=%2Fkonto%3Ffane%3Dkopi')
+  })
+
   it('takes her from the sign-in page to that page when she is signed in', () => {
     expect(redirectFor(signIn, true)).toBe('/konto?fane=kopi')
     expect(redirectFor({ ...signIn, next: '//evil.example' }, true)).toBe('/')
