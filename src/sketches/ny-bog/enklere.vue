@@ -1,12 +1,28 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import AppIcon from '../../components/atoms/AppIcon.vue'
+import { iconParts } from '../../design/icons'
 
 const status = ref('Læser nu')
 const stars = ref(0)
 const heart = ref(false)
 const from = ref('')
-const friend = ref('')
+const format = ref('Papir')
+// The ones the app has are taken from it. Papir, E-bog, Egen reol and Lånt are new drawings.
+const formats = [
+  { name: 'Papir', icon: 'M12 6.5C10 5 7 4.5 3.5 5v13c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500v13' },
+  { name: 'E-bog', icon: 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM9 7.5h6M9 11h6M11 17.5h2' },
+  { name: 'Lydbog', icon: iconParts('audiobook').map((part) => part.d).join('') },
+]
+const sources = [
+  { name: 'Egen reol', icon: 'M3 20h18M5 20V6h3v14M8 20V8h3v12M13.500 20l-2-12.500 3-.5 2 13' },
+  { name: 'Bibliotek', icon: iconParts('library').map((part) => part.d).join('') },
+  { name: 'Lånt', icon: 'M4 8h14M14.500 4.500 18 8l-3.500 3.500M20 16H6M9.500 12.500 6 16l3.500 3.500' },
+]
+const extras = [
+  { name: 'Bogklub', icon: iconParts('bookClub').map((part) => part.d).join('') },
+  { name: 'Genlæst', icon: iconParts('restart').map((part) => part.d).join('') },
+]
 const flags = ref<string[]>([])
 const open = ref('')
 
@@ -72,26 +88,54 @@ const flip = (flag: string) =>
       <div v-if="open === 'about'" class="inside">
         <label>Genre<select><option>Vælg genre</option><option>Roman</option><option>Krimi</option></select></label>
 
-        <label>
-          Hvor har du den fra?
-          <select v-model="from">
-            <option value="">Vælg</option>
-            <option>Min egen reol</option>
-            <option>Biblioteket</option>
-            <option>Lånt af en ven</option>
-          </select>
-        </label>
-        <label v-if="from === 'Lånt af en ven'">Hvem har du lånt den af?<input v-model="friend" /></label>
+        <fieldset>
+          <legend>Hvordan læser du den?</legend>
+          <div class="three">
+            <button
+              v-for="one in formats"
+              :key="one.name"
+              type="button"
+              class="tile"
+              :class="{ on: format === one.name }"
+              :aria-pressed="format === one.name"
+              @click="format = one.name"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="one.icon" /></svg>
+              {{ one.name }}
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Hvor har du den fra?</legend>
+          <div class="three">
+            <button
+              v-for="one in sources"
+              :key="one.name"
+              type="button"
+              class="tile"
+              :class="{ on: from === one.name }"
+              :aria-pressed="from === one.name"
+              @click="from = from === one.name ? '' : one.name"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="one.icon" /></svg>
+              {{ one.name }}
+            </button>
+          </div>
+        </fieldset>
 
         <div class="chips">
           <button
-            v-for="flag in ['Lydbog', 'Bogklub', 'Genlæst']"
-            :key="flag"
+            v-for="flag in extras"
+            :key="flag.name"
             type="button"
-            :class="{ on: flags.includes(flag) }"
-            @click="flip(flag)"
+            class="tile"
+            :class="{ on: flags.includes(flag.name) }"
+            :aria-pressed="flags.includes(flag.name)"
+            @click="flip(flag.name)"
           >
-            {{ flag }}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="flag.icon" /></svg>
+            {{ flag.name }}
           </button>
         </div>
 
@@ -258,6 +302,26 @@ legend {
 
 button.on {
   border-color: var(--accent);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 60px;
+  font-size: 12px;
+}
+
+.tile svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 section {
