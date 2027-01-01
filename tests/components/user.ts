@@ -67,6 +67,13 @@ export async function press(page: Page, name: string, kind: 'button' | 'link' = 
   await get(page, kind, name).trigger('click')
   await settle()
 }
+/** On the dimmed page around the dialog in front. The test page has no sizes, so every point is outside its box. */
+export async function pressBeside(page: Page) {
+  const dialog = page.findAll('dialog[open]').at(-1)
+  await dialog?.trigger('pointerdown', { clientX: 5, clientY: 5 })
+  await dialog?.trigger('click', { clientX: 5, clientY: 5 })
+  await settle()
+}
 export async function fill(page: Page, name: string, value: string) {
   await get(page, 'field', name).setValue(value)
   await settle()
