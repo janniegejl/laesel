@@ -19,11 +19,8 @@ const sources = [
   { name: 'Bibliotek', icon: iconParts('library').map((part) => part.d).join('') },
   { name: 'Lånt', icon: 'M4 8h14M14.500 4.500 18 8l-3.500 3.500M20 16H6M9.500 12.500 6 16l3.500 3.500' },
 ]
-const extras = [
-  { name: 'Bogklub', icon: iconParts('bookClub').map((part) => part.d).join('') },
-  { name: 'Genlæst', icon: iconParts('restart').map((part) => part.d).join('') },
-]
-const flags = ref<string[]>([])
+const club = ref(false)
+const again = ref(false)
 const open = ref('')
 
 const percent = ref({ pages: '', page: '' })
@@ -33,8 +30,6 @@ const done = computed(() => {
 })
 
 const toggle = (name: string) => (open.value = open.value === name ? '' : name)
-const flip = (flag: string) =>
-  (flags.value = flags.value.includes(flag) ? flags.value.filter((one) => one !== flag) : [...flags.value, flag])
 </script>
 
 <template>
@@ -124,24 +119,22 @@ const flip = (flag: string) =>
           </div>
         </fieldset>
 
-        <div class="chips">
-          <button
-            v-for="flag in extras"
-            :key="flag.name"
-            type="button"
-            class="tile"
-            :class="{ on: flags.includes(flag.name) }"
-            :aria-pressed="flags.includes(flag.name)"
-            @click="flip(flag.name)"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="flag.icon" /></svg>
-            {{ flag.name }}
-          </button>
-        </div>
-
         <div class="two">
           <label>Land<input /></label>
           <label>Forfatterens køn<select><option>Vælg</option><option>Kvinde</option><option>Mand</option></select></label>
+        </div>
+
+        <div>
+          <label class="switch">
+            <AppIcon name="bookClub" :size="22" />
+            <span>Vi læser den i bogklubben</span>
+            <input v-model="club" type="checkbox" role="switch" />
+          </label>
+          <label class="switch">
+            <AppIcon name="restart" :size="22" />
+            <span>Jeg har læst den før</span>
+            <input v-model="again" type="checkbox" role="switch" />
+          </label>
         </div>
       </div>
     </section>
@@ -293,8 +286,52 @@ legend {
   gap: 10px;
 }
 
-.three,
-.chips {
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  font-size: 16px;
+}
+
+.switch span {
+  flex: 1;
+}
+
+.switch input {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+}
+
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.switch input:checked {
+  background: var(--accent);
+}
+
+.switch input:checked::after {
+  left: 21px;
+}
+
+.three {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
