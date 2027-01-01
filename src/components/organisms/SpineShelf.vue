@@ -207,9 +207,9 @@ li {
 .outline {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   width: 38px;
-  padding: 22px 0 26px;
+  padding: 26px 0 22px;
   border: 2px dashed var(--plum-outline);
   border-radius: 4px 4px 0 0;
   color: var(--on-plum);
@@ -218,6 +218,7 @@ li {
   line-height: normal;
   white-space: nowrap;
   writing-mode: vertical-rl;
+  transform: rotate(180deg);
 }
 
 .spine-shelf .arrow {
