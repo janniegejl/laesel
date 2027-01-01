@@ -181,7 +181,7 @@ const toggle = (name: string) => (open.value = open.value === name ? '' : name)
           </div>
           <label>Min anmeldelse<textarea rows="5" placeholder="Hvad tænker du om den?" /></label>
         </template>
-        <label>Bogfæller<input placeholder="Søg på din reol" /></label>
+        <label>Bogfæller<input placeholder="Hvilke bøger minder den dig om?" /></label>
       </div>
     </section>
   </div>
