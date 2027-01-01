@@ -19,6 +19,9 @@ export const appVersion = (import.meta.env.VITE_APP_VERSION as string | undefine
 /** The switch for a feature that is being built: visible everywhere except to real users. */
 export const UNFINISHED: readonly Environment[] = ['development', 'e2e', 'qa']
 
+/** The switch for one that she has said real users shall have. */
+const RELEASED: readonly Environment[] = [...UNFINISHED, 'production']
+
 export function isOn(featureSwitch: readonly Environment[], where: Environment): boolean {
   return featureSwitch.includes(where)
 }
@@ -26,10 +29,10 @@ export function isOn(featureSwitch: readonly Environment[], where: Environment):
 export type FeatureName = 'dogEars' | 'bookkeeping' | 'highFive' | 'sidespring'
 
 const featureSwitches: Record<FeatureName, readonly Environment[]> = {
-  dogEars: UNFINISHED,
-  bookkeeping: UNFINISHED,
+  dogEars: RELEASED,
+  bookkeeping: RELEASED,
   highFive: UNFINISHED,
-  sidespring: UNFINISHED,
+  sidespring: RELEASED,
 }
 
 export function isFeatureOn(name: FeatureName): boolean {
