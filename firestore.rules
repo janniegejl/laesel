@@ -37,7 +37,7 @@ service cloud.firestore {
           'currentPage', 'started', 'finished', 'previousReads', 'readBefore', 'isFavorite', 'isAudiobook', 'isLibraryBook',
           'isBookClub', 'summary', 'review', 'blurb', 'companionNotes', 'companionIds', 'excludedCompanionIds',
           'color', 'motif', 'coverImage', 'coverPhoto', 'showDrawnCover', 'spineColors', 'size', 'publisher', 'published',
-          'isbn', 'addedAt', 'legacy'
+          'isbn', 'addedAt', 'legacy', 'isEbook', 'isOwnBook', 'isBorrowed'
         ])
         && book.id == id
         && isId(id)
@@ -59,7 +59,8 @@ service cloud.firestore {
           : !('customGenre' in book))
         && [
           book.get('readBefore', false), book.get('isFavorite', false), book.get('isAudiobook', false),
-          book.get('isBookClub', false), book.get('showDrawnCover', false), book.get('isLibraryBook', false)
+          book.get('isBookClub', false), book.get('showDrawnCover', false), book.get('isLibraryBook', false),
+          book.get('isEbook', false), book.get('isOwnBook', false), book.get('isBorrowed', false)
         ].hasOnly([true, false]);
     }
 

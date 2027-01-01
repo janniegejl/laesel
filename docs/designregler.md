@@ -162,6 +162,9 @@ Komponenterne ligger i `src/components/`. Et navn med **(ny)** findes ikke endnu
 | Eget foto af forsiden | `PhotoPicker` | molecules |
 | Del af et skema | `FormSection` | molecules |
 | Spørgsmål om mere | `AskDetails` | molecules |
+| Ét valg med ikoner | `IconChoice` | molecules |
+| Stjerner og hjerte | `RatingRow` | molecules |
+| Til og fra | `ToggleSwitch` | atoms |
 | Besked | `AppToast` | molecules |
 | Den lille boks ved sletning | `ConfirmDialog` | molecules |
 | TomTilstand | `EmptyState` | molecules |

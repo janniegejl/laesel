@@ -50,6 +50,7 @@ test('a book can be edited, deleted and brought back', async ({ page }) => {
 
   await openForm(page, IN_MAY)
   await bookDialog(page).getByLabel(bookForm.title).fill(IN_JUNE)
+  await bookDialog(page).getByText(bookForm.parts.review).click()
   await bookDialog(page).getByLabel(bookForm.review).fill(REVIEW)
   await expectAccessible(page)
   await saveBook(page)

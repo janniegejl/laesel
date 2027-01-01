@@ -228,6 +228,7 @@ describe('everything there is to fill in', () => {
     await tick(form, rating.outOfFive(2))
     await tick(form, texts.favorite)
     await tick(form, texts.audiobook)
+    await tick(form, texts.source.borrowed)
     expect(await save(form)).toStrictEqual([
       {
         author: 'Otto Falk',
@@ -238,6 +239,7 @@ describe('everything there is to fill in', () => {
         rating: 2,
         isFavorite: true,
         isAudiobook: true,
+        isBorrowed: true,
       },
     ])
   })

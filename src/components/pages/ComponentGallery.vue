@@ -19,6 +19,9 @@ import AppIcon from '../atoms/AppIcon.vue'
 import SleepingDonkey from '../molecules/SleepingDonkey.vue'
 import AskDetails from '../molecules/AskDetails.vue'
 import FormSection from '../molecules/FormSection.vue'
+import IconChoice from '../molecules/IconChoice.vue'
+import RatingRow from '../molecules/RatingRow.vue'
+import ToggleSwitch from '../atoms/ToggleSwitch.vue'
 import PhotoPicker from '../molecules/PhotoPicker.vue'
 import WavingDonkey from '../molecules/WavingDonkey.vue'
 import PromptFold from '../molecules/PromptFold.vue'
@@ -76,6 +79,12 @@ const iconNames = Object.keys(ICONS) as IconName[]
 const favorite = ref(true)
 const photo = ref('')
 const isAskingDetails = ref(false)
+const format = ref('paper')
+const formats = [
+  { value: 'paper', label: bookForm.format.paper, icon: 'paper' },
+  { value: 'ebook', label: bookForm.format.ebook, icon: 'ebook' },
+  { value: 'audio', label: bookForm.audiobook, icon: 'audiobook' },
+] as const
 const filter = ref('read')
 const title = ref<string>(texts.textField.titleValue)
 const review = ref<string>(texts.textField.reviewValue)
@@ -630,6 +639,28 @@ const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
           <h3>{{ texts.formSection.name }}</h3>
           <p>{{ texts.formSection.about }}</p>
           <FormSection :title="bookForm.parts.words" folded>{{ texts.formSection.about }}</FormSection>
+        </section>
+        <section>
+          <h3>{{ texts.iconChoice.name }}</h3>
+          <p>{{ texts.iconChoice.about }}</p>
+          <IconChoice v-model="format" :label="bookForm.format.label" :options="formats" />
+        </section>
+        <section>
+          <h3>{{ texts.toggleSwitch.name }}</h3>
+          <p>{{ texts.toggleSwitch.about }}</p>
+          <ToggleSwitch v-model="favorite" :label="bookForm.readBefore">
+            <template #icon><AppIcon name="restart" /></template>
+          </ToggleSwitch>
+        </section>
+        <section>
+          <h3>{{ texts.ratingRow.name }}</h3>
+          <p>{{ texts.ratingRow.about }}</p>
+          <RatingRow
+            v-model:stars="stars"
+            v-model:favorite="favorite"
+            :label="bookForm.rating"
+            :favorite-label="bookForm.favorite"
+          />
         </section>
         <section>
           <h3>{{ texts.askDetails.name }}</h3>

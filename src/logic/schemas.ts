@@ -72,6 +72,11 @@ const bookFields = z.strictObject({
   isFavorite: optional(z.boolean()),
   isAudiobook: optional(z.boolean()),
   isBookClub: optional(z.boolean()),
+  /** With isAudiobook: how it is read. Neither is paper. */
+  isEbook: optional(z.boolean()),
+  /** With isLibraryBook: where it is from. */
+  isOwnBook: optional(z.boolean()),
+  isBorrowed: optional(z.boolean()),
   summary: optional(longText),
   review: optional(longText),
   blurb: optional(longText),

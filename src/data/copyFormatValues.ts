@@ -41,6 +41,9 @@ export const copyFormatValues: LegacyValues = {
     published: 'published',
     isbn: 'isbn',
     addedAt: 'added',
+    isEbook: 'ebog',
+    isOwnBook: 'egen',
+    isBorrowed: 'laant',
   },
   dogEarFields: {
     id: 'id',

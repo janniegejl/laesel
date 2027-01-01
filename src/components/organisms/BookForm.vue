@@ -33,7 +33,6 @@ import { booksFor, bookWithTitle, detailsOf, spelledOnShelf, suggestionsFor } fr
 import AppButton from '../atoms/AppButton.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import IconButton from '../atoms/IconButton.vue'
-import OptionToggle from '../atoms/OptionToggle.vue'
 import SelectField from '../atoms/SelectField.vue'
 import TextField from '../atoms/TextField.vue'
 import BookCover from '../molecules/BookCover.vue'
@@ -44,7 +43,9 @@ import PaperList from '../molecules/PaperList.vue'
 import MotifPicker from '../molecules/MotifPicker.vue'
 import FormSection from '../molecules/FormSection.vue'
 import AskDetails from '../molecules/AskDetails.vue'
-import StarRating from '../atoms/StarRating.vue'
+import ToggleSwitch from '../atoms/ToggleSwitch.vue'
+import IconChoice from '../molecules/IconChoice.vue'
+import RatingRow from '../molecules/RatingRow.vue'
 
 // One form is for one book from beginning to end. Give it a new key for another book.
 const props = defineProps<{
@@ -123,6 +124,41 @@ function checkDates() {
   if (!values.value.knowsOnlyYear || values.value.finished) check('finished')
 }
 
+/** How it is read, kept as the two things that paper is not. */
+const format = computed({
+  get: () => {
+    if (values.value.isAudiobook) return 'audio'
+    return values.value.isEbook ? 'ebook' : 'paper'
+  },
+  set: (one) => {
+    values.value.isAudiobook = one === 'audio'
+    values.value.isEbook = one === 'ebook'
+  },
+})
+const formats = [
+  { value: 'paper', label: texts.format.paper, icon: 'paper' },
+  { value: 'ebook', label: texts.format.ebook, icon: 'ebook' },
+  { value: 'audio', label: texts.audiobook, icon: 'audiobook' },
+] as const
+const source = computed({
+  get: () => {
+    const { isOwnBook, isLibraryBook, isBorrowed } = values.value
+    if (isOwnBook) return 'own'
+    if (isLibraryBook) return 'library'
+    return isBorrowed ? 'borrowed' : ''
+  },
+  set: (one) => {
+    values.value.isOwnBook = one === 'own'
+    values.value.isLibraryBook = one === 'library'
+    values.value.isBorrowed = one === 'borrowed'
+  },
+})
+const sources = [
+  { value: 'own', label: texts.source.own, icon: 'ownShelf' },
+  { value: 'library', label: texts.library, icon: 'library' },
+  { value: 'borrowed', label: texts.source.borrowed, icon: 'borrowed' },
+] as const
+
 const save = () => emit('save', changesToSave(current.value, stored.value), idsIn(values.value.companionsAdded))
 
 /** When a book becomes read she is asked once for what its cover and the figures are made from. */
@@ -184,7 +220,11 @@ async function changeYear() {
 onMounted(async () => {
   // After the dialog around has put the keyboard in the first field.
   await nextTick()
-  if (props.startsAtSummary) inputOf('summary')?.focus()
+  if (props.startsAtSummary) {
+    const summary = inputOf('summary')
+    summary?.closest('details')?.setAttribute('open', '')
+    summary?.focus()
+  }
   // She has pressed that she is done with it.
   if (props.startsFinished) {
     choose('read')
@@ -365,30 +405,8 @@ const look = computed(() => coverLook(preview.value))
 
     <p v-if="wanted.size > 0" class="notice" role="status">{{ texts.wanted }}</p>
 
-    <FormSection :title="texts.parts.reading">
-      <div class="four">
-        <OptionToggle v-model="values.isAudiobook" :label="texts.audiobook">
-          <template #icon><AppIcon name="audiobook" /></template>
-        </OptionToggle>
-        <OptionToggle v-model="values.isBookClub" :label="texts.bookClub">
-          <template #icon><AppIcon name="bookClub" /></template>
-        </OptionToggle>
-        <OptionToggle v-model="values.isLibraryBook" :label="texts.library">
-          <template #icon><AppIcon name="library" /></template>
-        </OptionToggle>
-        <OptionToggle v-model="values.readBefore" :label="texts.readBefore">
-          <template #icon><AppIcon name="restart" /></template>
-        </OptionToggle>
-      </div>
-
-      <!-- A book she only wishes for cannot be rated. What one from before has stays in sight. -->
-      <div v-if="values.status !== 'want' || values.isFavorite || values.rating" class="judged">
-        <div :class="mark('rating')"><StarRating v-model="values.rating" :label="texts.rating" /></div>
-        <OptionToggle v-model="values.isFavorite" :label="texts.favorite">
-          <template #icon="{ checked: isOn }"><AppIcon name="heart" :filled="isOn" /></template>
-        </OptionToggle>
-      </div>
-
+    <!-- What is needed to put it on the shelf stands first, and the rest waits folded. -->
+    <div class="first">
       <!-- The app she listens in knows how far she is, so a book she hears has no pages to fill in. -->
       <!-- Not type="number": there the browser gives "312,5" and "abc" as empty, and the number would be deleted. -->
       <div v-if="!values.isAudiobook || errorOf('pages') || errorOf('currentPage')" class="two">
@@ -451,11 +469,9 @@ const look = computed(() => coverLook(preview.value))
           {{ values.knowsOnlyYear ? texts.wholeDate : texts.onlyYear }}
         </button>
       </div>
+    </div>
 
-      <SelectField v-model="values.genre" :class="mark('genre')" :label="texts.genre" :options="genres" />
-    </FormSection>
-
-    <FormSection :title="texts.parts.cover">
+    <FormSection :title="texts.parts.cover" folded>
       <div class="look">
         <div inert aria-hidden="true"><BookCover :book="preview" /></div>
         <div class="choose" :class="mark('coverPhoto')">
@@ -471,8 +487,7 @@ const look = computed(() => coverLook(preview.value))
       />
     </FormSection>
 
-    <!-- Folded for a new book: nothing in these two is needed to put it on the shelf. -->
-    <FormSection :title="texts.parts.about" :folded="!stored">
+    <FormSection :title="texts.parts.about" folded>
       <div class="two">
         <div class="suggest" v-on="countries.events">
           <TextField
@@ -501,13 +516,24 @@ const look = computed(() => coverLook(preview.value))
           :options="genders"
         />
       </div>
+      <SelectField v-model="values.genre" :class="mark('genre')" :label="texts.genre" :options="genres" />
+      <IconChoice v-model="format" :label="texts.format.label" :options="formats" />
+      <IconChoice v-model="source" :label="texts.source.label" :options="sources" />
+      <div>
+        <ToggleSwitch v-model="values.isBookClub" :label="texts.bookClub">
+          <template #icon><AppIcon name="bookClub" /></template>
+        </ToggleSwitch>
+        <ToggleSwitch v-model="values.readBefore" :label="texts.readBefore">
+          <template #icon><AppIcon name="restart" /></template>
+        </ToggleSwitch>
+      </div>
     </FormSection>
 
-    <FormSection :title="texts.parts.words" :folded="!stored">
+    <FormSection :title="texts.parts.words" folded>
       <TextField
         v-model="values.summary"
         name="summary"
-        :class="mark('summary')"
+        :class="['bare', mark('summary')]"
         multiline
         rows="5"
         :label="texts.summary"
@@ -515,6 +541,18 @@ const look = computed(() => coverLook(preview.value))
         :error="errorOf('summary')"
         @blur="check('summary')"
       />
+    </FormSection>
+
+    <FormSection :title="texts.parts.review" folded>
+      <!-- A book she only wishes for cannot be rated. What one from before has stays in sight. -->
+      <div v-if="values.status !== 'want' || values.isFavorite || values.rating" :class="mark('rating')">
+        <RatingRow
+          v-model:stars="values.rating"
+          v-model:favorite="values.isFavorite"
+          :label="texts.rating"
+          :favorite-label="texts.favorite"
+        />
+      </div>
       <TextField
         v-model="values.review"
         name="review"
@@ -695,43 +733,6 @@ const look = computed(() => coverLook(preview.value))
   cursor: inherit;
 }
 
-/* Four on one line, also on a telephone: the picture over the word. */
-.four {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-6);
-}
-
-.four :deep(.option) {
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-8) 2px;
-  font-size: 12px;
-}
-
-/* Stars and heart each in a box of its own, side by side and of the same height. */
-.judged {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-8);
-}
-
-.judged > :first-child {
-  flex: 0 1 22rem;
-  min-width: 0;
-}
-
-.judged :deep(.option) {
-  flex: none;
-  white-space: nowrap;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-8) var(--space-4);
-  font-size: 12px;
-}
-
 .choose {
   display: grid;
   gap: var(--space-12);
@@ -744,7 +745,23 @@ const look = computed(() => coverLook(preview.value))
   border-color: var(--accent);
 }
 
-.judged .wanted {
+.first {
+  display: grid;
+  gap: var(--space-14);
+}
+
+/* The name over the part says it already, so the field's own is only read aloud. */
+.bare :deep(label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rating-row.wanted,
+.wanted > .rating-row {
   border-radius: var(--radius-field);
   outline: 2px solid var(--accent);
   outline-offset: 4px;

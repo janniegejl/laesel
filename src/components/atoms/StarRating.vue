@@ -30,7 +30,14 @@ const readAloud = computed(() => `${props.label}: ${rating.outOfFive(stars.value
     <div class="choices">
       <span class="stars">
         <label v-for="star in STARS" :key="star" class="star" :class="{ given: star <= stars }">
-          <input v-model="stars" type="radio" :name="name" :value="star" :aria-label="rating.outOfFive(star)" />
+          <input
+            v-model="stars"
+            type="radio"
+            :name="name"
+            :value="star"
+            :aria-label="rating.outOfFive(star)"
+            @click="stars === star && (stars = 0)"
+          />
           <!-- Not AppIcon, which an atom cannot use. The same drawing, so it matches the heart beside it. -->
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path v-for="part in iconParts('star')" :key="part.d" :d="part.d" />
@@ -58,41 +65,29 @@ const readAloud = computed(() => `${props.label}: ${rating.outOfFive(stars.value
   color: var(--star);
 }
 
-/* A box of its own, like the heart's beside it. */
 fieldset {
   margin: 0;
-  padding: var(--space-8) var(--space-6);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius-field);
-  background: var(--card);
+  padding: 0;
+  border: 0;
 }
 
-/* Floated, so it stands inside the box and not on its edge. */
 legend {
-  float: left;
-  width: 100%;
-  margin-bottom: var(--space-4);
   padding: 0;
   font: var(--text-label);
-  text-align: center;
   overflow-wrap: anywhere;
-}
-
-.choices {
-  clear: both;
 }
 
 .choices {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0 var(--space-10);
 }
 
+/* The drawing of the first star stands under the start of the label. */
 .stars {
   display: flex;
   flex: none;
+  margin-left: -9px;
 }
 
 .star,
@@ -129,18 +124,22 @@ svg {
   fill: currentColor;
 }
 
+/* Not seen: pressing the chosen star again takes the rating away. With the keyboard it appears when reached. */
+.none:not(:has(:focus-visible)) {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .none {
   color: var(--muted);
   font: var(--text-small);
 }
 
-.none:has(:checked) {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.star:hover,
-.none:hover {
+.star:hover {
   color: var(--hover);
 }
 

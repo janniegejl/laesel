@@ -4,8 +4,7 @@ import type { BookIcon } from '../../logic/bookIcons'
 import { changesToSave, findProblems, newDraft } from '../../logic/bookForm'
 import { readingLines } from '../../logic/bookView'
 import { progressPercent } from '../../logic/shelf'
-import OptionToggle from '../atoms/OptionToggle.vue'
-import StarRating from '../atoms/StarRating.vue'
+import RatingRow from '../molecules/RatingRow.vue'
 import TextField from '../atoms/TextField.vue'
 import { formatDate } from '../../logic/dates'
 import type { StoredBook } from '../../logic/types'
@@ -103,20 +102,14 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
         <AppIcon name="restart" />{{ bookForm.readAgain }}
       </AppButton>
       <div v-if="isReading" class="reading">
-        <div class="judged">
-          <StarRating
-            :model-value="book.rating ?? 0"
-            :label="bookForm.rating"
-            @update:model-value="write('rating', $event)"
-          />
-          <OptionToggle
-            :model-value="book.isFavorite ?? false"
-            :label="bookForm.favorite"
-            @update:model-value="emit('toggleFavorite')"
-          >
-            <template #icon="{ checked: isOn }"><AppIcon name="heart" :filled="isOn" /></template>
-          </OptionToggle>
-        </div>
+        <RatingRow
+          :stars="book.rating ?? 0"
+          :favorite="book.isFavorite ?? false"
+          :label="bookForm.rating"
+          :favorite-label="bookForm.favorite"
+          @update:stars="write('rating', $event)"
+          @update:favorite="emit('toggleFavorite')"
+        />
         <template v-if="percent !== null">
           <div
             class="progress"
@@ -175,34 +168,12 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
   width: 100%;
 }
 
-.judged,
 .answers {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   justify-content: center;
   gap: var(--space-8);
-}
-
-/* The stars take the width, and the heart's box stands beside them. */
-.judged {
-  flex-wrap: nowrap;
-  width: 100%;
-}
-
-.judged > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.judged :deep(.option) {
-  flex: none;
-  white-space: nowrap;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-8) var(--space-4);
-  font-size: 12px;
 }
 
 .progress {

@@ -56,7 +56,9 @@ export const bookForm = {
   motifs,
   automatic: 'Automatisk',
   status: 'Hvor er du med bogen?',
-  parts: { reading: 'Din læsning', cover: 'Forsiden', about: 'Om bogen', words: 'Dine ord' },
+  parts: { cover: 'Forside', about: 'Mere om bogen', words: 'Resume', review: 'Din anmeldelse' },
+  format: { label: 'Hvordan læser du den?', paper: 'Papir', ebook: 'E-bog' },
+  source: { label: 'Hvor har du den fra?', own: 'Egen reol', borrowed: 'Lånt' },
   askMore: {
     title: 'Vil du udfylde lidt mere?',
     text: 'Det bruges på bogomslaget og i statistikken.',
@@ -67,7 +69,7 @@ export const bookForm = {
   rating: 'Vurdering',
   favorite: 'Favorit',
   audiobook: 'Lydbog',
-  bookClub: 'Bogklub',
+  bookClub: 'Vi læser den i bogklubben',
   pages: 'Antal sider',
   currentPage: 'Jeg er på side',
   genre: 'Genre',
@@ -104,11 +106,11 @@ export const bookForm = {
     }
   },
 
-  readBefore: 'Genlæst',
+  readBefore: 'Jeg har læst den før',
   library: 'Bibliotek',
   companions: {
     label: 'Bogfæller',
-    placeholder: 'Vælg en bog fra din reol',
+    placeholder: 'Hvilke bøger minder den dig om?',
     list: 'Bøger på din reol',
     remove: (title: string) => `Fjern bogfællen ${title}`,
   },
