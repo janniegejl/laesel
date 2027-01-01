@@ -26,9 +26,8 @@ const DONKEY = '/aeslet-sover.svg'
 
 img {
   width: min(280px, 62%);
-  /* The drawing has room around it. */
-  margin-bottom: -8%;
-  transform-origin: 50% 90%;
+  /* The drawing ends where he lies. A margin in percent would follow the width of the page, not his. */
+  transform-origin: 50% 100%;
   animation: breathe 3.5s ease-in-out infinite;
 }
 
