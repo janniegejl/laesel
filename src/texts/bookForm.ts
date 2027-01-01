@@ -1,4 +1,3 @@
-import type { BookColorName } from '../design/bookColors'
 import type { MotifName } from '../design/motifs'
 import type { FormProblem } from '../logic/bookForm'
 import type { GenreNames } from '../logic/search'
@@ -17,18 +16,6 @@ export const genreNames: GenreNames = {
   memoir: 'Erindringer',
   drama: 'Drama',
   childrensBook: 'Børnebog',
-}
-
-const colors: Readonly<Record<BookColorName, string>> = {
-  plum: 'Blomme',
-  coral: 'Koral',
-  rose: 'Rosa',
-  mustard: 'Sennep',
-  teal: 'Petrol',
-  blue: 'Blå',
-  cream: 'Creme',
-  lilac: 'Lilla',
-  red: 'Rød',
 }
 
 const motifs: Readonly<Record<MotifName, string>> = {
@@ -55,7 +42,7 @@ export const bookForm = {
   author: 'Forfatter',
   country: 'Land',
   authorGender: 'Køn',
-  authorGenders: { '': 'Ikke valgt', woman: 'Kvinde', man: 'Mand', both: 'Begge' },
+  authorGenders: { '': 'Ikke valgt', woman: 'Kvinde', man: 'Mand', both: 'Begge', other: 'Andet' },
   color: 'Farve på bogen',
   photo: {
     take: 'Brug et billede af forsiden',
@@ -63,19 +50,38 @@ export const bookForm = {
     remove: 'Fjern billedet',
     failed: 'Billedet kunne ikke bruges. Prøv et andet.',
   },
-  colors,
   ownColor: 'Vælg din egen farve',
   chooseColor: 'Vælg',
   motif: 'Motiv på forsiden',
   motifs,
   automatic: 'Automatisk',
-  status: 'Status',
+  status: 'Hvor er du med bogen?',
+  parts: { core: 'Om bogen', cover: 'Forside', about: 'Mere om bogen', words: 'Resume', review: 'Din anmeldelse' },
+  format: { label: 'Hvordan læser du den?', paper: 'Papir', ebook: 'E-bog' },
+  source: { label: 'Hvor har du den fra?', own: 'Egen reol', borrowed: 'Lånt' },
+  askMore: {
+    title: 'Vil du udfylde lidt mere?',
+    text: 'Det bruges på bogomslaget og i statistikken.',
+    yes: 'Ja, vis mig felterne',
+    no: 'Nej tak, gem bare',
+  },
+  wanted: 'De orange felter mangler. Udfyld dem, hvis du vil.',
   rating: 'Vurdering',
   favorite: 'Favorit',
   audiobook: 'Lydbog',
-  bookClub: 'Bogklub',
+  bookClub: 'Vi læser den i bogklubben',
   pages: 'Antal sider',
-  currentPage: 'Nuværende side',
+  currentPage: 'Jeg er på side',
+  pageBack: 'En side mindre',
+  pageForward: 'En side mere',
+  /** What a folded part says under its name. */
+  says: {
+    nothing: 'Ikke udfyldt',
+    notWritten: 'Ikke skrevet',
+    photo: 'Eget foto',
+    drawn: 'Farve og motiv',
+    page: (page: string, pages: string) => `side ${page} af ${pages}`,
+  },
   genre: 'Genre',
   chooseGenre: 'Vælg genre',
   started: 'Startet',
@@ -87,7 +93,7 @@ export const bookForm = {
   wholeDate: 'Skriv hele datoen',
   summary: 'Resume',
   summaryQuestion: 'Hvad handler bogen om?',
-  review: 'Anmeldelse',
+  review: 'Min anmeldelse',
   reviewQuestion: 'Hvad syntes du om den?',
 
   /** `label` is the name of the field. */
@@ -110,11 +116,11 @@ export const bookForm = {
     }
   },
 
-  readBefore: 'Genlæst',
+  readBefore: 'Jeg har læst den før',
   library: 'Bibliotek',
   companions: {
     label: 'Bogfæller',
-    placeholder: 'Vælg en bog fra din reol',
+    placeholder: 'Hvilke bøger minder den dig om?',
     list: 'Bøger på din reol',
     remove: (title: string) => `Fjern bogfællen ${title}`,
   },

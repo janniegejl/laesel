@@ -7,16 +7,14 @@ import RoundButton from '../atoms/RoundButton.vue'
 import AppToast from '../molecules/AppToast.vue'
 
 // Open as long as it is on the page, so show it with v-if and take it away on `close`.
-const props = defineProps<{
+defineProps<{
   title: string
   /** The content shows the title itself. It is still read aloud. */
   isTitleHidden?: boolean
   /** Room for two things side by side. */
   isWide?: boolean
-  /** A press beside the dialog closes it. Only where there is nothing she can write, which would be lost. */
-  closesBeside?: boolean
 }>()
-/** By the back button or Escape, and with `closesBeside` also by a press beside the dialog. */
+/** By the back button, Escape or a press beside the dialog, which all mean the same. */
 const emit = defineEmits<{ close: [] }>()
 
 const id = useId()
@@ -47,7 +45,7 @@ function onPress(event: PointerEvent) {
   beganBeside = isBeside(event)
 }
 function onClick(event: MouseEvent) {
-  if (props.closesBeside && beganBeside && isBeside(event)) close()
+  if (beganBeside && isBeside(event)) close()
 }
 /** The browser may close it without asking first, for example when Escape is pressed twice. */
 function tell() {

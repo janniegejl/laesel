@@ -31,7 +31,7 @@ export const bookkeeping = {
   columnValue: (name: string, count: number) => `${name}: ${number(count)} ${books(count)}`,
   genders: {
     title: 'Forfatternes køn',
-    names: { woman: 'Kvinder', man: 'Mænd', both: 'Begge' } as Record<string, string>,
+    names: { woman: 'Kvinder', man: 'Mænd', both: 'Begge', other: 'Andet' } as Record<string, string>,
     total: books,
     share: (percent: number) => `${percent} %`,
   },

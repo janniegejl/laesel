@@ -27,15 +27,17 @@ const describedBy = () =>
 <template>
   <div class="select-field" :class="$attrs.class">
     <label :for="id">{{ label }}</label>
-    <select
-      v-bind="{ ...$attrs, class: undefined }"
-      :id="id"
-      v-model="model"
-      :aria-invalid="error ? true : undefined"
-      :aria-describedby="describedBy()"
-    >
-      <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
-    </select>
+    <span class="box">
+      <select
+        v-bind="{ ...$attrs, class: undefined }"
+        :id="id"
+        v-model="model"
+        :aria-invalid="error ? true : undefined"
+        :aria-describedby="describedBy()"
+      >
+        <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+      </select>
+    </span>
     <p v-if="error" :id="`${id}-error`" class="error" role="alert">{{ error }}</p>
   </div>
 </template>
@@ -52,10 +54,34 @@ label {
   overflow-wrap: anywhere;
 }
 
+.box {
+  position: relative;
+  display: block;
+}
+
+/* The arrow, since the browser's own goes away with its own look. */
+.box::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 6px);
+  right: var(--space-14);
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/*
+ * As tall as a text field beside it. With the browser's own look, Safari draws a list much lower than a field,
+ * whatever height it is given.
+ */
 select {
   width: 100%;
-  min-height: 44px;
-  padding: var(--space-10) var(--space-12);
+  height: 48px;
+  appearance: none;
+  padding: 0 var(--space-36) 0 var(--space-12);
   border: 1.5px solid var(--line);
   border-radius: var(--radius-field);
   background: var(--card);

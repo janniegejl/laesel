@@ -4,6 +4,8 @@
 
   --bg: light-dark(#fbf8f4, #17121a);
   --card: light-dark(#ffffff, #211a23);
+  /* A card that must stand out from the page behind it, such as a folded part of a book. */
+  --card-raised: color-mix(in srgb, var(--card), var(--ink) 9%);
   --surface-pink: light-dark(#f4dfe6, #33202d);
   --ink: light-dark(#1d1520, #f3ecef);
   --muted: light-dark(#6b5a66, #b9a8b3);

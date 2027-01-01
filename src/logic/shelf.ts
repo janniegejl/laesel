@@ -37,6 +37,7 @@ export function sortBooks<Item extends Book>(books: readonly Item[], order: Sort
 }
 
 /** Null when the number of pages is unknown. */
-export function progressPercent({ pages, currentPage = 0 }: Book): number | null {
-  return pages ? Math.min(100, Math.round((currentPage / pages) * 100)) : null
+export function progressPercent({ pages, currentPage = 0, isAudiobook }: Book): number | null {
+  // The app she listens in knows how far she is.
+  return pages && !isAudiobook ? Math.min(100, Math.round((currentPage / pages) * 100)) : null
 }

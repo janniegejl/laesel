@@ -96,6 +96,9 @@ const fullBook = {
   isFavorite: true,
   isAudiobook: false,
   isBookClub: true,
+  isEbook: true,
+  isOwnBook: false,
+  isBorrowed: false,
   summary: 'Et fyr, en storm og et brev.',
   review: 'God.',
   blurb: 'En dag går lyset ud.',
@@ -189,7 +192,10 @@ describe('accepts', () => {
   it('numbers that Firestore stores as decimals', () => expectAccepted('book', { rating: -0, pages: 12.5 }))
   it.each(choices)('every choice in %s: %s', async (kind, field, options) => {
     for (const option of options) {
-      await expectAccepted(kind, { [field]: option, ...(option === 'other' && { customGenre: 'Krimi' }) })
+      await expectAccepted(kind, {
+        [field]: option,
+        ...(field === 'genre' && option === 'other' && { customGenre: 'Krimi' }),
+      })
     }
   })
   it('a half-known date', () => expectAccepted('book', { started: '2024', finished: '2024-05-06' }))

@@ -15,6 +15,8 @@ const props = defineProps<{
   showReading?: boolean
   /** The ribbon of the book club leads to its books. On their own page it is not shown at all. */
   club?: 'link' | 'hidden'
+  /** Where the heart stands beside the book instead. */
+  hideHeart?: boolean
 }>()
 /** Only the id: the book here may be a display copy of one reading, so look the stored one up before saving. */
 const emit = defineEmits<{ open: [id: string]; toggleFavorite: [id: string]; showClub: [] }>()
@@ -88,7 +90,7 @@ const hasHeart = computed(() => props.book.status !== 'want' || props.book.isFav
       @click="emit('showClub')"
     />
     <IconButton
-      v-if="hasHeart"
+      v-if="hasHeart && !hideHeart"
       class="heart"
       :class="{ given: book.isFavorite }"
       :label="texts.book.heart(book.title)"

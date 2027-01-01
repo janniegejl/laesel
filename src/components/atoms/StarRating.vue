@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { rating } from '../../texts/rating'
+import { iconParts } from '../../design/icons'
 
 const props = withDefaults(
   defineProps<{
@@ -29,8 +30,18 @@ const readAloud = computed(() => `${props.label}: ${rating.outOfFive(stars.value
     <div class="choices">
       <span class="stars">
         <label v-for="star in STARS" :key="star" class="star" :class="{ given: star <= stars }">
-          <input v-model="stars" type="radio" :name="name" :value="star" :aria-label="rating.outOfFive(star)" />
-          <span aria-hidden="true">★</span>
+          <input
+            v-model="stars"
+            type="radio"
+            :name="name"
+            :value="star"
+            :aria-label="rating.outOfFive(star)"
+            @click="stars === star && (stars = 0)"
+          />
+          <!-- Not AppIcon, which an atom cannot use. The same drawing, so it matches the heart beside it. -->
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path v-for="part in iconParts('star')" :key="part.d" :d="part.d" />
+          </svg>
         </label>
       </span>
       <label class="none">
@@ -70,12 +81,13 @@ legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-10);
 }
 
+/* The drawing of the first star stands under the start of the label. */
 .stars {
   display: flex;
   flex: none;
+  margin-left: -9px;
 }
 
 .star,
@@ -89,17 +101,37 @@ legend {
   cursor: pointer;
 }
 
-/* The outline shows the empty stars, whose own colour is too faint to be found as a button. */
+/* Drawn as the heart beside them is. */
 .star {
-  color: var(--star-empty);
-  font-size: 28px;
-  line-height: 1;
-  -webkit-text-stroke: 1px var(--muted);
+  color: var(--muted);
+}
+
+svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .star.given {
   color: var(--star);
-  -webkit-text-stroke-color: var(--star);
+}
+
+.given svg {
+  fill: currentColor;
+}
+
+/* Not seen: pressing the chosen star again takes the rating away. With the keyboard it appears when reached. */
+.none:not(:has(:focus-visible)) {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .none {
@@ -107,13 +139,7 @@ legend {
   font: var(--text-small);
 }
 
-.none:has(:checked) {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.star:hover,
-.none:hover {
+.star:hover {
   color: var(--hover);
 }
 

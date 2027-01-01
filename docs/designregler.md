@@ -29,7 +29,7 @@ Repoet bestemmer. Skitser andre steder er til at få idéer med. Alle tal, title
 
 Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder afvises af kontrollen.
 
-- **Flader:** siden er `--bg`, kort er `--card`. `--surface-pink` fremhæver én ting ad gangen, for eksempel bogen, man læser.
+- **Flader:** siden er `--bg`, kort er `--card`. De sammenfoldede kort i "Redigér bog" er `--card-raised`, som skiller sig lidt mere ud. `--surface-pink` fremhæver én ting ad gangen, for eksempel bogen, man læser.
 - **Blomme:** `--plum` er toppen og målkortet. Teksten på den er `--on-plum`.
 - **Orange har tre roller:** `--accent` er fyld, `--hover` er orange tekst og det, man peger på, og `--selected` er hjertet og kanten om noget, der er slået til.
 - **Tekst på `--accent` er altid `--on-accent`,** aldrig hvid.
@@ -160,6 +160,12 @@ Komponenterne ligger i `src/components/`. Et navn med **(ny)** findes ikke endnu
 | Papirliste | `PaperList` | molecules |
 | Farve- og motivvalg | `ColorPicker`, `MotifPicker` | molecules |
 | Eget foto af forsiden | `PhotoPicker` | molecules |
+| Del af et skema | `FormSection` | molecules |
+| Spørgsmål om mere | `AskDetails` | molecules |
+| Ét valg med ikoner | `IconChoice` | molecules |
+| Stjerner og hjerte | `RatingRow` | molecules |
+| Til og fra | `ToggleSwitch` | atoms |
+| Sidetal med plus og minus | `PageStepper` | molecules |
 | Besked | `AppToast` | molecules |
 | Den lille boks ved sletning | `ConfirmDialog` | molecules |
 | TomTilstand | `EmptyState` | molecules |

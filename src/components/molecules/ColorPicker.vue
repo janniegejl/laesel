@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { BOOK_PALETTE, OWN_COLOR_START } from '../../design/bookColors'
+import { OWN_COLOR_START } from '../../design/bookColors'
 import { bookForm as texts } from '../../texts/bookForm'
 
 defineProps<{ label: string }>()
 /** As #rrggbb in small letters. Empty when the book gets its colour by itself. */
 const color = defineModel<string>({ required: true })
 
-const isOwn = computed(() => color.value !== '' && !BOOK_PALETTE.some(({ background }) => background === color.value))
+const isOwn = computed(() => color.value !== '')
 const chooseOwn = (event: Event) => {
   color.value = (event.target as HTMLInputElement).value.toLowerCase()
 }
@@ -20,17 +20,6 @@ const chooseOwn = (event: Event) => {
       <button type="button" class="automatic" :aria-pressed="color === ''" @click="color = ''">
         {{ texts.automatic }}
       </button>
-      <button
-        v-for="{ name, background } in BOOK_PALETTE"
-        :key="name"
-        type="button"
-        class="swatch"
-        :style="{ background }"
-        :aria-label="texts.colors[name]"
-        :title="texts.colors[name]"
-        :aria-pressed="color === background"
-        @click="color = background"
-      />
       <label class="own" :class="{ chosen: isOwn }" :title="texts.ownColor">
         <input type="color" :value="isOwn ? color : OWN_COLOR_START" :aria-label="texts.ownColor" @input="chooseOwn" />
         <span>{{ texts.chooseColor }}</span>
@@ -58,7 +47,6 @@ legend {
   gap: var(--space-8);
 }
 
-.swatch,
 .own input {
   flex: none;
   width: 44px;
@@ -121,7 +109,6 @@ input:focus-visible {
 }
 
 @media (hover: hover) {
-  .swatch:hover,
   .automatic:hover,
   .own input:hover {
     transform: translateY(-2px);

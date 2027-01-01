@@ -35,6 +35,7 @@ import {
   roomBelow,
   settle,
   submit,
+  tick,
   valueOf,
   namesOf,
 } from './user'
@@ -168,11 +169,18 @@ describe('the view of a read book', () => {
     expect(router.currentRoute.value.query.view).toBe('a')
   })
 
-  it('is passed by for a book she is reading, which opens its form at once', async () => {
-    stored.value = [{ ...garden, status: 'reading' }]
+  it('lets her write the page of a book she is reading, and say that she is done with it', async () => {
+    stored.value = [{ ...garden, status: 'reading', pages: 300 }]
     await settle()
     await view()
-    expect(isFormOpen()).toBe(true)
+    expect(isFormOpen()).toBe(false)
+    await fill(app, bookForm.currentPage, '120')
+    await get(app, 'field', bookForm.currentPage).trigger('change')
+    await settle()
+    expect(calls.updateBook).toHaveBeenLastCalledWith(expect.any(String), { currentPage: 120 })
+    await press(app, texts.view.finish)
+    // The form is open with the question in front of it.
+    expect(has(app, 'button', bookForm.askMore.yes)).toBe(true)
   })
 })
 
@@ -301,6 +309,49 @@ describe('what she has searched for and chosen', () => {
       order.value = 'date'
       await nextTick()
     }
+  })
+})
+
+describe('a book she is reading', () => {
+  const both = [
+    { ...garden, status: 'reading' as const, pages: 300, currentPage: 10 },
+    { ...fyret, status: 'reading' as const },
+  ]
+  const isChosenStatus = (status: 'reading' | 'read') =>
+    (get(app, 'choice', texts.status[status]).element as HTMLInputElement).checked
+  beforeEach(async () => {
+    stored.value = both
+    await settle()
+  })
+  const view = async () => {
+    await coverOf(app, HAVEN).trigger('click')
+    await settle()
+  }
+
+  it('is not marked as read because another one was finished before', async () => {
+    await view()
+    await press(app, texts.view.finish)
+    await press(app, bookForm.askMore.yes)
+    await leaveForm()
+    const { values, ...draft } = newDraft(both[1], '2026-12-30')
+    useKeptDrafts().keep({ uid: 'anna', bookId: 'b', newId: undefined, draft: { ...draft, values } })
+    await settle()
+    expect(isChosenStatus('reading')).toBe(true)
+  })
+
+  it('is shown when she is about to add it once more', async () => {
+    await press(app, texts.add)
+    await fill(app, bookForm.title, HAVEN)
+    await press(app, bookForm.help.show)
+    expect(isFormOpen()).toBe(false)
+    expect(has(app, 'button', texts.view.finish)).toBe(true)
+  })
+
+  it('shows the page that was written on another device', async () => {
+    await view()
+    stored.value = both.map((one) => ({ ...one, currentPage: 150 }))
+    await settle()
+    expect(valueOf(app, bookForm.currentPage)).toBe('150')
   })
 })
 
@@ -600,6 +651,7 @@ describe('what the server refused after it was called saved', () => {
     expect(review()).toBe(THOUGHT)
     expect(calls.addBook).not.toHaveBeenCalled()
     await press(app, bookForm.save)
+    await press(app, bookForm.askMore.no)
     const added = calls.addBook.mock.calls[0]?.[0]
     expect(added).toMatchObject({ title: HAVEN, author: garden.author, review: THOUGHT })
     expect(added).not.toMatchObject({ id: 'a' })
@@ -645,7 +697,7 @@ describe('a book she finishes', () => {
 
   it('gets a high five, which a key stops', async () => {
     await openBook(app, 'Åen')
-    await fill(app, bookForm.status, 'read')
+    await tick(app, texts.status.read)
     await submit(app)
     expect(saidDone()).toBe(true)
 
@@ -658,7 +710,7 @@ describe('a book she finishes', () => {
     // A spine is read aloud with its title and who wrote it, and this book has nobody.
     const onSpineShelf = () => namesOf(app, 'button').includes(`${texts.book.by('Åen', '')}, ${texts.status.read}`)
     await openBook(app, 'Åen')
-    await fill(app, bookForm.status, 'read')
+    await tick(app, texts.status.read)
     await submit(app)
     expect(onSpineShelf()).toBe(false)
 

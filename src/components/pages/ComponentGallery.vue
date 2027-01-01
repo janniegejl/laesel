@@ -17,6 +17,12 @@ import ProviderButton from '../atoms/ProviderButton.vue'
 import AppChip from '../atoms/AppChip.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import SleepingDonkey from '../molecules/SleepingDonkey.vue'
+import AskDetails from '../molecules/AskDetails.vue'
+import FormSection from '../molecules/FormSection.vue'
+import IconChoice from '../molecules/IconChoice.vue'
+import PageStepper from '../molecules/PageStepper.vue'
+import RatingRow from '../molecules/RatingRow.vue'
+import ToggleSwitch from '../atoms/ToggleSwitch.vue'
 import PhotoPicker from '../molecules/PhotoPicker.vue'
 import WavingDonkey from '../molecules/WavingDonkey.vue'
 import PromptFold from '../molecules/PromptFold.vue'
@@ -73,6 +79,14 @@ const iconNames = Object.keys(ICONS) as IconName[]
 // Shared by the two themes, so a change can be seen in both at once.
 const favorite = ref(true)
 const photo = ref('')
+const isAskingDetails = ref(false)
+const format = ref('paper')
+const page = ref('112')
+const formats = [
+  { value: 'paper', label: bookForm.format.paper, icon: 'paper' },
+  { value: 'ebook', label: bookForm.format.ebook, icon: 'ebook' },
+  { value: 'audio', label: bookForm.audiobook, icon: 'audiobook' },
+] as const
 const filter = ref('read')
 const title = ref<string>(texts.textField.titleValue)
 const review = ref<string>(texts.textField.reviewValue)
@@ -622,6 +636,49 @@ const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
           <h3>{{ texts.photoPicker.name }}</h3>
           <p>{{ texts.photoPicker.about }}</p>
           <PhotoPicker v-model="photo" />
+        </section>
+        <section>
+          <h3>{{ texts.formSection.name }}</h3>
+          <p>{{ texts.formSection.about }}</p>
+          <FormSection :title="bookForm.parts.words" folded>{{ texts.formSection.about }}</FormSection>
+        </section>
+        <section>
+          <h3>{{ texts.pageStepper.name }}</h3>
+          <p>{{ texts.pageStepper.about }}</p>
+          <PageStepper v-model="page" :pages="285" :percent="39" />
+        </section>
+        <section>
+          <h3>{{ texts.iconChoice.name }}</h3>
+          <p>{{ texts.iconChoice.about }}</p>
+          <IconChoice v-model="format" :label="bookForm.format.label" :options="formats" />
+        </section>
+        <section>
+          <h3>{{ texts.toggleSwitch.name }}</h3>
+          <p>{{ texts.toggleSwitch.about }}</p>
+          <ToggleSwitch v-model="favorite" :label="bookForm.readBefore">
+            <template #icon><AppIcon name="restart" /></template>
+          </ToggleSwitch>
+        </section>
+        <section>
+          <h3>{{ texts.ratingRow.name }}</h3>
+          <p>{{ texts.ratingRow.about }}</p>
+          <RatingRow
+            v-model:stars="stars"
+            v-model:favorite="favorite"
+            :label="bookForm.rating"
+            :favorite-label="bookForm.favorite"
+          />
+        </section>
+        <section>
+          <h3>{{ texts.askDetails.name }}</h3>
+          <p>{{ texts.askDetails.about }}</p>
+          <AppButton variant="ghost" @click="isAskingDetails = true">{{ bookForm.askMore.title }}</AppButton>
+          <AskDetails
+            v-if="isAskingDetails"
+            @fill="isAskingDetails = false"
+            @skip="isAskingDetails = false"
+            @close="isAskingDetails = false"
+          />
         </section>
         <section>
           <h3>{{ texts.emptyState.name }}</h3>

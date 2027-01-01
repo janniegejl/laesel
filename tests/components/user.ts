@@ -3,6 +3,7 @@
 import { DOMWrapper, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { vi } from 'vitest'
 import { nextTick } from 'vue'
+import { bookForm } from '../../src/texts/bookForm'
 import { bookshelf } from '../../src/texts/bookshelf'
 import { afterReading } from './clock'
 
@@ -75,9 +76,11 @@ export async function tick(page: Page, name: string) {
   await settle()
 }
 export const valueOf = (page: Page, name: string) => get(page, 'field', name).element.value
+/** Saves. A book that becomes read may first be asked about, and then she says to save it as it is. */
 export async function submit(page: Page) {
   await front(page).findAll('form')[0]?.trigger('submit')
   await settle()
+  if (has(page, 'button', bookForm.askMore.no)) await press(page, bookForm.askMore.no)
 }
 
 /** What is wrong, as it is told at the field or on the page. */
