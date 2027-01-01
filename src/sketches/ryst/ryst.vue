@@ -4,10 +4,12 @@ import { ref } from 'vue'
 const open = ref(true)
 const title = ref('Havet i maj')
 const shaking = ref(false)
+const told = ref(false)
 
 /** Beside the window: with something written it shakes and stays, and empty it closes. */
 function beside() {
   if (title.value === '') return (open.value = false)
+  told.value = true
   shaking.value = false
   requestAnimationFrame(() => requestAnimationFrame(() => (shaking.value = true)))
 }
@@ -23,9 +25,10 @@ function beside() {
           <h2>Tilføj bog</h2>
           <button type="button" class="save" @click="open = false">Gem</button>
         </div>
-        <label>Titel<input v-model="title" @input="shaking = false" /></label>
+        <label>Titel<input v-model="title" @input="shaking = told = false" /></label>
         <label>Forfatter<input /></label>
-        <p v-if="shaking" class="note" role="status">Du har noget, der ikke er gemt.</p>
+        <!-- The line has its place all along, so nothing above it moves when the words come. -->
+        <p class="note" role="status">{{ told ? 'Du har noget, der ikke er gemt.' : '' }}</p>
       </div>
       <button v-else type="button" class="save" @click="open = true">Åbn igen</button>
     </div>
@@ -118,7 +121,9 @@ input {
 }
 
 .note {
+  min-height: 20px;
   margin: 0;
+  line-height: 20px;
   text-align: center;
   font-size: 14px;
 }
@@ -130,24 +135,26 @@ input {
 @media (prefers-reduced-motion: no-preference) {
   .shaking {
     animation: shake 0.4s ease-in-out;
+    /* Drawn as one picture while it moves, so the letters do not dance. */
+    will-change: transform;
   }
 }
 
 @keyframes shake {
   20% {
-    transform: translateX(-10px);
+    transform: translate3d(-7px, 0, 0);
   }
 
   40% {
-    transform: translateX(8px);
+    transform: translate3d(6px, 0, 0);
   }
 
   60% {
-    transform: translateX(-5px);
+    transform: translate3d(-4px, 0, 0);
   }
 
   80% {
-    transform: translateX(3px);
+    transform: translate3d(2px, 0, 0);
   }
 }
 </style>
