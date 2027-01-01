@@ -168,6 +168,11 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
   width: 100%;
 }
 
+/* Starts at the left, as the texts above it. */
+.reading > .rating-row {
+  justify-self: start;
+}
+
 .answers {
   display: flex;
   flex-wrap: wrap;

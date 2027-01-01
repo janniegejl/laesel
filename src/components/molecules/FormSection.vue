@@ -23,8 +23,24 @@ defineProps<{ title: string; folded?: boolean }>()
 }
 
 summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   min-height: 44px;
+  list-style: none;
   cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::after {
+  content: '+' / '';
+}
+
+[open] > summary::after {
+  content: '–' / '';
 }
 
 summary:hover {

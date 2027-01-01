@@ -750,6 +750,11 @@ const look = computed(() => coverLook(preview.value))
   gap: var(--space-14);
 }
 
+/* Two beside each other also on a telephone, so all that is needed is on the first screen. */
+.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* The name over the part says it already, so the field's own is only read aloud. */
 .bare :deep(label) {
   position: absolute;
