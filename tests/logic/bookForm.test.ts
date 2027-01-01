@@ -228,3 +228,16 @@ describe('the draft', () => {
     expect(findProblems(write('started', '0026-01-01')(chosen), today)).toEqual({ started: { kind: 'invalid-year' } })
   })
 })
+
+it('saves her picture of the cover, and takes it away when she removes it', () => {
+  const photo = 'data:image/jpeg;base64,AAAA'
+  const book: StoredBook = { id: 'a', title: 'Fyret', status: 'want' }
+  const draft = newDraft(book, today)
+  const taken = { ...draft, values: { ...draft.values, coverPhoto: photo } }
+  expect(changesToSave(taken, book)).toStrictEqual({ coverPhoto: photo })
+
+  const stored = { ...book, coverPhoto: photo }
+  const open = newDraft(stored, today)
+  const removed = { ...open, values: { ...open.values, coverPhoto: '' } }
+  expect(changesToSave(removed, stored)).toStrictEqual({ coverPhoto: undefined })
+})

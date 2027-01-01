@@ -3,6 +3,9 @@ export const LIMITS = {
   title: 500,
   shortText: 500,
   longText: 20_000,
+  /** A small picture of the cover, as text. All books are fetched at once, so it is kept small. */
+  // Under `legacy`, which is where the version before keeps a field it does not know.
+  photo: 40_000,
   legacy: 50_000,
   ids: 500,
   previousReads: 100,

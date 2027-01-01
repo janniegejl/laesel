@@ -3,6 +3,7 @@ import { afterAll, afterEach, expect, it } from 'vitest'
 import { exportCopy, planImport, runImport } from '../../src/data/copy'
 import { EMULATOR_PORTS } from '../../src/data/firebase'
 import { useLibrary } from '../../src/data/library'
+import { LIMITS } from '../../src/logic/limits'
 import { rules } from '../rules/database'
 import { allOnServer, closeClients, eventually, onServer, rejectsWith, signUpNew, writeUnchecked } from './clients'
 
@@ -81,6 +82,21 @@ it('makes a copy of many such books, and brings them all back', async () => {
   const found = Object.values(await allOnServer(second, 'books'))
   expect(found).toHaveLength(50)
   expect(found.every((book) => (book as { review: string }).review === review)).toBe(true)
+})
+
+it('can still copy out a book with a picture as large as one may be, and bring it back', async () => {
+  // A field this version does not know, as large as the picture of a cover in the next one.
+  await setRules(newerRules)
+  const { uid } = await signUpNew()
+  const mood = 'A'.repeat(LIMITS.photo)
+  await writeUnchecked(uid, 'books/garden', { ...shown, mood })
+  const { html, unreadable } = await exportCopy()
+  expect(unreadable).toBe(0)
+  await setRules(rules)
+  const { uid: second } = await signUpNew()
+  const { refused } = await runImport(await planImport(html), () => undefined)
+  expect(refused).toEqual([])
+  expect(legacyOf(await onServer(second, 'books/garden'))).toEqual({ laeselNewer: { mood } })
 })
 
 it('says something else of a book that is there and cannot be shown than of one that is gone', async () => {

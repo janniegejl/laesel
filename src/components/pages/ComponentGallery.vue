@@ -17,6 +17,7 @@ import ProviderButton from '../atoms/ProviderButton.vue'
 import AppChip from '../atoms/AppChip.vue'
 import AppIcon from '../atoms/AppIcon.vue'
 import SleepingDonkey from '../molecules/SleepingDonkey.vue'
+import PhotoPicker from '../molecules/PhotoPicker.vue'
 import WavingDonkey from '../molecules/WavingDonkey.vue'
 import PromptFold from '../molecules/PromptFold.vue'
 import PromptPage from '../molecules/PromptPage.vue'
@@ -71,6 +72,7 @@ const iconNames = Object.keys(ICONS) as IconName[]
 
 // Shared by the two themes, so a change can be seen in both at once.
 const favorite = ref(true)
+const photo = ref('')
 const filter = ref('read')
 const title = ref<string>(texts.textField.titleValue)
 const review = ref<string>(texts.textField.reviewValue)
@@ -615,6 +617,11 @@ const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
           <h3>{{ texts.wavingDonkey.name }}</h3>
           <p>{{ texts.wavingDonkey.about }}</p>
           <WavingDonkey />
+        </section>
+        <section>
+          <h3>{{ texts.photoPicker.name }}</h3>
+          <p>{{ texts.photoPicker.about }}</p>
+          <PhotoPicker v-model="photo" />
         </section>
         <section>
           <h3>{{ texts.emptyState.name }}</h3>

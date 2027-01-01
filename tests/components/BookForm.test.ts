@@ -1,6 +1,7 @@
 import { enableAutoUnmount, mount, type DOMWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import PhotoPicker from '../../src/components/molecules/PhotoPicker.vue'
 import AppDialog from '../../src/components/organisms/AppDialog.vue'
 import BookForm from '../../src/components/organisms/BookForm.vue'
 import type { BookDraft, FormProblem } from '../../src/logic/bookForm'
@@ -146,7 +147,9 @@ describe('everything there is to fill in', () => {
   /** Read now, so there is also a page she has come to. */
   const reading: StoredBook = { ...garden, status: 'reading', currentPage: 40 }
   type Control = DOMWrapper<HTMLInputElement>
-  const controlsOf = (form: Form) => form.findAll<HTMLInputElement>('input, select, textarea, button[aria-pressed]')
+  // A file cannot be typed into, so the picture is tried by itself below.
+  const controlsOf = (form: Form) =>
+    form.findAll<HTMLInputElement>('input:not([type=file]), select, textarea, button[aria-pressed]')
   const isText = ({ element }: Control) => !['date', 'color', 'radio', 'checkbox'].includes(element.type)
   const isNumber = (control: Control) => control.attributes('inputmode') === 'numeric'
   const dayAfter = (date: string) => date.replace(/\d$/, (digit) => String(Number(digit) + 1))
@@ -193,6 +196,10 @@ describe('everything there is to fill in', () => {
       await tryOne(control.html(), (form) => change(controlsOf(form)[index] ?? control))
     }
     await tryOne(texts.onlyYear, (form) => press(form, texts.onlyYear))
+    // The browser cannot make a picture here, so it comes as the picker gives it.
+    await tryOne(texts.photo.take, async (form) => {
+      await form.getComponent(PhotoPicker).setValue('data:image/jpeg;base64,AAAA')
+    })
     // A companion is chosen from a list, and removed with a button, when there are other books on the shelf.
     const other: StoredBook = { id: 'other', title: 'Fyret', status: 'read' }
     const choose = async (form: Form) => {

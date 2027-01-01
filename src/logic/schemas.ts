@@ -84,6 +84,8 @@ const bookFields = z.strictObject({
     z.enum(['sun', 'rainbow', 'waves', 'mountains', 'dots', 'sprout', 'door', 'moon', 'house', 'none', 'auto']),
   ),
   coverImage: optional(shortText),
+  /** Her own picture of the cover, small enough to lie in the book itself. */
+  coverPhoto: optional(textUpTo(LIMITS.photo).regex(/^(data:image\/jpeg;base64,[A-Za-z0-9+/]+=*)?$/)),
   /** Show the drawn cover even though there is a real one. */
   showDrawnCover: optional(z.boolean()),
   spineColors: optional(z.strictObject({ text: colorSchema, stripe: colorSchema })),

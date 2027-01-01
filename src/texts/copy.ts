@@ -34,6 +34,7 @@ const FIELDS: Readonly<Record<FieldName, string>> = {
   color: 'Farve på bogen',
   motif: 'Motiv på forsiden',
   coverImage: 'Forsidebillede',
+  coverPhoto: 'Dit foto af forsiden',
   showDrawnCover: 'Vis den tegnede forside',
   spineColors: 'Farver på bogryggen',
   size: 'Bogens mål',

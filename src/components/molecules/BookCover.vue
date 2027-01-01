@@ -28,6 +28,9 @@ const colors = computed(() => ({
   '--title-size': `${coverTitleSize(props.book.title)}cqi`,
 }))
 
+/** Her own picture has the title on it, so nothing is drawn or written over it. */
+const photo = computed(() => (props.book.showDrawnCover ? '' : (props.book.coverPhoto ?? '')))
+
 const stars = computed(() => props.book.rating ?? 0)
 const readAloud = computed(() => {
   const { title, author = '', isAudiobook } = props.book
@@ -61,10 +64,11 @@ const hasHeart = computed(() => props.book.status !== 'want' || props.book.isFav
       :data-book="book.id || undefined"
       @click="emit('open', book.id)"
     >
-      <CoverMotif :name="look.motif" :color="look.motifColor" class="drawing" />
+      <img v-if="photo" :src="photo" alt="" class="photo" />
+      <CoverMotif v-else :name="look.motif" :color="look.motifColor" class="drawing" />
       <!-- Not an aria-label: that would have to repeat what is on the cover word for word. -->
       <span class="read-aloud">{{ readAloud }}</span>
-      <span class="words" aria-hidden="true">
+      <span v-if="!photo" class="words" aria-hidden="true">
         <span class="title">{{ book.title }}</span>
         <span v-if="book.author" class="author">{{ book.author }}</span>
       </span>
@@ -151,9 +155,16 @@ const hasHeart = computed(() => props.book.status !== 'want' || props.book.isFav
   white-space: nowrap;
 }
 
-.drawing {
+.drawing,
+.photo {
   position: absolute;
   inset: 0;
+}
+
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .words {

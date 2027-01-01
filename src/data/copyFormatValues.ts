@@ -33,6 +33,7 @@ export const copyFormatValues: LegacyValues = {
     color: 'color',
     motif: 'motif',
     coverImage: 'img',
+    coverPhoto: 'foto',
     showDrawnCover: 'drawn',
     spineColors: 'ryg',
     size: 'size',
