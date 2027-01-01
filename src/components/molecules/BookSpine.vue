@@ -75,13 +75,13 @@ const kinds = computed(() => ({
   inset: 0 -5px;
 }
 
-/* The title runs from the top downwards, as on the books on her own shelf. */
+/* The text of a spine runs upwards, so the whole spine is turned round: here, top is the bottom of the book. */
 .spine {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  padding: 22px 0 26px;
+  justify-content: flex-end;
+  padding: 26px 0 22px;
   border-radius: 4px 4px 0 0;
   background: var(--spine-background);
   color: var(--spine-text);
@@ -89,23 +89,22 @@ const kinds = computed(() => ({
   line-height: normal;
   white-space: nowrap;
   writing-mode: vertical-rl;
+  transform: rotate(180deg);
   overflow: hidden;
 }
 
-/* Mirrored, so the light falls on the left side of the spine. */
 .spine::before {
   content: '';
   position: absolute;
   inset: 0;
   background: var(--spine-shade);
-  transform: scaleX(-1);
 }
 
 .spine::after {
   content: '';
   position: absolute;
-  top: 9px;
   right: 0;
+  bottom: 9px;
   left: 0;
   height: 7px;
   background: var(--spine-stripe);
@@ -113,12 +112,12 @@ const kinds = computed(() => ({
 
 .stripes-1::after {
   height: 3px;
-  box-shadow: 0 5px 0 var(--spine-stripe);
+  box-shadow: 0 -5px 0 var(--spine-stripe);
 }
 
 .stripes-2::after {
-  top: auto;
-  bottom: 10px;
+  top: 10px;
+  bottom: auto;
   height: 9px;
 }
 
@@ -132,13 +131,13 @@ const kinds = computed(() => ({
 .again {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(180deg);
 }
 
 .heart {
   --icon-size: 18px;
 
-  bottom: 8px;
+  top: 8px;
   fill: currentColor;
   stroke: none;
 }
@@ -147,60 +146,60 @@ const kinds = computed(() => ({
   --icon-size: 16px;
   --icon-stroke: 2.6;
 
-  bottom: 9px;
+  top: 9px;
 }
 
 .spine:is(.favorite, .reread) {
-  padding-bottom: 34px;
+  padding-top: 34px;
 }
 
 .favorite .again {
-  bottom: 31px;
+  top: 31px;
 }
 
 .favorite.reread {
-  padding-bottom: 55px;
+  padding-top: 55px;
 }
 
 .stripes-2 .heart {
-  bottom: 25px;
+  top: 25px;
 }
 
 .stripes-2 .again {
-  bottom: 26px;
+  top: 26px;
 }
 
 .stripes-2.favorite .again {
-  bottom: 48px;
+  top: 48px;
 }
 
 .stripes-2:is(.favorite, .reread) {
-  padding-bottom: 49px;
+  padding-top: 49px;
 }
 
 .stripes-2.favorite.reread {
-  padding-bottom: 71px;
+  padding-top: 71px;
 }
 
 .spine.slim {
-  padding: 16px 0 18px;
+  padding: 18px 0 16px;
   border-radius: 2px 2px 0 0;
   font-size: 10.5px;
 }
 
 .slim.spine::after {
-  top: 6px;
+  bottom: 6px;
   height: 4px;
 }
 
 .slim.stripes-1::after {
   height: 2px;
-  box-shadow: 0 4px 0 var(--spine-stripe);
+  box-shadow: 0 -4px 0 var(--spine-stripe);
 }
 
 .slim.stripes-2::after {
-  top: auto;
-  bottom: 7px;
+  top: 7px;
+  bottom: auto;
   height: 5px;
 }
 
@@ -210,11 +209,11 @@ const kinds = computed(() => ({
 }
 
 .slim .again {
-  bottom: 8px;
+  top: 8px;
 }
 
 .slim.stripes-2 .again {
-  bottom: 18px;
+  top: 18px;
 }
 
 /* There is only room for one mark. */
@@ -223,10 +222,10 @@ const kinds = computed(() => ({
 }
 
 .slim.spine:is(.favorite, .reread) {
-  padding-bottom: 24px;
+  padding-top: 24px;
 }
 
 .slim.stripes-2:is(.favorite, .reread) {
-  padding-bottom: 36px;
+  padding-top: 36px;
 }
 </style>
