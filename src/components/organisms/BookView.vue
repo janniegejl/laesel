@@ -5,7 +5,7 @@ import { changesToSave, findProblems, newDraft } from '../../logic/bookForm'
 import { readingLines } from '../../logic/bookView'
 import { progressPercent } from '../../logic/shelf'
 import RatingRow from '../molecules/RatingRow.vue'
-import TextField from '../atoms/TextField.vue'
+import PageStepper from '../molecules/PageStepper.vue'
 import { formatDate } from '../../logic/dates'
 import type { StoredBook } from '../../logic/types'
 import { bookForm } from '../../texts/bookForm'
@@ -110,27 +110,12 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
           @update:stars="write('rating', $event)"
           @update:favorite="emit('toggleFavorite')"
         />
-        <template v-if="percent !== null">
-          <div
-            class="progress"
-            role="progressbar"
-            :aria-valuenow="percent"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-label="bookshelf.book.progress(percent)"
-          >
-            <div class="done" :style="{ width: `${percent}%` }" />
-          </div>
-          <div class="line">{{ bookshelf.book.page(book.currentPage ?? 0, book.pages ?? 0) }}</div>
-        </template>
-        <TextField
+        <PageStepper
           v-if="!book.isAudiobook"
           v-model="page"
-          class="page"
-          :label="bookForm.currentPage"
+          :pages="book.pages"
+          :percent="percent"
           :error="pageError"
-          inputmode="numeric"
-          autocomplete="off"
           @change="write('currentPage', page)"
         />
         <div class="answers">
@@ -179,19 +164,6 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
   align-items: stretch;
   justify-content: center;
   gap: var(--space-8);
-}
-
-.progress {
-  width: 100%;
-  height: 8px;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--line);
-}
-
-.done {
-  height: 100%;
-  background: var(--accent);
 }
 
 .book-view {

@@ -165,6 +165,7 @@ Komponenterne ligger i `src/components/`. Et navn med **(ny)** findes ikke endnu
 | Ét valg med ikoner | `IconChoice` | molecules |
 | Stjerner og hjerte | `RatingRow` | molecules |
 | Til og fra | `ToggleSwitch` | atoms |
+| Sidetal med plus og minus | `PageStepper` | molecules |
 | Besked | `AppToast` | molecules |
 | Den lille boks ved sletning | `ConfirmDialog` | molecules |
 | TomTilstand | `EmptyState` | molecules |

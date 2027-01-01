@@ -170,6 +170,8 @@ const mark = (field: Detail) => ({ wanted: wanted.value.has(field) })
 async function fillMore() {
   wanted.value = new Set(missingDetails(values.value))
   isAskingMore.value = false
+  // Until the parts have let go of each other, opening one would close the one before.
+  await nextTick()
   for (const part of form.value?.querySelectorAll('details') ?? []) part.setAttribute('open', '')
   await nextTick()
   form.value?.querySelector('.wanted')?.scrollIntoView({ block: 'center' })
@@ -220,6 +222,8 @@ async function changeYear() {
 onMounted(async () => {
   // After the dialog around has put the keyboard in the first field.
   await nextTick()
+  // She came to finish, and the dates are in the first part.
+  if (props.startsFinished) form.value?.querySelector('details')?.setAttribute('open', '')
   if (props.startsAtSummary) {
     const summary = inputOf('summary')
     summary?.closest('details')?.setAttribute('open', '')
@@ -346,132 +350,169 @@ const preview = computed(() => ({
   isFavorite: values.value.isFavorite,
 }))
 const look = computed(() => coverLook(preview.value))
+
+/** A book that is on the shelf is shown in cards, all folded. A new one keeps the first fields open. */
+const cardOf = (says: () => string) =>
+  stored.value
+    ? { folded: true, card: true, says: says(), ...(wanted.value.size === 0 && { group: 'book-part' }) }
+    : { folded: true }
+const joined = (parts: readonly string[]) => parts.filter(Boolean).join(' · ')
+const coreSays = () => {
+  const { status, pages, currentPage, finished } = values.value
+  const isOnPage = status === 'reading' && pages !== '' && currentPage !== ''
+  return joined([
+    bookshelf.status[status],
+    isOnPage ? texts.says.page(currentPage, pages) : '',
+    status === 'read' && finished ? formatDate(finished) : '',
+  ])
+}
+const aboutSays = () => {
+  const genre = genres.value.find(({ value }) => value === values.value.genre && value !== '')?.label ?? ''
+  const from = sources.find(({ value }) => value === source.value)?.label ?? ''
+  const how = formats.find(({ value }) => value === format.value)?.label ?? ''
+  return joined([genre, how, from]) || texts.says.nothing
+}
+const reviewSays = () => {
+  const { rating, isFavorite, review } = values.value
+  return joined(['★'.repeat(rating), isFavorite ? '♥' : '']) || review || texts.says.notWritten
+}
 </script>
 
 <!-- Give it an id, and a button elsewhere with type="submit" and that id as its form can save it. -->
 <template>
   <form ref="form" class="book-form" novalidate @submit.prevent="submit">
-    <TextField
-      v-model="values.title"
-      name="title"
-      :label="texts.title"
-      :error="errorOf('title')"
-      autocomplete="off"
-      required
-    />
-    <div v-if="existing" class="notice" role="status">
-      <p>
-        {{ texts.help.exists(existing.title, existing.status === 'read' ? formatDate(existing.finished ?? '') : '') }}
-      </p>
-      <div class="replies">
-        <AppButton variant="primary" @click="emit('useExisting', existing.id, EXISTING[existing.status].how)">
-          {{ EXISTING[existing.status].label }}
-        </AppButton>
-        <AppButton variant="ghost" @click="otherBook = values.title">{{ texts.help.other }}</AppButton>
-      </div>
-    </div>
-    <div class="suggest" v-on="authors.events">
-      <TextField
-        v-model="values.author"
-        name="author"
-        :label="texts.author"
-        :error="errorOf('author')"
-        autocomplete="off"
-        v-bind="authors.attributes.value"
-        @blur="check('author')"
-      />
-      <PaperList
-        v-if="authors.isOpen.value"
-        :id="authors.id"
-        :label="texts.help.authors"
-        :items="authorItems"
-        :active="authors.active.value"
-        @choose="authors.pick"
-      />
-    </div>
-    <div v-if="spelling" class="notice">
-      <p>{{ texts.help.spelling(spelling) }}</p>
-      <div class="replies">
-        <AppButton variant="ghost" @click="chooseAuthor(spelling)">{{ texts.help.useSpelling }}</AppButton>
-      </div>
-    </div>
-    <fieldset class="places">
-      <legend>{{ texts.status }}</legend>
-      <label v-for="place in statuses" :key="place.value" :class="{ chosen: values.status === place.value }">
-        <input type="radio" name="status" :checked="values.status === place.value" @change="choose(place.value)" />
-        <span>{{ place.label }}</span>
-      </label>
-    </fieldset>
-
+    <header v-if="stored" class="which">
+      <h3>{{ stored.title }}</h3>
+      <p v-if="stored.author">{{ stored.author }}</p>
+    </header>
     <p v-if="wanted.size > 0" class="notice" role="status">{{ texts.wanted }}</p>
-
-    <!-- What is needed to put it on the shelf stands first, and the rest waits folded. -->
-    <div class="first">
-      <!-- The app she listens in knows how far she is, so a book she hears has no pages to fill in. -->
-      <!-- Not type="number": there the browser gives "312,5" and "abc" as empty, and the number would be deleted. -->
-      <div v-if="!values.isAudiobook || errorOf('pages') || errorOf('currentPage')" class="two">
+    <component
+      :is="stored ? FormSection : 'div'"
+      v-bind="stored ? { title: texts.parts.core, ...cardOf(coreSays) } : { class: 'core' }"
+    >
+      <TextField
+        v-model="values.title"
+        name="title"
+        :label="texts.title"
+        :error="errorOf('title')"
+        autocomplete="off"
+        required
+      />
+      <div v-if="existing" class="notice" role="status">
+        <p>
+          {{ texts.help.exists(existing.title, existing.status === 'read' ? formatDate(existing.finished ?? '') : '') }}
+        </p>
+        <div class="replies">
+          <AppButton variant="primary" @click="emit('useExisting', existing.id, EXISTING[existing.status].how)">
+            {{ EXISTING[existing.status].label }}
+          </AppButton>
+          <AppButton variant="ghost" @click="otherBook = values.title">{{ texts.help.other }}</AppButton>
+        </div>
+      </div>
+      <div class="suggest" v-on="authors.events">
         <TextField
-          v-model="values.pages"
-          name="pages"
-          :class="mark('pages')"
-          :label="texts.pages"
-          :error="errorOf('pages')"
-          inputmode="numeric"
+          v-model="values.author"
+          name="author"
+          :label="texts.author"
+          :error="errorOf('author')"
           autocomplete="off"
-          @blur="check('pages')"
+          v-bind="authors.attributes.value"
+          @blur="check('author')"
         />
-        <TextField
-          v-if="showsPage"
-          v-model="values.currentPage"
-          name="currentPage"
-          :label="texts.currentPage"
-          :error="errorOf('currentPage')"
-          inputmode="numeric"
-          autocomplete="off"
-          @blur="check('currentPage')"
+        <PaperList
+          v-if="authors.isOpen.value"
+          :id="authors.id"
+          :label="texts.help.authors"
+          :items="authorItems"
+          :active="authors.active.value"
+          @choose="authors.pick"
         />
       </div>
+      <div v-if="spelling" class="notice">
+        <p>{{ texts.help.spelling(spelling) }}</p>
+        <div class="replies">
+          <AppButton variant="ghost" @click="chooseAuthor(spelling)">{{ texts.help.useSpelling }}</AppButton>
+        </div>
+      </div>
+      <fieldset class="places">
+        <legend>{{ texts.status }}</legend>
+        <label v-for="place in statuses" :key="place.value" :class="{ chosen: values.status === place.value }">
+          <input type="radio" name="status" :checked="values.status === place.value" @change="choose(place.value)" />
+          <span>{{ place.label }}</span>
+        </label>
+      </fieldset>
 
-      <!-- Hidden and not taken away, so a half written date is still known when it is shown again. -->
-      <div v-show="values.status !== 'want'" class="dates">
-        <div class="two">
-          <div>
-            <TextField
-              :model-value="startedYear ? '' : values.started"
-              name="started"
-              type="date"
-              max="9999-12-31"
-              :label="texts.started"
-              :error="errorOf('started')"
-              :aria-describedby="startedYear ? startedId : undefined"
-              @update:model-value="write('started', $event)"
-              @blur="checkDates"
-            />
-            <p v-if="startedYear" :id="startedId" class="year">{{ texts.startedIn(startedYear) }}</p>
-          </div>
+      <!-- What is needed to put it on the shelf stands first, and the rest waits folded. -->
+      <div class="first">
+        <!-- The app she listens in knows how far she is, so a book she hears has no pages to fill in. -->
+        <!-- Not type="number": there the browser gives "312,5" and "abc" as empty, and the number would be deleted. -->
+        <div v-if="!values.isAudiobook || errorOf('pages') || errorOf('currentPage')" class="two">
           <TextField
-            :model-value="values.finished"
-            name="finished"
-            :class="mark('finished')"
-            :type="values.knowsOnlyYear ? 'text' : 'date'"
-            :max="values.knowsOnlyYear ? undefined : '9999-12-31'"
-            :inputmode="values.knowsOnlyYear ? 'numeric' : undefined"
-            :placeholder="values.knowsOnlyYear ? texts.yearExample : undefined"
+            v-model="values.pages"
+            name="pages"
+            :class="mark('pages')"
+            :label="texts.pages"
+            :error="errorOf('pages')"
+            inputmode="numeric"
             autocomplete="off"
-            :label="texts.finished"
-            :error="errorOf('finished')"
-            @update:model-value="write('finished', $event)"
-            @blur="checkDates"
+            @blur="check('pages')"
+          />
+          <TextField
+            v-if="showsPage"
+            v-model="values.currentPage"
+            name="currentPage"
+            :label="texts.currentPage"
+            :error="errorOf('currentPage')"
+            inputmode="numeric"
+            autocomplete="off"
+            @blur="check('currentPage')"
           />
         </div>
-        <!-- As with the buttons at the bottom, an error must not move it away while it is pressed. -->
-        <button type="button" class="switch" @mousedown.prevent @click="changeYear">
-          {{ values.knowsOnlyYear ? texts.wholeDate : texts.onlyYear }}
-        </button>
-      </div>
-    </div>
 
-    <FormSection :title="texts.parts.cover" folded>
+        <!-- Hidden and not taken away, so a half written date is still known when it is shown again. -->
+        <div v-show="values.status !== 'want'" class="dates">
+          <div class="two">
+            <div>
+              <TextField
+                :model-value="startedYear ? '' : values.started"
+                name="started"
+                type="date"
+                max="9999-12-31"
+                :label="texts.started"
+                :error="errorOf('started')"
+                :aria-describedby="startedYear ? startedId : undefined"
+                @update:model-value="write('started', $event)"
+                @blur="checkDates"
+              />
+              <p v-if="startedYear" :id="startedId" class="year">{{ texts.startedIn(startedYear) }}</p>
+            </div>
+            <TextField
+              :model-value="values.finished"
+              name="finished"
+              :class="mark('finished')"
+              :type="values.knowsOnlyYear ? 'text' : 'date'"
+              :max="values.knowsOnlyYear ? undefined : '9999-12-31'"
+              :inputmode="values.knowsOnlyYear ? 'numeric' : undefined"
+              :placeholder="values.knowsOnlyYear ? texts.yearExample : undefined"
+              autocomplete="off"
+              :label="texts.finished"
+              :error="errorOf('finished')"
+              @update:model-value="write('finished', $event)"
+              @blur="checkDates"
+            />
+          </div>
+          <!-- As with the buttons at the bottom, an error must not move it away while it is pressed. -->
+          <button type="button" class="switch" @mousedown.prevent @click="changeYear">
+            {{ values.knowsOnlyYear ? texts.wholeDate : texts.onlyYear }}
+          </button>
+        </div>
+      </div>
+    </component>
+
+    <FormSection
+      :title="texts.parts.cover"
+      v-bind="cardOf(() => (values.coverPhoto ? texts.says.photo : texts.says.drawn))"
+    >
       <div class="look">
         <div inert aria-hidden="true"><BookCover :book="preview" /></div>
         <div class="choose" :class="mark('coverPhoto')">
@@ -487,7 +528,7 @@ const look = computed(() => coverLook(preview.value))
       />
     </FormSection>
 
-    <FormSection :title="texts.parts.about" folded>
+    <FormSection :title="texts.parts.about" v-bind="cardOf(aboutSays)">
       <div class="two">
         <div class="suggest" v-on="countries.events">
           <TextField
@@ -529,7 +570,7 @@ const look = computed(() => coverLook(preview.value))
       </div>
     </FormSection>
 
-    <FormSection :title="texts.parts.words" folded>
+    <FormSection :title="texts.parts.words" v-bind="cardOf(() => values.summary || texts.says.notWritten)">
       <TextField
         v-model="values.summary"
         name="summary"
@@ -543,7 +584,7 @@ const look = computed(() => coverLook(preview.value))
       />
     </FormSection>
 
-    <FormSection :title="texts.parts.review" folded>
+    <FormSection :title="texts.parts.review" v-bind="cardOf(reviewSays)">
       <!-- A book she only wishes for cannot be rated. What one from before has stays in sight. -->
       <div v-if="values.status !== 'want' || values.isFavorite || values.rating" :class="mark('rating')">
         <RatingRow
@@ -672,6 +713,11 @@ const look = computed(() => coverLook(preview.value))
   gap: var(--space-14);
 }
 
+/* Two dates share a telephone's width, also inside a card, and the whole year must be seen. */
+.dates :deep(input[type='date']) {
+  padding-inline: var(--space-6);
+}
+
 .year {
   margin: var(--space-4) 0 0;
   color: var(--muted);
@@ -745,6 +791,18 @@ const look = computed(() => coverLook(preview.value))
   border-color: var(--accent);
 }
 
+.which h3 {
+  margin: 0;
+  font: 600 22px var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.which p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.core,
 .first {
   display: grid;
   gap: var(--space-14);

@@ -56,7 +56,7 @@ export const bookForm = {
   motifs,
   automatic: 'Automatisk',
   status: 'Hvor er du med bogen?',
-  parts: { cover: 'Forside', about: 'Mere om bogen', words: 'Resume', review: 'Din anmeldelse' },
+  parts: { core: 'Om bogen', cover: 'Forside', about: 'Mere om bogen', words: 'Resume', review: 'Din anmeldelse' },
   format: { label: 'Hvordan læser du den?', paper: 'Papir', ebook: 'E-bog' },
   source: { label: 'Hvor har du den fra?', own: 'Egen reol', borrowed: 'Lånt' },
   askMore: {
@@ -72,6 +72,16 @@ export const bookForm = {
   bookClub: 'Vi læser den i bogklubben',
   pages: 'Antal sider',
   currentPage: 'Jeg er på side',
+  pageBack: 'En side mindre',
+  pageForward: 'En side mere',
+  /** What a folded part says under its name. */
+  says: {
+    nothing: 'Ikke udfyldt',
+    notWritten: 'Ikke skrevet',
+    photo: 'Eget foto',
+    drawn: 'Farve og motiv',
+    page: (page: string, pages: string) => `side ${page} af ${pages}`,
+  },
   genre: 'Genre',
   chooseGenre: 'Vælg genre',
   started: 'Startet',

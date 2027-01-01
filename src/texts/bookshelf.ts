@@ -86,6 +86,7 @@ export const bookshelf = {
     started: (date: string) => `Startet ${date}`,
     page: (page: number, pages: number) => `Side ${page.toLocaleString('da-DK')} af ${pages.toLocaleString('da-DK')}`,
     percent: (percent: number) => `${percent} %`,
+    share: (percent: number, pages: number) => `${percent} % af ${pages.toLocaleString('da-DK')} sider`,
     progress: (percent: number) => `Læst ${percent} procent`,
   },
   ribbon: { reading: 'Læser nu', club: 'Bogklub', both: 'Klubben læser' },

@@ -53,6 +53,8 @@ export const bookDialog = (page: Page, title: string = bookForm.edit) => page.ge
 export async function openForm(page: Page, title: string) {
   await coverOf(page, title).click()
   await page.getByRole('button', { name: bookshelf.view.everything }).click()
+  // The fields that put it on the shelf wait folded, as the rest does.
+  await bookDialog(page).getByText(bookForm.parts.core, { exact: true }).click()
 }
 
 /** Saves the open form, with the button at the top. */

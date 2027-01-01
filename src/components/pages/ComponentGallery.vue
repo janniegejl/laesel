@@ -20,6 +20,7 @@ import SleepingDonkey from '../molecules/SleepingDonkey.vue'
 import AskDetails from '../molecules/AskDetails.vue'
 import FormSection from '../molecules/FormSection.vue'
 import IconChoice from '../molecules/IconChoice.vue'
+import PageStepper from '../molecules/PageStepper.vue'
 import RatingRow from '../molecules/RatingRow.vue'
 import ToggleSwitch from '../atoms/ToggleSwitch.vue'
 import PhotoPicker from '../molecules/PhotoPicker.vue'
@@ -80,6 +81,7 @@ const favorite = ref(true)
 const photo = ref('')
 const isAskingDetails = ref(false)
 const format = ref('paper')
+const page = ref('112')
 const formats = [
   { value: 'paper', label: bookForm.format.paper, icon: 'paper' },
   { value: 'ebook', label: bookForm.format.ebook, icon: 'ebook' },
@@ -639,6 +641,11 @@ const playSample = (event: MouseEvent, name: keyof typeof MOTIONS) =>
           <h3>{{ texts.formSection.name }}</h3>
           <p>{{ texts.formSection.about }}</p>
           <FormSection :title="bookForm.parts.words" folded>{{ texts.formSection.about }}</FormSection>
+        </section>
+        <section>
+          <h3>{{ texts.pageStepper.name }}</h3>
+          <p>{{ texts.pageStepper.about }}</p>
+          <PageStepper v-model="page" :pages="285" :percent="39" />
         </section>
         <section>
           <h3>{{ texts.iconChoice.name }}</h3>
