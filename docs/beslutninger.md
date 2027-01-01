@@ -63,7 +63,7 @@ De valg, der er svære at se i koden, med grunden og det, der kunne ændre dem. 
 - **Reglerne må højst bruge 1.000 udtryk,** og en bog med alle felter bruger cirka 730. Et nyt felt på en bog skal måles.
 - **Kun ændrede felter sendes,** når en bog gemmes. Formularen er et øjebliksbillede fra den blev åbnet. Ellers kunne en rettet titel slette noget, en anden enhed eller en kopi havde lagt til.
 - **En kopi læses ind i bidder** på højst 200 dokumenter og cirka 8 MB. Afvises en bid, deles den, til det enkelte dokument er fundet. Det vides først efter prøven i QA, om det er nødvendigt.
-- **Et eget foto af forsiden ligger i selve bogen** (Jannie og Lars, 1. januar 2027), som et lille JPEG på højst 60.000 tegn. Fravalgt: Firebase Storage, som kræver betalingsplanen og egne regler. Bogen og billedet slettes og kopieres derfor sammen. Tages op igen, hvis reolen bliver langsom at hente.
+- **Et eget foto af forsiden ligger i selve bogen** (Jannie og Lars, 1. januar 2027), som et lille JPEG på højst 40.000 tegn, så en ældre version kan have det i `legacy` (50.000) efter en tilbagerulning. Billederne hentes med bøgerne ved hver indlæsning og koster datatrafik. Fravalgt: Firebase Storage, som kræver betalingsplanen og egne regler. Bogen og billedet slettes og kopieres derfor sammen. Tages op igen, hvis reolen bliver langsom at hente.
 - **Gamle kopier læses som tekst.** `DOMParser` er forbudt, så fremmed HTML aldrig bliver til en side.
 - **Der ligger ingen kopi af databasen på enheden.** Den ville blive liggende efter log ud på en delt computer. Til gengæld hentes reolen igen efter en genindlæsning, og det tæller som læsninger.
 
