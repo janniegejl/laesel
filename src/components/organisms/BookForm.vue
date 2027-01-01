@@ -266,7 +266,6 @@ const preview = computed(() => ({
   author: values.value.author.trim(),
   color: values.value.color,
   coverPhoto: values.value.coverPhoto,
-  showDrawnCover: props.book?.showDrawnCover ?? false,
   motif: values.value.motif,
   rating: values.value.rating,
   isAudiobook: values.value.isAudiobook,

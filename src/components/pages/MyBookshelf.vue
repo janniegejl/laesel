@@ -424,6 +424,7 @@ async function toggleFavorite(id: string) {
       :title="texts.view.title(viewedBook.title)"
       is-title-hidden
       is-wide
+      closes-beside
       @close="bookView.close"
     >
       <template #actions>
@@ -455,7 +456,12 @@ async function toggleFavorite(id: string) {
         @cancel="isAskingToDelete = false"
       />
     </AppDialog>
-    <AppDialog v-if="reading && readingBook" :title="texts.icons[reading.kind]" @close="reading = undefined">
+    <AppDialog
+      v-if="reading && readingBook"
+      :title="texts.icons[reading.kind]"
+      closes-beside
+      @close="reading = undefined"
+    >
       <h3>{{ readingBook.title }}</h3>
       <p class="written">{{ readingBook[reading.kind] }}</p>
       <CompanionList

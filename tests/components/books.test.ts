@@ -2,6 +2,8 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import BookCover from '../../src/components/molecules/BookCover.vue'
 import ConfirmDialog from '../../src/components/molecules/ConfirmDialog.vue'
+import MiniCover from '../../src/components/molecules/MiniCover.vue'
+import AppDialog from '../../src/components/organisms/AppDialog.vue'
 import YearPicker from '../../src/components/molecules/YearPicker.vue'
 import BookShelf from '../../src/components/organisms/BookShelf.vue'
 import CurrentlyReading from '../../src/components/organisms/CurrentlyReading.vue'
@@ -98,6 +100,32 @@ describe('the shelf at the top', () => {
     expect(nameOf({ rereadNumber: 1 })).toContain(texts.book.reread)
     const plain = nameOf({})
     for (const mark of [texts.book.favorite, texts.book.reread]) expect(plain).not.toContain(mark)
+  })
+})
+
+describe('her own picture of a cover', () => {
+  const book: Book = { ...garden, coverPhoto: 'data:image/jpeg;base64,AAAA', showDrawnCover: true }
+
+  it.each([BookCover, MiniCover])('is shown wherever the front of the book is', (cover) => {
+    expect(mount(cover, { props: { book } }).find('img').attributes('src')).toBe(book.coverPhoto)
+  })
+})
+
+describe('a dialog', () => {
+  const beside = async (closesBeside: boolean) => {
+    const closed = vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(() => {})
+    const dialog = mount(AppDialog, { props: { title: 'Bog', closesBeside } })
+    // The test page has no sizes, so every other point is beside the dialog.
+    await dialog.find('dialog').trigger('pointerdown', { clientX: 5, clientY: 5 })
+    await dialog.find('dialog').trigger('click', { clientX: 5, clientY: 5 })
+    const times = closed.mock.calls.length
+    closed.mockRestore()
+    return times
+  }
+
+  it('is closed by a press beside it only where nothing she has written can be lost', async () => {
+    expect(await beside(true)).toBe(1)
+    expect(await beside(false)).toBe(0)
   })
 })
 
