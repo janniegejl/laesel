@@ -42,7 +42,7 @@ export const bookForm = {
   author: 'Forfatter',
   country: 'Land',
   authorGender: 'Køn',
-  authorGenders: { '': 'Ikke valgt', woman: 'Kvinde', man: 'Mand', both: 'Begge' },
+  authorGenders: { '': 'Ikke valgt', woman: 'Kvinde', man: 'Mand', both: 'Begge', other: 'Andet' },
   color: 'Farve på bogen',
   photo: {
     take: 'Brug et billede af forsiden',

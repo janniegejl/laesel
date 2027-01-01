@@ -11,6 +11,12 @@ const id = useId()
 const dialog = useTemplateRef('dialog')
 let isTakenAway = false
 onMounted(() => dialog.value?.showModal())
+/** A press on the dimmed page: neither answer, as with Escape. */
+function closeBeside({ target, clientX: x, clientY: y }: MouseEvent) {
+  const box = dialog.value?.getBoundingClientRect()
+  if (target !== dialog.value || !box) return
+  if (x < box.left || x > box.right || y < box.top || y > box.bottom) dialog.value?.close()
+}
 onBeforeUnmount(() => {
   isTakenAway = true
   dialog.value?.close()
@@ -24,6 +30,7 @@ onBeforeUnmount(() => {
     :aria-labelledby="`${id}-title`"
     :aria-describedby="`${id}-text`"
     @close.stop="!isTakenAway && emit('close')"
+    @click="closeBeside"
   >
     <h2 :id="`${id}-title`">{{ texts.askMore.title }}</h2>
     <p :id="`${id}-text`">{{ texts.askMore.text }}</p>

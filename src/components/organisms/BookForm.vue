@@ -668,7 +668,8 @@ const reviewSays = () => {
 </template>
 
 <style scoped>
-.chosen {
+/* Only the list of companions: the chosen place has the class "chosen" too, and must keep its size. */
+ul.chosen {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);

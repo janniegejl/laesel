@@ -35,7 +35,7 @@ defineProps<{
   padding: var(--space-8) var(--space-12);
   border-top: 0;
   border-radius: var(--radius-card);
-  background: var(--card);
+  background: var(--card-raised);
 }
 
 .card[open] {

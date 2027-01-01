@@ -54,7 +54,8 @@ label {
 
 select {
   width: 100%;
-  min-height: 44px;
+  /* As tall as a text field beside it. The browser draws a list a little lower than a field. */
+  min-height: 48px;
   padding: var(--space-10) var(--space-12);
   border: 1.5px solid var(--line);
   border-radius: var(--radius-field);

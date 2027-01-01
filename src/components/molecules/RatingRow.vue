@@ -3,7 +3,12 @@
 import AppIcon from '../atoms/AppIcon.vue'
 import StarRating from '../atoms/StarRating.vue'
 
-defineProps<{ label: string; favoriteLabel: string }>()
+defineProps<{
+  label: string
+  favoriteLabel: string
+  /** The place says what the stars are, so the name is only read aloud. */
+  isLabelHidden?: boolean
+}>()
 /** 1 to 5 stars, or 0 for no rating. */
 const stars = defineModel<number>('stars', { required: true })
 const favorite = defineModel<boolean>('favorite', { required: true })
@@ -11,7 +16,7 @@ const favorite = defineModel<boolean>('favorite', { required: true })
 
 <template>
   <div class="rating-row">
-    <StarRating v-model="stars" :label="label" />
+    <StarRating v-model="stars" :label="label" :class="{ unnamed: isLabelHidden }" />
     <label class="heart">
       <input v-model="favorite" type="checkbox" />
       <AppIcon name="heart" :size="26" :filled="favorite" />
@@ -60,6 +65,7 @@ input {
 }
 
 /* Read aloud, and not seen. */
+.unnamed :deep(legend),
 span {
   position: absolute;
   width: 1px;

@@ -52,7 +52,7 @@ service cloud.firestore {
     }
 
     function hasBookChoices(book) {
-      return book.get('authorGender', '').matches('woman|man|both|')
+      return book.get('authorGender', '').matches('woman|man|both|other|')
         && book.get('genre', '').matches('novel|shortStoryCollection|shortStory|graphicNovel|nonfiction|essays|memoir|drama|childrensBook|other|')
         && (book.get('genre', '') == 'other'
           ? isText(book.customGenre, 500) && book.customGenre != ''

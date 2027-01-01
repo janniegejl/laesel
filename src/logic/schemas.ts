@@ -41,7 +41,7 @@ const bookFields = z.strictObject({
   title: textUpTo(LIMITS.title).min(1),
   status: z.enum(['want', 'reading', 'read']),
   author: optional(shortText),
-  authorGender: optional(z.enum(['woman', 'man', 'both', ''])),
+  authorGender: optional(z.enum(['woman', 'man', 'both', 'other', ''])),
   country: optional(shortText),
   genre: optional(
     z.enum([

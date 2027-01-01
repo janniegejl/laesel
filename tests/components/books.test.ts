@@ -112,20 +112,14 @@ describe('her own picture of a cover', () => {
 })
 
 describe('a dialog', () => {
-  const beside = async (closesBeside: boolean) => {
+  it('is closed by a press beside it, as by the back button', async () => {
     const closed = vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(() => {})
-    const dialog = mount(AppDialog, { props: { title: 'Bog', closesBeside } })
+    const dialog = mount(AppDialog, { props: { title: 'Bog' } })
     // The test page has no sizes, so every other point is beside the dialog.
     await dialog.find('dialog').trigger('pointerdown', { clientX: 5, clientY: 5 })
     await dialog.find('dialog').trigger('click', { clientX: 5, clientY: 5 })
-    const times = closed.mock.calls.length
+    expect(closed).toHaveBeenCalledTimes(1)
     closed.mockRestore()
-    return times
-  }
-
-  it('is closed by a press beside it only where nothing she has written can be lost', async () => {
-    expect(await beside(true)).toBe(1)
-    expect(await beside(false)).toBe(0)
   })
 })
 
