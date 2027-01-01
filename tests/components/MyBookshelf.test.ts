@@ -30,6 +30,7 @@ import {
   openBook,
   placesRead,
   press,
+  pressBeside,
   putToastAt,
   readAloudOn,
   roomBelow,
@@ -356,6 +357,21 @@ describe('a book she is reading', () => {
 })
 
 describe('what she is writing', () => {
+  it('is not closed by a press beside the form, which says so instead', async () => {
+    await write(HAVEN, THOUGHT)
+    await pressBeside(app)
+    expect(review()).toBe(THOUGHT)
+    expect(app.text()).toContain(common.unsaved)
+    await press(app, common.back)
+    expect(isFormOpen()).toBe(false)
+  })
+
+  it('is not there in a form she has only looked at, which a press beside closes', async () => {
+    await openBook(app, HAVEN)
+    await pressBeside(app)
+    expect(isFormOpen()).toBe(false)
+  })
+
   it('is offered back when the browser goes back, which closes the form and stays on the page', async () => {
     await write(HAVEN, THOUGHT)
     await router.replace('/')

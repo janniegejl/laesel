@@ -81,6 +81,7 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 ## Dialoger, beskeder og sletning
 
 - **En dialog** er højst 560 px bred. Toppen bliver stående med tilbagepil, overskrift og Gem.
+- **Et tryk uden for en dialog** lukker den. Er der skrevet noget, som ville gå tabt, bliver den åben og ryster. Tilbagepilen lukker altid.
 - **Sletning går altid sådan:** skraldespand, en lille boks med én varm linje og "Behold" eller "Ja, slet", og bagefter en besked med "Fortryd". Markøren står på "Behold".
 - **Beskeder** er én sætning om, hvad der skete. De bliver 6 sekunder, og 15 når noget kan fortrydes efter sletning.
 - **En tom side** har en overskrift, en eller to sætninger og højst én orange knap. En søgning uden fund har én linje.
@@ -122,6 +123,7 @@ Tiderne står i `src/design/tokens.css`, og det, koden sætter i gang, i `src/de
 | Man peger på en farve eller et motiv | Den løfter sig 2 px | 0,15 s |
 | Man trykker på noget | Det giver sig lidt (0,97) | 0,15 s |
 | En dialog eller en besked kommer | Den kommer op nedefra | 0,18 s |
+| Man trykker uden for en dialog med noget, der ikke er gemt | Den ryster kort, får orange kant og siger det | 0,4 s |
 
 - **Store bevægelser** kun, hvor en bog ville bevæge sig.
 - **Intet må vente på en bevægelse.** Et klik, et rul eller en tast afbryder den.

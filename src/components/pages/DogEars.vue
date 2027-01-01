@@ -352,7 +352,12 @@ async function toggleFavorite(dogEar: DogEar) {
       </template>
     </div>
 
-    <AppDialog v-if="open" :title="open.saved ? texts.form.edit : texts.form.add" @close="close">
+    <AppDialog
+      v-if="open"
+      :title="open.saved ? texts.form.edit : texts.form.add"
+      :is-unsaved="() => !isSaved && isDirty()"
+      @close="close"
+    >
       <DogEarForm
         v-model="draft"
         :books="choices"

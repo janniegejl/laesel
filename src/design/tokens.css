@@ -139,6 +139,7 @@
   --motion-quick: 0.15s;
   --motion-lift: 0.18s;
   --motion-slide: 0.32s;
+  --motion-shake: 0.4s;
   --motion-turn: 0.85s;
 
   --radius-card: 14px;

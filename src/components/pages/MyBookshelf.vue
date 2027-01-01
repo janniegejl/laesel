@@ -415,6 +415,7 @@ async function toggleFavorite(id: string) {
       v-if="openForm"
       :key="openForm.key"
       :title="openForm.bookId === undefined ? formTexts.add : formTexts.edit"
+      :is-unsaved="() => form?.readDraft().isDirty ?? false"
       @close="form?.cancel()"
     >
       <template #actions>

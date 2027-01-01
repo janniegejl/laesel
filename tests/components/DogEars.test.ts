@@ -7,7 +7,7 @@ import { common } from '../../src/texts/common'
 import { dogEars as texts } from '../../src/texts/dogEars'
 import { anna, user } from './fakeAuth'
 import { calls, ears, refusedEars, startWith } from './fakeLibrary'
-import { errorsOn, fill, has, press, settle, submit, valueOf } from './user'
+import { errorsOn, fill, has, press, pressBeside, settle, submit, valueOf } from './user'
 
 vi.mock('../../src/data/auth', () => import('./fakeAuth'))
 vi.mock('../../src/data/library', () => import('./fakeLibrary'))
@@ -140,6 +140,17 @@ describe('text that is not saved', () => {
     await press(app, texts.edit('Haven'))
 
     expect(valueOf(app, texts.form.text.quote)).toBe('Vandet løb.')
+  })
+
+  it('is not closed by a press beside the dog-ear', async () => {
+    ears.value = [quote]
+    await settle()
+    await press(app, texts.edit('Haven'))
+    await fill(app, texts.form.text.quote, 'Vandet løb.')
+    await pressBeside(app)
+
+    expect(valueOf(app, texts.form.text.quote)).toBe('Vandet løb.')
+    expect(app.text()).toContain(common.unsaved)
   })
 
   it('is still there when she has been on another page', async () => {
