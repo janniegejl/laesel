@@ -96,7 +96,7 @@ Farver hentes altid fra `src/design/tokens.css`. En fast farvekode andre steder 
 - **Æselører** har ingen synlig overskrift, for fanerne siger, hvor man er. Søgefeltet står ved siden af den første overskrift, og på en telefon over den. Det store citat ligger på `--surface-pink` med en blommefarvet bland-knap, og omslagene i striben er dæmpede, til de vælges.
 - **Tal i Bogholderi** står i én kolonne på en smal telefon, og et langt tal bliver mindre i stedet for at knække.
 - **Tilbagepilen** ved overskriften vises kun, når man kom fra et andet sted i appen, og fører tilbage til samme plads.
-- **Reolen:** rygge følger bogens mål, ellers sidetallet. Noveller og grafiske romaner er tynde hæfter. Den nyeste står til venstre.
+- **Reolen:** titlen på en ryg læses oppefra og ned. Rygge følger bogens mål, ellers sidetallet. Noveller og grafiske romaner er tynde hæfter. Den nyeste står til venstre.
 - **Under en bog** står titel, forfatter og dato og ikke land, genre eller sidetal.
 
 ## Bevægelse
