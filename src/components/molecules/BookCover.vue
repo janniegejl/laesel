@@ -29,7 +29,7 @@ const colors = computed(() => ({
 }))
 
 /** Her own picture has the title on it, so nothing is drawn or written over it. */
-const photo = computed(() => (props.book.showDrawnCover ? '' : (props.book.coverPhoto ?? '')))
+const photo = computed(() => props.book.coverPhoto ?? '')
 
 const stars = computed(() => props.book.rating ?? 0)
 const readAloud = computed(() => {

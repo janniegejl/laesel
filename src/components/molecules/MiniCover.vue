@@ -15,8 +15,12 @@ const look = computed(() => coverLook(props.book))
     aria-hidden="true"
     :style="{ '--cover-background': look.background, '--cover-text': look.text }"
   >
-    <CoverMotif class="motif" :name="look.motif" :color="look.motifColor" />
-    <span class="title">{{ book.title }}</span>
+    <!-- Her own picture has the title on it. -->
+    <img v-if="book.coverPhoto" :src="book.coverPhoto" alt="" class="photo" />
+    <template v-else>
+      <CoverMotif class="motif" :name="look.motif" :color="look.motifColor" />
+      <span class="title">{{ book.title }}</span>
+    </template>
   </span>
 </template>
 
@@ -35,6 +39,13 @@ const look = computed(() => coverLook(props.book))
 .motif {
   position: absolute;
   inset: 0;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .title {

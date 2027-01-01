@@ -28,6 +28,21 @@ it('opens a question when the book is pressed, counts it and can start again', a
   expect(page.text()).toContain(texts.start)
 })
 
+it('fills the whole screen when she asks for it, and leaves it again', async () => {
+  const enter = vi.fn(() => Promise.resolve())
+  const leave = vi.fn(() => Promise.resolve())
+  const page = show()
+  Object.assign(page.element, { requestFullscreen: enter })
+  await press(page, texts.fullScreen)
+  expect(enter).toHaveBeenCalledOnce()
+
+  Object.assign(document, { exitFullscreen: leave })
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: page.element })
+  await press(page, texts.leaveFullScreen)
+  expect(leave).toHaveBeenCalledOnce()
+  Reflect.deleteProperty(document, 'fullscreenElement')
+})
+
 it('still has the question of the evening when she comes back', async () => {
   await press(show(), texts.next)
   expect(show().text()).toContain(texts.used(1, TOTAL))

@@ -86,15 +86,39 @@ const goBack = () => turn(back, true, 4)
 const startAgain = () => turn(restart, true)
 
 const isFull = ref(false)
-function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') isFull.value = false
+const box = useTemplateRef('box')
+/**
+ * The whole screen, where the browser can give it. An iPhone cannot, and there the book covers the page instead.
+ * A browser that says no does the same.
+ */
+function enterFull() {
+  isFull.value = true
+  box.value?.requestFullscreen?.().catch(() => {})
 }
-onMounted(() => document.addEventListener('keydown', onKey))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+function leaveFull() {
+  isFull.value = false
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+}
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') leaveFull()
+}
+/** She can also leave it the browser's own way. */
+function onScreenChange() {
+  if (!document.fullscreenElement) isFull.value = false
+}
+onMounted(() => {
+  document.addEventListener('keydown', onKey)
+  document.addEventListener('fullscreenchange', onScreenChange)
+})
+onBeforeUnmount(() => {
+  leaveFull()
+  document.removeEventListener('keydown', onKey)
+  document.removeEventListener('fullscreenchange', onScreenChange)
+})
 </script>
 
 <template>
-  <div class="prompts" :class="{ full: isFull }">
+  <div ref="box" class="prompts" :class="{ full: isFull }">
     <div class="top">
       <p class="name" aria-hidden="true">{{ texts.title }}</p>
       <p class="count" role="status">{{ status }}</p>
@@ -110,7 +134,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
         <template v-if="isSoundOn" #icon><AppIcon name="check" /></template>
       </AppChip>
       <RoundButton :label="texts.restart" @click="startAgain"><AppIcon name="restart" /></RoundButton>
-      <RoundButton :label="isFull ? texts.leaveFullScreen : texts.fullScreen" @click="isFull = !isFull">
+      <RoundButton
+        :label="isFull ? texts.leaveFullScreen : texts.fullScreen"
+        @click="isFull ? leaveFull() : enterFull()"
+      >
         <AppIcon :name="isFull ? 'leaveFullScreen' : 'fullScreen'" />
       </RoundButton>
     </div>

@@ -7,14 +7,16 @@ import RoundButton from '../atoms/RoundButton.vue'
 import AppToast from '../molecules/AppToast.vue'
 
 // Open as long as it is on the page, so show it with v-if and take it away on `close`.
-defineProps<{
+const props = defineProps<{
   title: string
   /** The content shows the title itself. It is still read aloud. */
   isTitleHidden?: boolean
   /** Room for two things side by side. */
   isWide?: boolean
+  /** A press beside the dialog closes it. Only where there is nothing she can write, which would be lost. */
+  closesBeside?: boolean
 }>()
-/** By the back button or Escape. A click beside the dialog does nothing, so it cannot lose what is written. */
+/** By the back button or Escape, and with `closesBeside` also by a press beside the dialog. */
 const emit = defineEmits<{ close: [] }>()
 
 const id = useId()
@@ -34,6 +36,19 @@ const shownToast = computed(() => ({
 let isTakenAway = false
 
 const close = () => dialog.value?.close()
+/** On the dimmed page: the dialog itself is then what is pressed, at a point outside its box. */
+function isBeside({ target, clientX: x, clientY: y }: MouseEvent) {
+  const box = dialog.value?.getBoundingClientRect()
+  return target === dialog.value && !!box && (x < box.left || x > box.right || y < box.top || y > box.bottom)
+}
+/** A press that began inside, such as marking some text, does not close it. */
+let beganBeside = false
+function onPress(event: PointerEvent) {
+  beganBeside = isBeside(event)
+}
+function onClick(event: MouseEvent) {
+  if (props.closesBeside && beganBeside && isBeside(event)) close()
+}
 /** The browser may close it without asking first, for example when Escape is pressed twice. */
 function tell() {
   if (!isTakenAway) emit('close')
@@ -52,7 +67,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" class="app-dialog" :class="{ wide: isWide }" :aria-labelledby="id" @close="tell">
+  <dialog
+    ref="dialog"
+    class="app-dialog"
+    :class="{ wide: isWide }"
+    :aria-labelledby="id"
+    @close="tell"
+    @pointerdown="onPress"
+    @click="onClick"
+  >
     <div class="top">
       <RoundButton class="leave" :label="common.back" @click="close"><AppIcon name="back" /></RoundButton>
       <h2 :id="id" :class="{ 'out-of-sight': isTitleHidden }">{{ title }}</h2>
