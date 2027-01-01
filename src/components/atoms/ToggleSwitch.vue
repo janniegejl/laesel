@@ -35,28 +35,32 @@ input {
   height: 26px;
   margin: 0;
   appearance: none;
+  /* As a field to write in, until it is on. */
+  border: 1.5px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--line);
+  background: var(--card);
   cursor: pointer;
 }
 
 input::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 1.5px;
+  left: 1.5px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--muted);
 }
 
 input:checked {
+  border-color: var(--accent);
   background: var(--accent);
 }
 
 input:checked::after {
-  left: 21px;
+  left: 19.5px;
+  background: var(--on-accent);
 }
 
 input:focus-visible {

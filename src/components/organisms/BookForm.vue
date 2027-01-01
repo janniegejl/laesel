@@ -223,7 +223,9 @@ onMounted(async () => {
   // After the dialog around has put the keyboard in the first field.
   await nextTick()
   // She came to finish, and the dates are in the first part.
-  if (props.startsFinished) form.value?.querySelector('details')?.setAttribute('open', '')
+  if (props.startsFinished) form.value?.querySelector('details.core')?.setAttribute('open', '')
+  // The dialog looks for its first field, which now lies folded away in the cover's card.
+  if (!stored.value) inputOf('title')?.focus()
   if (props.startsAtSummary) {
     const summary = inputOf('summary')
     summary?.closest('details')?.setAttribute('open', '')
@@ -351,11 +353,13 @@ const preview = computed(() => ({
 }))
 const look = computed(() => coverLook(preview.value))
 
-/** A book that is on the shelf is shown in cards, all folded. A new one keeps the first fields open. */
-const cardOf = (says: () => string) =>
-  stored.value
-    ? { folded: true, card: true, says: says(), ...(wanted.value.size === 0 && { group: 'book-part' }) }
-    : { folded: true }
+/** Each part is a card, which says what is in it. One is open at a time, unless she is shown what is missing. */
+const cardOf = (says: () => string) => ({
+  folded: true,
+  card: true,
+  says: says(),
+  ...(wanted.value.size === 0 && { group: 'book-part' }),
+})
 const joined = (parts: readonly string[]) => parts.filter(Boolean).join(' · ')
 const coreSays = () => {
   const { status, pages, currentPage, finished } = values.value
@@ -386,10 +390,27 @@ const reviewSays = () => {
       <p v-if="stored.author">{{ stored.author }}</p>
     </header>
     <p v-if="wanted.size > 0" class="notice" role="status">{{ texts.wanted }}</p>
-    <component
-      :is="stored ? FormSection : 'div'"
-      v-bind="stored ? { title: texts.parts.core, ...cardOf(coreSays) } : { class: 'core' }"
+    <FormSection
+      :title="texts.parts.cover"
+      v-bind="cardOf(() => (values.coverPhoto ? texts.says.photo : texts.says.drawn))"
     >
+      <div class="look">
+        <div inert aria-hidden="true"><BookCover :book="preview" /></div>
+        <div class="choose" :class="mark('coverPhoto')">
+          <PhotoPicker v-model="values.coverPhoto" @color="values.color = $event" />
+          <ColorPicker v-model="values.color" :label="texts.color" />
+        </div>
+      </div>
+      <MotifPicker
+        v-model="values.motif"
+        :label="texts.motif"
+        :background="look.background"
+        :motif-color="look.motifColor"
+      />
+    </FormSection>
+
+    <!-- A new book has this one open: what is needed to put it on the shelf is in it. -->
+    <FormSection class="core" :title="texts.parts.core" :open="stored ? undefined : true" v-bind="cardOf(coreSays)">
       <TextField
         v-model="values.title"
         name="title"
@@ -507,25 +528,6 @@ const reviewSays = () => {
           </button>
         </div>
       </div>
-    </component>
-
-    <FormSection
-      :title="texts.parts.cover"
-      v-bind="cardOf(() => (values.coverPhoto ? texts.says.photo : texts.says.drawn))"
-    >
-      <div class="look">
-        <div inert aria-hidden="true"><BookCover :book="preview" /></div>
-        <div class="choose" :class="mark('coverPhoto')">
-          <PhotoPicker v-model="values.coverPhoto" @color="values.color = $event" />
-          <ColorPicker v-model="values.color" :label="texts.color" />
-        </div>
-      </div>
-      <MotifPicker
-        v-model="values.motif"
-        :label="texts.motif"
-        :background="look.background"
-        :motif-color="look.motifColor"
-      />
     </FormSection>
 
     <FormSection :title="texts.parts.about" v-bind="cardOf(aboutSays)">
@@ -803,7 +805,6 @@ ul.chosen {
   color: var(--muted);
 }
 
-.core,
 .first {
   display: grid;
   gap: var(--space-14);
