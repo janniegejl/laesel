@@ -143,8 +143,9 @@ const formats = [
 const source = computed({
   get: () => {
     const { isOwnBook, isLibraryBook, isBorrowed } = values.value
-    if (isOwnBook) return 'own'
+    // First the one that an older version of the app can write, so the newest answer wins after a rollback.
     if (isLibraryBook) return 'library'
+    if (isOwnBook) return 'own'
     return isBorrowed ? 'borrowed' : ''
   },
   set: (one) => {
@@ -176,16 +177,19 @@ async function fillMore() {
   await nextTick()
   form.value?.querySelector('.wanted')?.scrollIntoView({ block: 'center' })
 }
+/** She will not fill in more, but what is there is still looked at. */
 function skipMore() {
   isAskingMore.value = false
-  save()
+  void trySave(false)
 }
 
-async function submit() {
+const submit = () => trySave(true)
+async function trySave(mayAsk: boolean) {
   lookAtDates()
   const wrong = Object.keys(problems.value) as FormField[]
   if (wrong.length === 0) {
-    if (isNewlyRead() && wanted.value.size === 0 && missingDetails(values.value).length > 0) isAskingMore.value = true
+    if (mayAsk && isNewlyRead() && wanted.value.size === 0 && missingDetails(values.value).length > 0)
+      isAskingMore.value = true
     else save()
     return
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { BookIcon } from '../../logic/bookIcons'
 import { changesToSave, findProblems, newDraft } from '../../logic/bookForm'
 import { readingLines } from '../../logic/bookView'
@@ -42,6 +42,11 @@ const percent = computed(() => progressPercent(props.book))
 /** As written in the form, so the same numbers are wrong in both places. */
 const page = ref(String(props.book.currentPage ?? ''))
 const pageError = ref('')
+// The page can be written on another device too, and a step must count from the newest.
+watch(
+  () => props.book.currentPage,
+  (now) => (page.value = String(now ?? '')),
+)
 function write(field: 'currentPage' | 'rating', value: string | number) {
   const draft = newDraft(props.book, '')
   const written = { ...draft, values: { ...draft.values, [field]: value } }

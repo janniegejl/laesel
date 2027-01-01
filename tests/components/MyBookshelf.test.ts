@@ -312,6 +312,49 @@ describe('what she has searched for and chosen', () => {
   })
 })
 
+describe('a book she is reading', () => {
+  const both = [
+    { ...garden, status: 'reading' as const, pages: 300, currentPage: 10 },
+    { ...fyret, status: 'reading' as const },
+  ]
+  const isChosenStatus = (status: 'reading' | 'read') =>
+    (get(app, 'choice', texts.status[status]).element as HTMLInputElement).checked
+  beforeEach(async () => {
+    stored.value = both
+    await settle()
+  })
+  const view = async () => {
+    await coverOf(app, HAVEN).trigger('click')
+    await settle()
+  }
+
+  it('is not marked as read because another one was finished before', async () => {
+    await view()
+    await press(app, texts.view.finish)
+    await press(app, bookForm.askMore.yes)
+    await leaveForm()
+    const { values, ...draft } = newDraft(both[1], '2026-12-30')
+    useKeptDrafts().keep({ uid: 'anna', bookId: 'b', newId: undefined, draft: { ...draft, values } })
+    await settle()
+    expect(isChosenStatus('reading')).toBe(true)
+  })
+
+  it('is shown when she is about to add it once more', async () => {
+    await press(app, texts.add)
+    await fill(app, bookForm.title, HAVEN)
+    await press(app, bookForm.help.show)
+    expect(isFormOpen()).toBe(false)
+    expect(has(app, 'button', texts.view.finish)).toBe(true)
+  })
+
+  it('shows the page that was written on another device', async () => {
+    await view()
+    stored.value = both.map((one) => ({ ...one, currentPage: 150 }))
+    await settle()
+    expect(valueOf(app, bookForm.currentPage)).toBe('150')
+  })
+})
+
 describe('what she is writing', () => {
   it('is offered back when the browser goes back, which closes the form and stays on the page', async () => {
     await write(HAVEN, THOUGHT)

@@ -218,6 +218,9 @@ watch(
   (kept) => {
     if (!kept) return
     drop(kept)
+    // How the form before was opened says nothing about this one: it must not make this book read.
+    isFinishing.value = false
+    isAtSummary.value = false
     open(kept)
   },
   // After the form is drawn: with two that wait, the first must be open before it can be left for the second.
@@ -259,7 +262,8 @@ async function readOpenedAgain(book = openedBook.value) {
 async function goOnWith(id: string, how: 'readAgain' | 'show' | 'begin') {
   const book = findBook(id)
   if (!book) return
-  if (how === 'show') openBook(id)
+  // The view lies behind the form. Taking the form's mark out of the address leaves the form, as the back button does.
+  if (how === 'show') await router.replace({ query: { ...router.currentRoute.value.query, view: id, form: undefined } })
   else if (how === 'readAgain') await readOpenedAgain(book)
   else {
     close()

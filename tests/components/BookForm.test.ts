@@ -495,6 +495,25 @@ describe('deleting', () => {
   })
 })
 
+describe('a book she is done with', () => {
+  it('is checked also when she will not fill in more', async () => {
+    const book: StoredBook = { ...garden, status: 'reading', started: '2027-03-01', finished: '' }
+    const form = mount(BookForm, {
+      props: { book, today, dogEarCount: 0, startsFinished: true },
+      attachTo: document.body,
+    })
+    await settle()
+    await press(form, texts.askMore.no)
+    expect(form.emitted('save')).toBeUndefined()
+    expect(errorsOn(form)).not.toEqual([])
+  })
+
+  it('shows the library, which an older version can write, over what else it says', () => {
+    const form = open({ ...garden, isOwnBook: true, isLibraryBook: true })
+    expect((get(form, 'choice', texts.library).element as HTMLInputElement).checked).toBe(true)
+  })
+})
+
 describe('AppDialog', () => {
   it('starts in the first field and says when it is closed, but not when the page takes it away', async () => {
     const first = texts.author
