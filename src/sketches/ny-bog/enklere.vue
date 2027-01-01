@@ -292,8 +292,8 @@ legend {
   gap: 12px;
   min-height: 52px;
   border-top: 1px solid var(--line);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .switch span {
