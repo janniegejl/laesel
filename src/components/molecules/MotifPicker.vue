@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { MOTIFS, type MotifName } from '../../design/motifs'
+import { computed } from 'vue'
+import type { MotifName } from '../../design/motifs'
 import { bookForm as texts } from '../../texts/bookForm'
 import CoverMotif from '../atoms/CoverMotif.vue'
 
@@ -12,7 +13,9 @@ defineProps<{
 /** auto when the book gets its motif by itself. */
 const motif = defineModel<MotifName | 'auto'>({ required: true })
 
-const names = Object.keys(MOTIFS) as MotifName[]
+/** Four to choose between. A book that has another from before shows that one too. */
+const FEW: readonly MotifName[] = ['sun', 'waves', 'mountains', 'moon']
+const names = computed(() => (motif.value === 'auto' || FEW.includes(motif.value) ? FEW : [...FEW, motif.value]))
 </script>
 
 <template>

@@ -5,6 +5,7 @@ import {
   draftToKeep,
   findProblems,
   isDraftDirty,
+  missingDetails,
   newDraft,
   switchYear,
   toFormValues,
@@ -240,4 +241,10 @@ it('saves her picture of the cover, and takes it away when she removes it', () =
   const open = newDraft(stored, today)
   const removed = { ...open, values: { ...open.values, coverPhoto: '' } }
   expect(changesToSave(removed, stored)).toStrictEqual({ coverPhoto: undefined })
+})
+
+it('tells what a read book still lacks for its cover and the figures, and never pages for one she listened to', () => {
+  const { values } = newDraft({ id: 'a', title: 'Fyret', status: 'read', rating: 4, genre: 'novel' }, today)
+  expect(missingDetails(values)).toEqual(['coverPhoto', 'summary', 'finished', 'pages', 'country', 'authorGender'])
+  expect(missingDetails({ ...values, isAudiobook: true })).not.toContain('pages')
 })

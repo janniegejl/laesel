@@ -160,6 +160,8 @@ Komponenterne ligger i `src/components/`. Et navn med **(ny)** findes ikke endnu
 | Papirliste | `PaperList` | molecules |
 | Farve- og motivvalg | `ColorPicker`, `MotifPicker` | molecules |
 | Eget foto af forsiden | `PhotoPicker` | molecules |
+| Del af et skema | `FormSection` | molecules |
+| Spørgsmål om mere | `AskDetails` | molecules |
 | Besked | `AppToast` | molecules |
 | Den lille boks ved sletning | `ConfirmDialog` | molecules |
 | TomTilstand | `EmptyState` | molecules |

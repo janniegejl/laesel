@@ -26,7 +26,7 @@ const FIELDS: Readonly<Record<FieldName, string>> = {
   isBookClub: 'Bogklub',
   isLibraryBook: 'Bibliotek',
   summary: 'Resume',
-  review: 'Anmeldelse',
+  review: 'Min anmeldelse',
   blurb: 'Bagsidetekst',
   companionNotes: 'Noter om bogfæller',
   companionIds: 'Bogfæller',

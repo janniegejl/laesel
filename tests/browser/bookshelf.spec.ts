@@ -1,6 +1,7 @@
 import { auth } from '../../src/texts/auth'
 import { bookForm } from '../../src/texts/bookForm'
 import { bookshelf } from '../../src/texts/bookshelf'
+import { common } from '../../src/texts/common'
 import { welcome } from '../../src/texts/welcome'
 import { expect, test } from './fixtures'
 import {
@@ -8,6 +9,7 @@ import {
   bookDialog,
   confirmWith,
   coverOf,
+  openForm,
   expectAccessible,
   expectSignedIn,
   saveBook,
@@ -46,15 +48,17 @@ test('a book can be edited, deleted and brought back', async ({ page }) => {
   await signUpNew(page)
   await addFirstBook(page, IN_MAY)
 
-  await coverOf(page, IN_MAY).click()
+  await openForm(page, IN_MAY)
   await bookDialog(page).getByLabel(bookForm.title).fill(IN_JUNE)
   await bookDialog(page).getByLabel(bookForm.review).fill(REVIEW)
   await expectAccessible(page)
   await saveBook(page)
   await expect(page.getByText(bookForm.messages.updated)).toBeVisible()
+  // The form came from the view of the book, which is still there.
+  await page.getByRole('button', { name: common.back }).click()
   await expect(coverOf(page, IN_MAY)).toBeHidden()
 
-  await coverOf(page, IN_JUNE).click()
+  await openForm(page, IN_JUNE)
   await bookDialog(page).getByRole('button', { name: bookForm.delete.button }).click()
   await confirmWith(page, bookForm.delete.confirm)
   await expect(page.getByText(bookForm.messages.deleted(IN_JUNE, 0))).toBeVisible()
@@ -65,6 +69,6 @@ test('a book can be edited, deleted and brought back', async ({ page }) => {
   await waitUntilSaved(page)
   // What is stored, and not only what the page remembers.
   await page.reload()
-  await coverOf(page, IN_JUNE).click()
+  await openForm(page, IN_JUNE)
   await expect(bookDialog(page).getByLabel(bookForm.review)).toHaveValue(REVIEW)
 })

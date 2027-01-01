@@ -35,6 +35,7 @@ import {
   roomBelow,
   settle,
   submit,
+  tick,
   valueOf,
   namesOf,
 } from './user'
@@ -168,11 +169,18 @@ describe('the view of a read book', () => {
     expect(router.currentRoute.value.query.view).toBe('a')
   })
 
-  it('is passed by for a book she is reading, which opens its form at once', async () => {
-    stored.value = [{ ...garden, status: 'reading' }]
+  it('lets her write the page of a book she is reading, and say that she is done with it', async () => {
+    stored.value = [{ ...garden, status: 'reading', pages: 300 }]
     await settle()
     await view()
-    expect(isFormOpen()).toBe(true)
+    expect(isFormOpen()).toBe(false)
+    await fill(app, bookForm.currentPage, '120')
+    await get(app, 'field', bookForm.currentPage).trigger('change')
+    await settle()
+    expect(calls.updateBook).toHaveBeenLastCalledWith(expect.any(String), { currentPage: 120 })
+    await press(app, texts.view.finish)
+    // The form is open with the question in front of it.
+    expect(has(app, 'button', bookForm.askMore.yes)).toBe(true)
   })
 })
 
@@ -600,6 +608,7 @@ describe('what the server refused after it was called saved', () => {
     expect(review()).toBe(THOUGHT)
     expect(calls.addBook).not.toHaveBeenCalled()
     await press(app, bookForm.save)
+    await press(app, bookForm.askMore.no)
     const added = calls.addBook.mock.calls[0]?.[0]
     expect(added).toMatchObject({ title: HAVEN, author: garden.author, review: THOUGHT })
     expect(added).not.toMatchObject({ id: 'a' })
@@ -645,7 +654,7 @@ describe('a book she finishes', () => {
 
   it('gets a high five, which a key stops', async () => {
     await openBook(app, 'Åen')
-    await fill(app, bookForm.status, 'read')
+    await tick(app, texts.status.read)
     await submit(app)
     expect(saidDone()).toBe(true)
 
@@ -658,7 +667,7 @@ describe('a book she finishes', () => {
     // A spine is read aloud with its title and who wrote it, and this book has nobody.
     const onSpineShelf = () => namesOf(app, 'button').includes(`${texts.book.by('Åen', '')}, ${texts.status.read}`)
     await openBook(app, 'Åen')
-    await fill(app, bookForm.status, 'read')
+    await tick(app, texts.status.read)
     await submit(app)
     expect(onSpineShelf()).toBe(false)
 

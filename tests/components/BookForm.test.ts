@@ -7,8 +7,10 @@ import BookForm from '../../src/components/organisms/BookForm.vue'
 import type { BookDraft, FormProblem } from '../../src/logic/bookForm'
 import type { StoredBook } from '../../src/logic/types'
 import { bookForm as texts } from '../../src/texts/bookForm'
+import { bookshelf as shelf } from '../../src/texts/bookshelf'
 import { common } from '../../src/texts/common'
-import { errorsOn, fill, get, has, keyboard, press, submit, tick, valueOf } from './user'
+import { rating } from '../../src/texts/rating'
+import { errorsOn, fill, get, has, keyboard, press, settle, submit, tick, valueOf } from './user'
 
 enableAutoUnmount(afterEach)
 
@@ -122,7 +124,7 @@ describe('only what she changed is sent', () => {
     await fill(form, texts.author, '')
     await fill(form, texts.pages, '')
     await fill(form, texts.finished, '')
-    await fill(form, texts.rating, '0')
+    await tick(form, rating.remove)
     // Nothing but spaces is as empty as it was.
     await fill(form, texts.country, '  ')
     expect(await save(form)).toStrictEqual([
@@ -223,7 +225,7 @@ describe('everything there is to fill in', () => {
     await fill(form, texts.review, 'Endnu bedre.')
     await fill(form, texts.summary, 'En have.')
     await fill(form, texts.finished, '2026-02-11')
-    await fill(form, texts.rating, '2')
+    await tick(form, rating.outOfFive(2))
     await tick(form, texts.favorite)
     await tick(form, texts.audiobook)
     expect(await save(form)).toStrictEqual([
@@ -264,7 +266,7 @@ describe('dates', () => {
 
   it('has today as the finish date when the book becomes read', async () => {
     const form = open(fyret)
-    await fill(form, texts.status, 'read')
+    await tick(form, shelf.status.read)
     expect(valueOf(form, texts.finished)).toBe(today)
     expect(await save(form)).toStrictEqual([{ status: 'read', finished: today }])
   })
@@ -283,7 +285,7 @@ describe('dates', () => {
 
   it('are not disturbed by the button for the year', async () => {
     const form = open()
-    await fill(form, texts.status, 'read')
+    await tick(form, shelf.status.read)
     // Otherwise the field is left first, and an error that shows up moves the button away from the pointer.
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
     get(form, 'button', texts.onlyYear).element.dispatchEvent(down)
@@ -311,15 +313,15 @@ describe('dates', () => {
     expect(await save(form)).toEqual([])
     expect(errorsOn(form)).toEqual([texts.problem(texts.finished, { kind: 'unfinished-date' })])
     // Also after looking at another status meanwhile.
-    await fill(form, texts.status, 'want')
-    await fill(form, texts.status, 'reading')
+    await tick(form, shelf.status.want)
+    await tick(form, shelf.status.reading)
     expect(await save(form)).toEqual([])
   })
 
   it.each([undefined, garden])('are the last whole ones after leaving in the middle of writing', async (book) => {
     const form = open(book)
     await fill(form, texts.title, 'Haven')
-    await fill(form, texts.status, 'read')
+    await tick(form, shelf.status.read)
     await fill(form, texts.started, '2026-04-04')
     await fill(form, texts.finished, '2026-05-05')
     await writeHalf(form, texts.started)
@@ -354,6 +356,34 @@ describe('dates', () => {
   })
 })
 
+describe('a book that becomes read', () => {
+  const book: StoredBook = { id: 'fyret', title: 'Fyret', status: 'reading', started: '2026-12-01' }
+  const done = async () => {
+    const form = open(book)
+    await tick(form, shelf.status.read)
+    await form.find('form').trigger('submit')
+    await settle()
+    return form
+  }
+
+  it('is asked about once, and saved as it is when she says so', async () => {
+    const form = await done()
+    expect(form.emitted('save')).toBeUndefined()
+    await press(form, texts.askMore.no)
+    expect(form.emitted('save')).toHaveLength(1)
+  })
+
+  it('stays open when she will fill in, and is then saved without asking again', async () => {
+    const form = await done()
+    await press(form, texts.askMore.yes)
+    expect(form.emitted('save')).toBeUndefined()
+    expect(has(form, 'button', texts.askMore.no)).toBe(false)
+    await form.find('form').trigger('submit')
+    await settle()
+    expect(form.emitted('save')).toHaveLength(1)
+  })
+})
+
 describe('what cannot be saved is told and never changed', () => {
   it.each<[string, FormProblem]>([
     ['312,5', { kind: 'not-a-whole-number' }],
@@ -370,7 +400,7 @@ describe('what cannot be saved is told and never changed', () => {
   it('shows the field again when what is wrong stands in one that was hidden', async () => {
     const form = open({ id: 'fyret', title: 'Fyret', status: 'reading' })
     await fill(form, texts.currentPage, 'abc')
-    await fill(form, texts.status, 'read')
+    await tick(form, shelf.status.read)
     expect(await save(form)).toEqual([])
     expect(valueOf(form, texts.currentPage)).toBe('abc')
   })

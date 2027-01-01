@@ -60,6 +60,8 @@ export const bookshelf = {
     title: (name: string) => `Bogen ${name}`,
     edit: 'Redigér bog',
     turn: 'Vend bogen',
+    finish: 'Jeg er færdig',
+    everything: 'Alt om bogen',
     read: (date: string) => `Læst ${date}`,
     reread: (date: string) => `Genlæst ${date}`,
     started: (date: string) => `Startet ${date}`,

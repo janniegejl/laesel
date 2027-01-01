@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { BookIcon } from '../../logic/bookIcons'
+import { changesToSave, findProblems, newDraft } from '../../logic/bookForm'
 import { readingLines } from '../../logic/bookView'
+import { progressPercent } from '../../logic/shelf'
+import OptionToggle from '../atoms/OptionToggle.vue'
+import StarRating from '../atoms/StarRating.vue'
+import TextField from '../atoms/TextField.vue'
 import { formatDate } from '../../logic/dates'
 import type { StoredBook } from '../../logic/types'
 import { bookForm } from '../../texts/bookForm'
@@ -28,7 +33,24 @@ const emit = defineEmits<{
   showIcon: [kind: BookIcon['kind']]
   writeSummary: []
   readAgain: []
+  /** Stars and page, which are filled in here while she reads. Only what is different. */
+  change: [changes: Partial<StoredBook>]
+  finish: []
+  showEverything: []
 }>()
+
+const isReading = computed(() => props.book.status === 'reading')
+const percent = computed(() => progressPercent(props.book))
+/** As written in the form, so the same numbers are wrong in both places. */
+const page = ref(String(props.book.currentPage ?? ''))
+const pageError = ref('')
+function write(field: 'currentPage' | 'rating', value: string | number) {
+  const draft = newDraft(props.book, '')
+  const written = { ...draft, values: { ...draft.values, [field]: value } }
+  const problem = field === 'currentPage' ? findProblems(written, '').currentPage : undefined
+  pageError.value = problem ? bookForm.problem(bookForm.currentPage, problem) : ''
+  if (!problem) emit('change', changesToSave(written, props.book))
+}
 
 const texts = bookshelf.view
 const turned = ref(props.isTurned)
@@ -59,7 +81,7 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
     </div>
 
     <div class="about">
-      <p v-if="book.rating" class="stars" role="img" :aria-label="ratingTexts.outOfFive(book.rating)">
+      <p v-if="book.rating && !isReading" class="stars" role="img" :aria-label="ratingTexts.outOfFive(book.rating)">
         {{ '★'.repeat(book.rating) }}<span>{{ '★'.repeat(5 - book.rating) }}</span>
       </p>
       <h3>{{ book.title }}</h3>
@@ -80,6 +102,51 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
       <AppButton v-if="book.status === 'read'" variant="ghost" @click="emit('readAgain')">
         <AppIcon name="restart" />{{ bookForm.readAgain }}
       </AppButton>
+      <div v-if="isReading" class="reading">
+        <div class="judged">
+          <StarRating
+            :model-value="book.rating ?? 0"
+            :label="bookForm.rating"
+            @update:model-value="write('rating', $event)"
+          />
+          <OptionToggle
+            :model-value="book.isFavorite ?? false"
+            :label="bookForm.favorite"
+            @update:model-value="emit('toggleFavorite')"
+          >
+            <template #icon="{ checked: isOn }"><AppIcon name="heart" :filled="isOn" /></template>
+          </OptionToggle>
+        </div>
+        <template v-if="percent !== null">
+          <div
+            class="progress"
+            role="progressbar"
+            :aria-valuenow="percent"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-label="bookshelf.book.progress(percent)"
+          >
+            <div class="done" :style="{ width: `${percent}%` }" />
+          </div>
+          <div class="line">{{ bookshelf.book.page(book.currentPage ?? 0, book.pages ?? 0) }}</div>
+        </template>
+        <TextField
+          v-if="!book.isAudiobook"
+          v-model="page"
+          class="page"
+          :label="bookForm.currentPage"
+          :error="pageError"
+          inputmode="numeric"
+          autocomplete="off"
+          @change="write('currentPage', page)"
+        />
+        <div class="answers">
+          <AppButton variant="primary" @click="emit('finish')">{{ texts.finish }}</AppButton>
+          <AppButton variant="ghost" @click="emit('showEverything')">
+            <AppIcon name="edit" />{{ texts.everything }}
+          </AppButton>
+        </div>
+      </div>
       <div class="more"><slot /></div>
     </div>
   </div>
@@ -99,6 +166,56 @@ const others = computed(() => props.icons.filter(({ kind }) => kind !== 'back'))
   border: 1.5px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--card);
+}
+
+.reading {
+  display: grid;
+  gap: var(--space-14);
+  justify-items: center;
+  width: 100%;
+}
+
+.judged,
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--space-8);
+}
+
+/* The stars take the width, and the heart's box stands beside them. */
+.judged {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.judged > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.judged :deep(.option) {
+  flex: none;
+  white-space: nowrap;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-4);
+  font-size: 12px;
+}
+
+.progress {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+
+.done {
+  height: 100%;
+  background: var(--accent);
 }
 
 .book-view {

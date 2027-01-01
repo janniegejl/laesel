@@ -113,12 +113,21 @@ function showCompanion(id: string) {
 }
 const bookView = useBookView()
 const viewedBook = bookView.book
-/** A book she is reading is changed, and every other one is looked at. */
-function openBook(id: string) {
-  if (findBook(id)?.status === 'reading') edit(id)
-  else bookView.show(id)
-}
+const openBook = (id: string) => bookView.show(id)
 const isAtSummary = ref(false)
+const isFinishing = ref(false)
+function finishReading(id: string) {
+  edit(id)
+  isFinishing.value = true
+}
+async function changeBook(id: string, changes: Partial<StoredBook>) {
+  if (Object.keys(changes).length === 0) return
+  try {
+    await updateBook(id, changes)
+  } catch (problem) {
+    toast.show(errorText(problem))
+  }
+}
 function writeSummary(id: string) {
   edit(id)
   isAtSummary.value = true
@@ -161,6 +170,8 @@ const { openForm, open, close, save, leave, keepOpenDraft } = useBookForm({
   keep,
   offer: offerBack,
   onSaved: async (book) => {
+    // Back to the shelf, where she can see it arrive. The view of the book would lie over it.
+    if (book.id === finishing) bookView.close()
     if (book.id === finishing && isFeatureOn('highFive')) celebrated.value = book
     withdrawOffers(uid, book.id)
     choice.value = afterSaving(choice.value, book)
@@ -173,6 +184,7 @@ const openedBook = computed(() => findBook(openForm.value?.bookId))
 const dogEarCount = computed(() => dogEars.value.filter(({ bookId }) => bookId === openForm.value?.bookId).length)
 function edit(bookId?: string) {
   isAtSummary.value = false
+  isFinishing.value = false
   lookAtClock()
   open({ bookId })
 }
@@ -279,6 +291,8 @@ async function removeOpened() {
   await remove(book, dogEarCount.value, {
     onHidden: () => {
       close()
+      // The view of the book lies behind the form, and would come back with Fortryd.
+      bookView.close()
       if (written) offer(written, { isBookDeleted: true })
     },
     onRestored: () => {
@@ -411,6 +425,7 @@ async function toggleFavorite(id: string) {
         :dog-ear-count="dogEarCount"
         :books="books"
         :starts-at-summary="isAtSummary"
+        :starts-finished="isFinishing"
         @save="saveBook"
         @remove="removeOpened"
         @use-existing="goOnWith"
@@ -443,6 +458,9 @@ async function toggleFavorite(id: string) {
         @show-icon="showIcon(viewedBook.id, $event)"
         @write-summary="writeSummary(viewedBook.id)"
         @read-again="readOpenedAgain(viewedBook)"
+        @change="changeBook(viewedBook.id, $event)"
+        @finish="finishReading(viewedBook.id)"
+        @show-everything="edit(viewedBook.id)"
       >
         <CompanionList :books="companionsFor(viewedBook.id)" @show="bookView.show" />
       </BookView>

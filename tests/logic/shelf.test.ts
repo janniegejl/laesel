@@ -68,6 +68,8 @@ describe('shelf order', () => {
     expect(progressPercent(book('x', { pages: 300 }))).toBe(0)
     expect(progressPercent(book('x', { pages: 300, currentPage: 100 }))).toBe(33)
     expect(progressPercent(book('x', { pages: 300, currentPage: 900 }))).toBe(100)
+    // The app she listens in knows how far she is.
+    expect(progressPercent(book('x', { pages: 300, currentPage: 100, isAudiobook: true }))).toBeNull()
   })
 })
 

@@ -49,6 +49,12 @@ export const coverOf = (page: Page, title: string) =>
 
 export const bookDialog = (page: Page, title: string = bookForm.edit) => page.getByRole('dialog', { name: title })
 
+/** Opens the form of a book she is reading, through the view of the book. */
+export async function openForm(page: Page, title: string) {
+  await coverOf(page, title).click()
+  await page.getByRole('button', { name: bookshelf.view.everything }).click()
+}
+
 /** Saves the open form, with the button at the top. */
 export async function saveBook(page: Page, title: string = bookForm.edit) {
   const dialog = bookDialog(page, title)

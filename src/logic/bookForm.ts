@@ -113,6 +113,14 @@ export function toFormValues(book?: StoredBook): FormValues {
   }
 }
 
+/** What the cover and the figures of Bogholderi are made from, in the order of the form. */
+const DETAILS = ['coverPhoto', 'summary', 'rating', 'finished', 'pages', 'genre', 'country', 'authorGender'] as const
+export type Detail = (typeof DETAILS)[number]
+
+/** Those she has not filled in. A book she has listened to has no pages to give. */
+export const missingDetails = (values: FormValues): Detail[] =>
+  DETAILS.filter((field) => !values[field] && !(field === 'pages' && values.isAudiobook))
+
 export function newDraft(book: StoredBook | undefined, today: string): BookDraft {
   const before = { ...toFormValues(book), ...(!book && { started: today }) }
   const { started, finished } = before

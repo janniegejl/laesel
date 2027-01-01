@@ -1,4 +1,3 @@
-import type { BookColorName } from '../design/bookColors'
 import type { MotifName } from '../design/motifs'
 import type { FormProblem } from '../logic/bookForm'
 import type { GenreNames } from '../logic/search'
@@ -17,18 +16,6 @@ export const genreNames: GenreNames = {
   memoir: 'Erindringer',
   drama: 'Drama',
   childrensBook: 'Børnebog',
-}
-
-const colors: Readonly<Record<BookColorName, string>> = {
-  plum: 'Blomme',
-  coral: 'Koral',
-  rose: 'Rosa',
-  mustard: 'Sennep',
-  teal: 'Petrol',
-  blue: 'Blå',
-  cream: 'Creme',
-  lilac: 'Lilla',
-  red: 'Rød',
 }
 
 const motifs: Readonly<Record<MotifName, string>> = {
@@ -63,19 +50,26 @@ export const bookForm = {
     remove: 'Fjern billedet',
     failed: 'Billedet kunne ikke bruges. Prøv et andet.',
   },
-  colors,
   ownColor: 'Vælg din egen farve',
   chooseColor: 'Vælg',
   motif: 'Motiv på forsiden',
   motifs,
   automatic: 'Automatisk',
-  status: 'Status',
+  status: 'Hvor er du med bogen?',
+  parts: { reading: 'Din læsning', cover: 'Forsiden', about: 'Om bogen', words: 'Dine ord' },
+  askMore: {
+    title: 'Vil du udfylde lidt mere?',
+    text: 'Det bruges på bogomslaget og i statistikken.',
+    yes: 'Ja, vis mig felterne',
+    no: 'Nej tak, gem bare',
+  },
+  wanted: 'De orange felter mangler. Udfyld dem, hvis du vil.',
   rating: 'Vurdering',
   favorite: 'Favorit',
   audiobook: 'Lydbog',
   bookClub: 'Bogklub',
   pages: 'Antal sider',
-  currentPage: 'Nuværende side',
+  currentPage: 'Jeg er på side',
   genre: 'Genre',
   chooseGenre: 'Vælg genre',
   started: 'Startet',
@@ -87,7 +81,7 @@ export const bookForm = {
   wholeDate: 'Skriv hele datoen',
   summary: 'Resume',
   summaryQuestion: 'Hvad handler bogen om?',
-  review: 'Anmeldelse',
+  review: 'Min anmeldelse',
   reviewQuestion: 'Hvad syntes du om den?',
 
   /** `label` is the name of the field. */

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { rating } from '../../texts/rating'
+import { iconParts } from '../../design/icons'
 
 const props = withDefaults(
   defineProps<{
@@ -30,7 +31,10 @@ const readAloud = computed(() => `${props.label}: ${rating.outOfFive(stars.value
       <span class="stars">
         <label v-for="star in STARS" :key="star" class="star" :class="{ given: star <= stars }">
           <input v-model="stars" type="radio" :name="name" :value="star" :aria-label="rating.outOfFive(star)" />
-          <span aria-hidden="true">★</span>
+          <!-- Not AppIcon, which an atom cannot use. The same drawing, so it matches the heart beside it. -->
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path v-for="part in iconParts('star')" :key="part.d" :d="part.d" />
+          </svg>
         </label>
       </span>
       <label class="none">
@@ -54,22 +58,35 @@ const readAloud = computed(() => `${props.label}: ${rating.outOfFive(stars.value
   color: var(--star);
 }
 
+/* A box of its own, like the heart's beside it. */
 fieldset {
   margin: 0;
-  padding: 0;
-  border: 0;
+  padding: var(--space-8) var(--space-6);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--card);
 }
 
+/* Floated, so it stands inside the box and not on its edge. */
 legend {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--space-4);
   padding: 0;
   font: var(--text-label);
+  text-align: center;
   overflow-wrap: anywhere;
+}
+
+.choices {
+  clear: both;
 }
 
 .choices {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0 var(--space-10);
 }
 
@@ -89,17 +106,27 @@ legend {
   cursor: pointer;
 }
 
-/* The outline shows the empty stars, whose own colour is too faint to be found as a button. */
+/* Drawn as the heart beside them is. */
 .star {
-  color: var(--star-empty);
-  font-size: 28px;
-  line-height: 1;
-  -webkit-text-stroke: 1px var(--muted);
+  color: var(--muted);
+}
+
+svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .star.given {
   color: var(--star);
-  -webkit-text-stroke-color: var(--star);
+}
+
+.given svg {
+  fill: currentColor;
 }
 
 .none {
