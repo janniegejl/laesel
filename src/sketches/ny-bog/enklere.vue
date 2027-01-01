@@ -81,6 +81,11 @@ const toggle = (name: string) => (open.value = open.value === name ? '' : name)
         Mere om bogen <span>{{ open === 'about' ? '–' : '+' }}</span>
       </button>
       <div v-if="open === 'about'" class="inside">
+        <div class="two">
+          <label>Land<input /></label>
+          <label>Forfatterens køn<select><option>Vælg</option><option>Kvinde</option><option>Mand</option></select></label>
+        </div>
+
         <label>Genre<select><option>Vælg genre</option><option>Roman</option><option>Krimi</option></select></label>
 
         <fieldset>
@@ -118,11 +123,6 @@ const toggle = (name: string) => (open.value = open.value === name ? '' : name)
             </button>
           </div>
         </fieldset>
-
-        <div class="two">
-          <label>Land<input /></label>
-          <label>Forfatterens køn<select><option>Vælg</option><option>Kvinde</option><option>Mand</option></select></label>
-        </div>
 
         <div>
           <label class="switch">
@@ -292,8 +292,8 @@ legend {
   gap: 12px;
   min-height: 52px;
   border-top: 1px solid var(--line);
-  font-weight: 400;
-  font-size: 16px;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .switch span {
