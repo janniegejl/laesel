@@ -58,12 +58,12 @@ const flip = (flag: string) =>
       <label v-if="status === 'Læst'">Færdig<input type="date" /></label>
     </div>
 
-    <section>
-      <button type="button" class="fold" :aria-expanded="open === 'about'" @click="toggle('about')">
-        Om bogen <span>{{ open === 'about' ? '–' : '+' }}</span>
+    <section v-if="status !== 'Vil læse'">
+      <button type="button" class="fold" :aria-expanded="open === 'rating'" @click="toggle('rating')">
+        Vurdering og anmeldelse <span>{{ open === 'rating' ? '–' : '+' }}</span>
       </button>
-      <div v-if="open === 'about'" class="inside">
-        <div v-if="status !== 'Vil læse'">
+      <div v-if="open === 'rating'" class="inside">
+        <div>
           <p class="label">Vurdering</p>
           <div class="rating">
             <button
@@ -88,7 +88,15 @@ const flip = (flag: string) =>
             </button>
           </div>
         </div>
+        <label>Min anmeldelse<textarea rows="5" placeholder="Hvad tænker du om den?" /></label>
+      </div>
+    </section>
 
+    <section>
+      <button type="button" class="fold" :aria-expanded="open === 'about'" @click="toggle('about')">
+        Om bogen <span>{{ open === 'about' ? '–' : '+' }}</span>
+      </button>
+      <div v-if="open === 'about'" class="inside">
         <label>Genre<select><option>Vælg genre</option><option>Roman</option><option>Krimi</option></select></label>
 
         <label>
@@ -132,7 +140,7 @@ const flip = (flag: string) =>
       <button type="button" class="fold" @click="toggle('words')">
         Dine ord <span>{{ open === 'words' ? '–' : '+' }}</span>
       </button>
-      <p v-if="open === 'words'" class="quiet">Resume, Min anmeldelse og bogfæller, som nu.</p>
+      <p v-if="open === 'words'" class="quiet">Resume og bogfæller, som nu.</p>
     </section>
   </div>
 </template>
@@ -192,6 +200,17 @@ legend,
   margin: 0;
   font-size: 14px;
   font-weight: 600;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: inherit;
+  font: 16px var(--font-text);
 }
 
 input,
