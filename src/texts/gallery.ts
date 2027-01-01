@@ -140,6 +140,7 @@ export const gallery = {
     about: 'Billedbogen i Sidespring, en side i den og det foldede hjørne.',
   },
   wavingDonkey: { name: 'WavingDonkey', about: 'Æslet, der siger hej over login.' },
+  photoPicker: { name: 'PhotoPicker', about: 'Tag eller vælg et billede af forsiden. Det skæres til og gøres lille.' },
   paperList: {
     name: 'PaperList',
     about: 'Forslag under et felt.',

@@ -57,6 +57,12 @@ export const bookForm = {
   authorGender: 'Køn',
   authorGenders: { '': 'Ikke valgt', woman: 'Kvinde', man: 'Mand', both: 'Begge' },
   color: 'Farve på bogen',
+  photo: {
+    take: 'Brug et billede af forsiden',
+    change: 'Vælg et andet billede',
+    remove: 'Fjern billedet',
+    failed: 'Billedet kunne ikke bruges. Prøv et andet.',
+  },
   colors,
   ownColor: 'Vælg din egen farve',
   chooseColor: 'Vælg',

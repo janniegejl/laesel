@@ -36,7 +36,7 @@ service cloud.firestore {
           'id', 'title', 'status', 'author', 'authorGender', 'country', 'genre', 'customGenre', 'rating', 'pages',
           'currentPage', 'started', 'finished', 'previousReads', 'readBefore', 'isFavorite', 'isAudiobook', 'isLibraryBook',
           'isBookClub', 'summary', 'review', 'blurb', 'companionNotes', 'companionIds', 'excludedCompanionIds',
-          'color', 'motif', 'coverImage', 'showDrawnCover', 'spineColors', 'size', 'publisher', 'published',
+          'color', 'motif', 'coverImage', 'coverPhoto', 'showDrawnCover', 'spineColors', 'size', 'publisher', 'published',
           'isbn', 'addedAt', 'legacy'
         ])
         && book.id == id
@@ -67,6 +67,8 @@ service cloud.firestore {
       return isText(book.get('author', ''), 500)
         && isText(book.get('country', ''), 500)
         && isText(book.get('coverImage', ''), 500)
+        && isText(book.get('coverPhoto', ''), 60000)
+        && book.get('coverPhoto', '').matches('(data:image/jpeg;base64,[A-Za-z0-9+/]+=*)?')
         && isText(book.get('publisher', ''), 500)
         && isText(book.get('published', ''), 500)
         && isText(book.get('isbn', ''), 500)

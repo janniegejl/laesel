@@ -12,7 +12,8 @@ const KINDS = {
   button: 'button',
   link: 'a[href]',
   heading: 'h1, h2, h3, h4',
-  field: 'input:not([type=radio], [type=checkbox]), select, textarea',
+  // A file cannot be typed into.
+  field: 'input:not([type=radio], [type=checkbox], [type=file]), select, textarea',
   choice: 'input[type=radio], input[type=checkbox]',
   progress: '[role=progressbar]',
 }

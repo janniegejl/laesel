@@ -13,6 +13,8 @@ export interface FormValues {
   authorGender: NonNullable<StoredBook['authorGender']>
   /** Empty for a colour that is chosen by itself. */
   color: string
+  /** Her own picture of the cover, or empty. */
+  coverPhoto: string
   motif: NonNullable<StoredBook['motif']>
   status: StoredBook['status']
   /** 0 for none. */
@@ -42,7 +44,7 @@ type StringField = { [Field in FormField]: string extends FormValues[Field] ? Fi
 /** Where she writes freely. A new field with text is one of these, unless it is named here because it has its own rules. */
 export type TextFormField = Exclude<
   StringField,
-  'color' | 'pages' | 'currentPage' | 'genre' | DateField | CompanionField
+  'color' | 'coverPhoto' | 'pages' | 'currentPage' | 'genre' | DateField | CompanionField
 >
 /** What is not saved field by field, but together with others. */
 type CompanionField = 'companionsAdded' | 'companionsRemoved'
@@ -89,6 +91,7 @@ export function toFormValues(book?: StoredBook): FormValues {
     country: book?.country ?? '',
     authorGender: book?.authorGender ?? '',
     color: (book?.color ?? '').toLowerCase(),
+    coverPhoto: book?.coverPhoto ?? '',
     motif: book?.motif ?? 'auto',
     status: book?.status ?? 'reading',
     rating: book?.rating ?? 0,
@@ -326,6 +329,7 @@ export function changesToSave(draft: BookDraft, book: StoredBook | undefined): P
     country: textOf(values.country),
     authorGender: values.authorGender || undefined,
     color: textOf(values.color),
+    coverPhoto: textOf(values.coverPhoto),
     motif: values.motif === 'auto' ? undefined : values.motif,
     rating: values.rating || undefined,
     isFavorite: values.isFavorite,

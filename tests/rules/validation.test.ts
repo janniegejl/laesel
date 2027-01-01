@@ -105,6 +105,7 @@ const fullBook = {
   color: '#aB12f0',
   motif: 'waves',
   coverImage: 'cover-1',
+  coverPhoto: 'data:image/jpeg;base64,AAAA',
   showDrawnCover: true,
   spineColors: { text: '#FFFFFF', stripe: '#c0ffee' },
   size: { w: 130, h: 210.5, d: 0 },
@@ -118,8 +119,10 @@ const fullBook = {
 /** The fields where the user can write anything. The others hold an id, a date, a colour or one of our own words. */
 type FreeText<T> = Exclude<
   { [K in keyof T]-?: string extends T[K] ? K : never }[keyof T],
-  'id' | 'bookId' | 'started' | 'finished' | 'color'
+  'id' | 'bookId' | 'started' | 'finished' | 'color' | 'coverPhoto'
 >
+/** The picture is not free text, so it has its own tries. */
+const photoOf = (length: number) => `data:image/jpeg;base64,${'A'.repeat(length - 23)}`
 const TEXT_LIMITS = {
   book: {
     title: LIMITS.title,
@@ -149,6 +152,7 @@ const longestTexts = (letter: string) =>
 const largestBook = (letter: string) => ({
   ...fullBook,
   ...longestTexts(letter),
+  coverPhoto: photoOf(LIMITS.photo),
   rating: LIMITS.rating,
   pages: LIMITS.pages,
   currentPage: LIMITS.pages,
@@ -238,6 +242,8 @@ describe('refuses a book with', () => {
     ['an excluded companion with an empty id', { excludedCompanionIds: [''] }],
     ['an excluded companion called lists', { excludedCompanionIds: ['lists', 'a'] }],
     ['a color by name', { color: 'red' }],
+    ['a picture over the limit', { coverPhoto: photoOf(LIMITS.photo + 1) }],
+    ['a picture from somewhere else', { coverPhoto: 'https://example.com/a.jpg' }],
     ['a spine without a stripe', { spineColors: { text: '#ffffff' } }],
     ['a text on the spine with a color by name', { spineColors: { text: 'red', stripe: '#ffffff' } }],
     ['a stripe with a color by name', { spineColors: { text: '#ffffff', stripe: 'red' } }],

@@ -36,6 +36,7 @@ import OptionToggle from '../atoms/OptionToggle.vue'
 import SelectField from '../atoms/SelectField.vue'
 import TextField from '../atoms/TextField.vue'
 import BookCover from '../molecules/BookCover.vue'
+import PhotoPicker from '../molecules/PhotoPicker.vue'
 import ColorPicker from '../molecules/ColorPicker.vue'
 import ConfirmDialog from '../molecules/ConfirmDialog.vue'
 import PaperList from '../molecules/PaperList.vue'
@@ -264,6 +265,8 @@ const preview = computed(() => ({
   title: values.value.title.trim() || texts.title,
   author: values.value.author.trim(),
   color: values.value.color,
+  coverPhoto: values.value.coverPhoto,
+  showDrawnCover: props.book?.showDrawnCover ?? false,
   motif: values.value.motif,
   rating: values.value.rating,
   isAudiobook: values.value.isAudiobook,
@@ -354,6 +357,7 @@ const look = computed(() => coverLook(preview.value))
       <div inert aria-hidden="true"><BookCover :book="preview" /></div>
       <ColorPicker v-model="values.color" :label="texts.color" />
     </div>
+    <PhotoPicker v-model="values.coverPhoto" @color="values.color = $event" />
     <MotifPicker
       v-model="values.motif"
       :label="texts.motif"
