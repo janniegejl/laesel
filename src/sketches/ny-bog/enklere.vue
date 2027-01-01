@@ -55,46 +55,19 @@ const flip = (flag: string) =>
 
     <div v-if="status !== 'Vil læse'" class="two">
       <label>Startet<input type="date" /></label>
-      <label v-if="status === 'Læst'">Færdig<input type="date" /></label>
+      <label>Færdig<input type="date" /></label>
     </div>
 
-    <section v-if="status !== 'Vil læse'">
-      <button type="button" class="fold" :aria-expanded="open === 'rating'" @click="toggle('rating')">
-        Vurdering og anmeldelse <span>{{ open === 'rating' ? '–' : '+' }}</span>
+    <section>
+      <button type="button" class="fold" :aria-expanded="open === 'cover'" @click="toggle('cover')">
+        Forside <span>{{ open === 'cover' ? '–' : '+' }}</span>
       </button>
-      <div v-if="open === 'rating'" class="inside">
-        <div>
-          <p class="label">Vurdering</p>
-          <div class="rating">
-            <button
-              v-for="n in 5"
-              :key="n"
-              type="button"
-              :class="{ gold: n <= stars }"
-              :aria-label="`${n} stjerner`"
-              @click="stars = stars === n ? 0 : n"
-            >
-              <AppIcon name="star" :filled="n <= stars" />
-            </button>
-            <button
-              type="button"
-              class="heart"
-              :class="{ red: heart }"
-              aria-label="Favorit"
-              :aria-pressed="heart"
-              @click="heart = !heart"
-            >
-              <AppIcon name="heart" :filled="heart" />
-            </button>
-          </div>
-        </div>
-        <label>Min anmeldelse<textarea rows="5" placeholder="Hvad tænker du om den?" /></label>
-      </div>
+      <p v-if="open === 'cover'" class="quiet">Billede, farve og motiv, som nu.</p>
     </section>
 
     <section>
       <button type="button" class="fold" :aria-expanded="open === 'about'" @click="toggle('about')">
-        Om bogen <span>{{ open === 'about' ? '–' : '+' }}</span>
+        Mere om bogen <span>{{ open === 'about' ? '–' : '+' }}</span>
       </button>
       <div v-if="open === 'about'" class="inside">
         <label>Genre<select><option>Vælg genre</option><option>Roman</option><option>Krimi</option></select></label>
@@ -130,17 +103,49 @@ const flip = (flag: string) =>
     </section>
 
     <section>
-      <button type="button" class="fold" @click="toggle('cover')">
-        Forsiden <span>{{ open === 'cover' ? '–' : '+' }}</span>
+      <button type="button" class="fold" :aria-expanded="open === 'words'" @click="toggle('words')">
+        Resume <span>{{ open === 'words' ? '–' : '+' }}</span>
       </button>
-      <p v-if="open === 'cover'" class="quiet">Billede, farve og motiv, som nu.</p>
+      <div v-if="open === 'words'" class="inside">
+        <textarea rows="5" aria-label="Resume" placeholder="Hvad handler den om?" />
+      </div>
     </section>
 
     <section>
-      <button type="button" class="fold" @click="toggle('words')">
-        Dine ord <span>{{ open === 'words' ? '–' : '+' }}</span>
+      <button type="button" class="fold" :aria-expanded="open === 'rating'" @click="toggle('rating')">
+        Din anmeldelse <span>{{ open === 'rating' ? '–' : '+' }}</span>
       </button>
-      <p v-if="open === 'words'" class="quiet">Resume og bogfæller, som nu.</p>
+      <div v-if="open === 'rating'" class="inside">
+        <template v-if="status !== 'Vil læse'">
+          <div>
+            <p class="label">Vurdering</p>
+            <div class="rating">
+              <button
+                v-for="n in 5"
+                :key="n"
+                type="button"
+                :class="{ gold: n <= stars }"
+                :aria-label="`${n} stjerner`"
+                @click="stars = stars === n ? 0 : n"
+              >
+                <AppIcon name="star" :filled="n <= stars" />
+              </button>
+              <button
+                type="button"
+                class="heart"
+                :class="{ red: heart }"
+                aria-label="Favorit"
+                :aria-pressed="heart"
+                @click="heart = !heart"
+              >
+                <AppIcon name="heart" :filled="heart" />
+              </button>
+            </div>
+          </div>
+          <label>Min anmeldelse<textarea rows="5" placeholder="Hvad tænker du om den?" /></label>
+        </template>
+        <label>Bogfæller<input placeholder="Søg på din reol" /></label>
+      </div>
     </section>
   </div>
 </template>
